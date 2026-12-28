@@ -38,17 +38,26 @@ jobs:
         with: { name: packages-editor, path: release/*.vsix, if-no-files-found: error, retention-days: 7 }
 
   package:
+    name: ${{ matrix.os }} ${{ matrix.arch }} (${{ matrix.formats }})
     needs: build
     strategy:
       fail-fast: false
       matrix:
         include:
-          # Each system and processor gets a machine of its own.
-          - { name: linux-x64, arch: x64, runs-on: ubuntu-24.04 }
-          - { name: linux-arm64, arch: arm64, runs-on: ubuntu-24.04 }
-          - { name: windows-x64, arch: x64, runs-on: windows-2025 }
-          - { name: macos-arm64, arch: arm64, runs-on: macos-15 }
-          - { name: macos-x64, arch: x64, runs-on: macos-15-intel }
+          # Packing takes long, so each package gets a machine of its own. `open` is the app that is tried there, once for each kind of machine.
+          - { os: linux, arch: x64, formats: deb, runs-on: ubuntu-24.04 }
+          - { os: linux, arch: x64, formats: rpm, runs-on: ubuntu-24.04 }
+          - { os: linux, arch: x64, formats: pacman, runs-on: ubuntu-24.04 }
+          - { os: linux, arch: x64, formats: AppImage, runs-on: ubuntu-24.04, open: release/linux-unpacked/zeroth }
+          - { os: linux, arch: arm64, formats: deb, runs-on: ubuntu-24.04 }
+          - { os: linux, arch: arm64, formats: rpm, runs-on: ubuntu-24.04 }
+          - { os: linux, arch: arm64, formats: pacman, runs-on: ubuntu-24.04 }
+          - { os: linux, arch: arm64, formats: AppImage, runs-on: ubuntu-24.04 }
+          - { os: windows, arch: x64, formats: nsis, runs-on: windows-2025 }
+          - { os: windows, arch: x64, formats: zip, runs-on: windows-2025, open: release/win-unpacked/zeroth.exe }
+          # Together, as Apple would otherwise have to check the same app twice. It is quick anyway.
+          - { os: macos, arch: arm64, formats: zip dmg, runs-on: macos-15, open: release/mac-arm64/zeroth.app/Contents/MacOS/zeroth }
+          - { os: macos, arch: x64, formats: zip dmg, runs-on: macos-15-intel, open: release/mac/zeroth.app/Contents/MacOS/zeroth }
     runs-on: ${{ matrix.runs-on }}
     timeout-minutes: 45
     steps:
@@ -60,23 +69,23 @@ jobs:
       - run: npm ci
 
       - name: Package for Linux
-        if: startsWith(matrix.name, 'linux')
+        if: matrix.os == 'linux'
         run: |
           sudo apt-get update && sudo apt-get install -y --no-install-recommends rpm libarchive-tools
-          # The formats have to be named, or the list in electron-builder.yml brings both processors back.
-          npx electron-builder --linux deb rpm pacman AppImage --${{ matrix.arch }} --publish never
+          # Without a format, the list in electron-builder.yml brings back both processors.
+          npx electron-builder --linux ${{ matrix.formats }} --${{ matrix.arch }} --publish never
 
       - name: Package for Windows
-        if: startsWith(matrix.name, 'windows')
+        if: matrix.os == 'windows'
         shell: bash
         env: { CERT: '${{ secrets.WINDOWS_CERTIFICATE }}', CERT_PASSWORD: '${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}' }
         run: |
           # Without a certificate the installer works, but Windows warns about an unknown publisher.
           if [ -n "$CERT" ]; then export WIN_CSC_LINK="$CERT" WIN_CSC_KEY_PASSWORD="$CERT_PASSWORD"; fi
-          npx electron-builder --win zip nsis --${{ matrix.arch }} --publish never
+          npx electron-builder --win ${{ matrix.formats }} --${{ matrix.arch }} --publish never
 
       - name: Package for macOS
-        if: startsWith(matrix.name, 'macos')
+        if: matrix.os == 'macos'
         env:
           CERT: ${{ secrets.MAC_CERTIFICATE }}
           CERT_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
@@ -87,31 +96,26 @@ jobs:
           sh scripts/mac-helper.sh
           if [ -n "$CERT" ]; then
             export CSC_LINK="$CERT" CSC_KEY_PASSWORD="$CERT_PASSWORD"
-            npx electron-builder --mac zip dmg --${{ matrix.arch }} --publish never
+            npx electron-builder --mac ${{ matrix.formats }} --${{ matrix.arch }} --publish never
           else
             # Signed for nobody: Macs with Apple's processors run nothing unsigned, and Gatekeeper asks the user.
             unset APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID
-            npx electron-builder --mac zip dmg --${{ matrix.arch }} --publish never -c.mac.identity=- -c.mac.hardenedRuntime=false
+            npx electron-builder --mac ${{ matrix.formats }} --${{ matrix.arch }} --publish never -c.mac.identity=- -c.mac.hardenedRuntime=false
           fi
 
       - name: The packaged app opens
-        # No machine for ARM here to open that one.
-        if: matrix.name != 'linux-arm64'
+        if: matrix.open
         shell: bash
+        env: { APP: '${{ matrix.open }}', PICTURE: 'smoke-${{ matrix.os }}-${{ matrix.arch }}.png' }
         run: |
-          case "${{ matrix.name }}" in
-            linux-x64) sh scripts/ci-setup.sh; app=release/linux-unpacked/zeroth ;;
-            windows-x64) app=release/win-unpacked/zeroth.exe ;;
-            macos-arm64) app=release/mac-arm64/zeroth.app/Contents/MacOS/zeroth ;;
-            macos-x64) app=release/mac/zeroth.app/Contents/MacOS/zeroth ;;
-          esac
-          node scripts/smoke.mjs "$app" "smoke-${{ matrix.name }}.png"
-      - if: always()
+          if [ "$RUNNER_OS" = Linux ]; then sh scripts/ci-setup.sh; fi
+          node scripts/smoke.mjs "$APP" "$PICTURE"
+      - if: always() && matrix.open
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with: { name: 'smoke-${{ matrix.name }}', path: 'smoke-*', if-no-files-found: ignore, retention-days: 7 }
+        with: { name: 'smoke-${{ matrix.os }}-${{ matrix.arch }}', path: 'smoke-*', if-no-files-found: ignore, retention-days: 7 }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: packages-${{ matrix.name }}
+          name: packages-${{ matrix.os }}-${{ matrix.arch }}-${{ matrix.formats }}
           path: |
             release/*.deb
             release/*.rpm
