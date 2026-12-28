@@ -12,16 +12,25 @@ const connected = (at = 5037) => new Promise<string>((ok) => {
 })
 
 /** Whether a command would use the phone inside Zeroth with adb, which knows nothing of the apps the user allowed. Commands can hide it, so this only catches what is not meant to. */
-export async function goesAround(command: string, devices: () => Promise<string> = connected): Promise<boolean> {
+export async function goesAround(command: string, devices: () => Promise<string> = connected): Promise<'ours' | 'nothing' | false> {
   if (!port || !/\b(adb|scrcpy)\b/i.test(command)) return false
   const own = new RegExp(`(?::${port}|\\bemulator-${port - 1})\\b`)
-  if (own.test(command)) return true
+  if (own.test(command)) return 'ours'
   // A device that is named is another one. Without a name it is whatever is connected.
   if (/\s(-s|--serial)[\s=]*\S/.test(command)) return false
-  return own.test(await devices())
+  const there = await devices()
+  if (own.test(there)) return 'ours'
+  // Then it would find no phone at all, and the agent would look for ways to connect to ours. Connecting another one is fine.
+  return /\t\w/.test(there) || /\badb\s+(connect|pair|mdns|version|help)\b/.test(command) ? false : 'nothing'
 }
 
 const told = new Set<string>()
+/** Said once in a thread. After that the command is judged like any other. */
+export function noOtherPhone(threadId: string) {
+  if (told.has(threadId)) return
+  told.add(threadId)
+  throw new Error('adb is connected to no phone here, and does not see the one inside Zeroth. For that one use the android_ tools: android_look, which can also save a picture, android_open, android_file to copy files, android_app to install, android_shell for commands. If the user means a phone of their own, run this again.')
+}
 /** Points to the tools of the phone first. An agent that still wants adb needs the user, not the model that approves for them. */
 export async function askForAdb(ctx: ToolContext, command: string, reason: string) {
   const session = { key: 'adb on the phone', label: 'Allow adb on this phone in this thread' }

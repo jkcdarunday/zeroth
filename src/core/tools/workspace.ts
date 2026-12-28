@@ -13,7 +13,7 @@ import { commandEnv, agentShell, exec, onlyWrites, sandboxArgv, sandboxAvailable
 import { isPrivate } from '../privateFiles'
 import { suggestRule } from '../rules'
 import { type Tool, type ToolContext, clip, optNum, str } from './types'
-import { askForAdb, goesAround } from '../android/around'
+import { askForAdb, goesAround, noOtherPhone } from '../android/around'
 
 const s = (description: string) => ({ type: 'string', description })
 const n = (description: string) => ({ type: 'number', description })
@@ -187,7 +187,9 @@ export async function authorizeCommand(ctx: ToolContext, command: string, outsid
   if (ctx.mode === 'full' && ruling !== 'ask' && !(ctx.inside && outside)) return ctx.inside ? 'workspace-write' : 'none'
   const level = outside || !available || (ctx.mode === 'full' && !ctx.inside) ? 'none' : 'workspace-write'
   // In the sandbox it cannot be reached. A rule of the user that allows adb counts for this phone too.
-  if (level === 'none' && ctx.mode !== 'full' && ruling !== 'allow' && await goesAround(command)) {
+  const phone = level === 'none' && ctx.mode !== 'full' && ruling !== 'allow' && await goesAround(command)
+  if (phone === 'nothing') noOtherPhone(ctx.threadId)
+  if (phone === 'ours') {
     await askForAdb(ctx, command, typeof reason === 'string' ? `\n\nReason given: ${reason}` : '')
     return level
   }

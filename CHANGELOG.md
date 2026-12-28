@@ -9,7 +9,7 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 - When the chosen version of Android is missing but another one is on the computer, the phone panel offers that one.
 - Pictures of the phone, the browser and the desktop appear in the chat without the grey area that only the model needs.
 - The agent can save what it sees as a picture file: the phone, a page in the browser, the desktop or one window.
-- "Approve for me" no longer decides about commands that use the phone in Zeroth with `adb`, which would go around the apps you allowed: the agent is pointed to its phone tools, and then you are asked.
+- "Approve for me" no longer decides about commands that use the phone in Zeroth with `adb`, which would go around the apps you allowed: the agent is pointed to its phone tools, and then you are asked. It is also pointed there when `adb` would find no phone at all.
 - When a command in the phone prints more than the agent can be shown, it is told how to get all of it.
 - Fixed: copying a file from the phone without saying where it is brought the whole Download folder, and the chat said "Copied undefined".
 - Fixed: in a narrow chat the buttons below the message box ran into each other while the agent worked.
