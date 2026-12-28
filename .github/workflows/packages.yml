@@ -12,7 +12,8 @@ jobs:
     if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    permissions: { contents: write, pages: write, id-token: write }
+    # In a private repository, the last step may not even see what this run uploaded without "actions".
+    permissions: { contents: write, pages: write, id-token: write, actions: read }
     environment: { name: github-pages, url: '${{ steps.pages.outputs.page_url }}' }
     env: { GH_TOKEN: '${{ github.token }}', TAG: '${{ inputs.tag }}' }
     steps:
