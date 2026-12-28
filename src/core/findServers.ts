@@ -74,19 +74,31 @@ function asker(base: string): AskServer {
 }
 const portOf = (p: ProviderConfig) => { try { const u = new URL(String(p.options.baseUrl)); return p.options.run !== 'start' && LOCAL_HOST.test(u.hostname) ? Number(u.port) || (u.protocol === 'https:' ? 443 : 80) : undefined } catch { return undefined } }
 
+/** What answers at an address, if a provider knows it. */
+async function recognizeAt(registry: ProviderRegistry, address: string): Promise<FoundServer | undefined> {
+  const ask = asker(address)
+  const all = await Promise.all(registry.recognizers().map(async ({ id, name, recognize }) => { try { const r: Recognized | undefined = await recognize(address, ask); return r && { kind: id, address, name: r.name ?? name, models: r.models, needsKey: r.needsKey, sure: !r.general } } catch { return undefined } }))
+  const best = all.find((x) => x?.sure) ?? all.find((x) => !!x)
+  if (!best) return undefined
+  const { sure: _, ...server } = best
+  return server
+}
+/** The server at an address that somebody typed, on this computer or another one. */
+export async function serverAt(registry: ProviderRegistry, typed: string): Promise<FoundServer> {
+  let url: URL
+  try { url = new URL(/^[a-z]+:\/\//i.test(typed.trim()) ? typed.trim() : `http://${typed.trim()}`) } catch { throw new Error('That is not an address.') }
+  if (!/^https?:$/.test(url.protocol)) throw new Error('An address starts with http:// or https://.')
+  const found = await recognizeAt(registry, url.origin + url.pathname.replace(/\/(v1\/?)?$/, ''))
+  if (!found) throw new Error(`No model server answers at ${url.host}.`)
+  return found
+}
+
 /** Model servers on this computer that are not in the settings yet. `skip` are ports that lead somewhere else, such as into a container. */
 export async function findServers(registry: ProviderRegistry, providers: ProviderConfig[], skip: Iterable<number> = [], open = openPorts): Promise<FoundServer[]> {
-  const kinds = registry.recognizers(), ports = await open().catch(() => new Map<number, string>()), seen = ports.size > 0
+  const ports = await open().catch(() => new Map<number, string>()), seen = ports.size > 0
   if (!seen) for (const p of USUAL) ports.set(p, '127.0.0.1')
   const known = new Set([...providers.map(portOf), ...skip, ...ownPorts])
   const rank = (p: number) => (USUAL.includes(p) ? 0 : 1), list = [...ports].filter(([p]) => !DEAF(p) && !known.has(p)).sort(([a], [b]) => rank(a) - rank(b) || a - b).slice(0, MOST)
-  const found = await Promise.all(list.map(async ([port, at]): Promise<FoundServer | undefined> => {
-    const address = `http://${at === '::1' ? '[::1]' : at}:${port}`, ask = asker(address)
-    const all = await Promise.all(kinds.map(async ({ id, name, recognize }) => { try { const r: Recognized | undefined = await recognize(address, ask); return r && { kind: id, address, name: r.name ?? name, models: r.models, needsKey: r.needsKey, sure: !r.general } } catch { return undefined } }))
-    const best = all.find((x) => x?.sure) ?? all.find((x) => !!x)
-    if (!best) return undefined
-    const { sure: _, ...server } = best
-    return server
-  }))
+  const found = await Promise.all(list.map(([port, at]) => recognizeAt(registry, `http://${at === '::1' ? '[::1]' : at}:${port}`)))
   return found.filter((x) => !!x)
 }

@@ -2,7 +2,7 @@ import { NAME } from '../../shared/brand'
 import { ContainerSettings } from './ContainerParts'
 import { FoundServers } from './FoundServers'
 import { TrialSheet } from './Trial'
-import { Server, Settings2, Trash2 } from 'lucide-react'
+import { Box, Server, Settings2, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { OptionField, OptionValue } from '../../extension-api'
 import type { AppState } from '../../shared/api'
@@ -11,6 +11,7 @@ import { FOREIGN_EVENTS } from '../../core/foreignHooks'
 import { api, isRemote } from './api'
 import type { ModelsByProvider } from './App'
 import { manageModels } from './Pickers'
+import { QVAC } from './RunHere'
 import { ModelPick } from './SettingsAgent'
 import { Num, type PageProps, Pick, Row, Section, Segments, Sheet, Switch, Text } from './SettingsParts'
 
@@ -22,11 +23,14 @@ export function Models({ draft, set, state, models, onReload }: PageProps & { st
   const pack = (id: string, what: 'install' | 'remove') => { setBusy(id); setSaid(undefined); void api.changeExtension(id, what).then(() => setSaid(what === 'install' ? 'It is ready, and is listed under Servers. Get a model for it under Manage models.' : undefined), (e: Error) => setSaid(e.message)).finally(() => setBusy(undefined)) }
   const change = (id: string, p: Partial<ProviderConfig>) => set({ providers: draft.providers.map((x) => (x.id === id ? { ...x, ...p } : x)) })
   const usable = extensions.filter((e) => e.enabled && !e.error), external = extensions.filter((e) => e.source === 'external')
+  const qvac = isRemote ? undefined : state.shipped.find((s) => s.id === QVAC && s.runs && !external.some((e) => e.id === s.id))
   const now = draft.providers.find((p) => p.id === open)
   const say = (p: ProviderConfig) => { const s = models[p.id]; return !s ? 'Asking…' : s.error ?? `${s.models.length} model${s.models.length === 1 ? '' : 's'}` }
   return (
     <>
-      <Section title="Servers" actions={<>{!isRemote && <button type="button" onClick={() => manageModels()}>Manage models</button>}<button type="button" onClick={onReload}>Look again</button><button type="button" className="primary" onClick={() => { if (!usable[0]) return; const id = `p${Date.now().toString(36)}`; set({ providers: [...draft.providers, { id, name: 'New server', kind: usable[0].id, options: defaults(usable[0]) }] }); setOpen(id) }}>Add server</button></>}>
+      <Section title="Servers" actions={<>{!isRemote && <button type="button" onClick={() => manageModels()}>Manage models</button>}<button type="button" onClick={onReload}>Look again</button><button type="button" onClick={() => { if (!usable[0]) return; const id = `p${Date.now().toString(36)}`; set({ providers: [...draft.providers, { id, name: 'New server', kind: usable[0].id, options: defaults(usable[0]) }] }); setOpen(id) }}>Add server</button></>}>
+        {qvac && <Row className="server" label={<><Box /><span translate="no">QVAC</span><small className="tag">Suggested</small></>} note="Runs models inside Zeroth, without a server"><button type="button" className="primary" disabled={!!busy} onClick={() => pack(qvac.id, 'install')}>{busy === qvac.id ? 'Installing…' : `Install (${qvac.size})`}</button></Row>}
+        {said && <small role="status">{said}</small>}
         {!draft.providers.length && <small className="nothing">None yet.</small>}
         {draft.providers.map((p) => { const s = models[p.id]; return <Row key={p.id} className="server" label={<><Server /><span translate="no">{p.name}</span></>} note={<span translate="no">{String(p.options.run === 'start' ? 'Started by Zeroth' : p.options.baseUrl ?? extensions.find((e) => e.id === p.kind)?.name ?? p.kind)}</span>}>
           <span className={`state ${!s ? '' : s.error ? 'off' : 'on'}`} title={s?.error}>{say(p)}</span><button type="button" className="icon" aria-label={`Settings of ${p.name}`} onClick={() => setOpen(p.id)}><Settings2 /></button></Row> })}
@@ -44,9 +48,8 @@ export function Models({ draft, set, state, models, onReload }: PageProps & { st
       </Section>
       <Section title="Provider extensions" note={<>Extensions connect other runtimes. An enabled one can do anything you can on this computer, so only enable ones you trust. Switching one on or off here applies after a restart. Others can be put in the folder <code>{extensionsDir}</code></>}>
         {!external.length && !state.shipped.length && <small className="nothing">None there.</small>}
-        {state.shipped.filter((s) => s.runs && !external.some((e) => e.id === s.id)).map((s) => <Row key={s.id} label={s.name} note={s.description}><button type="button" disabled={!!busy} onClick={() => pack(s.id, 'install')}>{busy === s.id ? 'Installing…' : s.size ? `Install (${s.size})` : 'Install'}</button></Row>)}
+        {state.shipped.filter((s) => s.runs && s.id !== QVAC && !external.some((e) => e.id === s.id)).map((s) => <Row key={s.id} label={s.name} note={s.description}><button type="button" disabled={!!busy} onClick={() => pack(s.id, 'install')}>{busy === s.id ? 'Installing…' : s.size ? `Install (${s.size})` : 'Install'}</button></Row>)}
         {external.map((e) => <Row key={e.id} label={`${e.name} ${e.version ?? ''}`} bad={!!e.error} note={e.error ? `Failed to load: ${e.error}` : e.description}>{state.shipped.some((s) => s.id === e.id) && <button type="button" disabled={!!busy} onClick={() => { if (confirm(`Remove ${e.name}? Models that it downloaded stay on this computer.`)) pack(e.id, 'remove') }}>{busy === e.id ? 'Working…' : 'Remove'}</button>}<Switch on={draft.enabledExtensions.includes(e.id)} onChange={(on) => set({ enabledExtensions: on ? [...draft.enabledExtensions, e.id] : draft.enabledExtensions.filter((i) => i !== e.id) })} /></Row>)}
-        {said && <small role="status">{said}</small>}
       </Section>
       {now && <Sheet title={now.name} onClose={() => setOpen(undefined)} actions={<button type="button" className="danger" onClick={() => { set({ providers: draft.providers.filter((x) => x.id !== now.id) }); setOpen(undefined) }}>Remove</button>}>
         <Row label="Name"><Text value={now.name} onChange={(name) => change(now.id, { name })} /></Row>

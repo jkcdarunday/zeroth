@@ -32,8 +32,8 @@ export function Models({ at, settings, shipped, onSave, onSettings, onUse, onCha
     return () => { clearInterval(timer); off() }
   }, [load, settings.providers])
   const ready = !!state
-  // Somebody sent here for a server without models wants to get one.
-  useEffect(() => { const s = state?.servers.find((x) => x.id === at); if (ready && s?.can.find && !s.error && !s.models.length) { setShop(s.id); setTab('get') } }, [at, ready])
+  // Somebody sent here for a server without models, or from the setup, wants to get one.
+  useEffect(() => { const s = state?.servers.find((x) => x.id === at); if (ready && s?.can.find && !s.error && (!s.models.length || !settings.welcomed)) { setShop(s.id); setTab('get') } }, [at, ready])
   useEffect(() => { if (at && ready) document.querySelector(`.models-page [data-server="${CSS.escape(at)}"]`)?.closest('.group')?.scrollIntoView({ block: 'start' }) }, [at, ready])
   const act = (key: string, job: () => Promise<unknown>, said?: (x: unknown) => string | undefined) => {
     setBusy((b) => [...b, key]); setProblem(undefined); setNote(undefined)
@@ -86,14 +86,14 @@ export function Models({ at, settings, shipped, onSave, onSettings, onUse, onCha
       </div>}
       {!!state?.downloads.some((d) => tab === 'mine' || d.state === 'failed' || !d.providerId) && <Section title="Downloads">
         {state.downloads.map((d) => <Row key={d.key} label={<span translate="no">{d.name}</span>} bad={d.state === 'failed'} note={d.state === 'failed' ? d.error : d.state === 'done' ? ['Done', state.servers.find((s) => s.id === d.providerId)?.name].filter(Boolean).join(' · ') : d.total ? [`${gb(d.done)} of ${gb(d.total)}`, state.servers.find((s) => s.id === d.providerId)?.name].filter(Boolean).join(' · ') : d.key.startsWith('extension:') ? 'Installing…' : 'Starting…'}>
-          {d.state === 'running' && <Bar d={d} />}
+          {d.state === 'running' && !d.key.startsWith('extension:') && <Bar d={d} />}
           {d.state === 'failed' && d.providerId && <button type="button" onClick={() => act(d.key, () => api.getModel(d.providerId!, d.id, d.name))}>Try again</button>}
           <button type="button" className="icon" aria-label={d.state === 'running' ? `Stop ${d.name}` : `Take ${d.name} off the list`} title={d.state === 'running' ? 'Stop. The next try goes on from here.' : 'Take off the list'} onClick={() => void api.stopDownload(d.key)}><X /></button>
         </Row>)}
       </Section>}
-      {state && tab === 'get' && (shops.length ? <Find servers={shops} from={shop} onFrom={setShop} memory={state.memory} downloads={state.downloads} onUse={onUse} onGet={(s, m, name) => act(`${s.id} ${m.id}`, () => api.getModel(s.id, m.id, name))} />
-        : <p className="hint">None of your servers takes new models. Under "Your models" you can let Zeroth run them.</p>)}
-      {tab === 'mine' && <>{bare && runHere}{state?.servers.map((s) => <Section key={s.id} title={<span translate="no" data-server={s.id}>{s.name}</span>} actions={<>
+      {state && tab === 'get' && (shops.some((x) => !off(x)) || !runHere && shops.length ? <Find servers={shops} from={shop} onFrom={setShop} memory={state.memory} downloads={state.downloads} onUse={onUse} onGet={(s, m, name) => act(`${s.id} ${m.id}`, () => api.getModel(s.id, m.id, name))} />
+        : runHere || <p className="hint">None of your servers takes new models.</p>)}
+      {tab === 'mine' && <>{(bare || offerQvac) && runHere}{state?.servers.filter((s) => !off(s)).map((s) => <Section key={s.id} title={<span translate="no" data-server={s.id}>{s.name}</span>} actions={<>
         {s.can.find && !off(s) && <button type="button" onClick={() => { setShop(s.id); setTab('get') }}><Plus />Get models</button>}
         {s.can.log && <button type="button" onClick={() => void api.serverLog(s.id).then((text) => setLog({ name: s.name, text }), (e: Error) => setProblem(e.message))}>Log</button>}
         </>}>
@@ -101,7 +101,9 @@ export function Models({ at, settings, shipped, onSave, onSettings, onUse, onCha
         {s.models.map((m) => row(s, m))}
         {!s.error && !s.models.length && <small className="nothing">{s.can.find ? <>No models yet. <button type="button" className="link" onClick={() => { setShop(s.id); setTab('get') }}>Get models</button></> : 'No models.'}</small>}
       </Section>)}
-      {!bare && runHere}
+      {!!state?.servers.some(off) && <Section title="Not running" note="Servers that do not answer. Take those you do not use out of the settings." actions={<button type="button" onClick={onSettings}>Change servers</button>}>
+        {state.servers.filter(off).map((s) => <Row key={s.id} label={<span translate="no" data-server={s.id}>{s.name}</span>} note={s.error} />)}</Section>}
+      {!bare && !offerQvac && runHere}
       {state && llama && own && <Section title="The program llama.cpp" note="Runs the models of servers that Zeroth starts. New models often need a new build.">
         <Row label="In use" note={!llama.program ? 'None' : <><span>{[llama.build, llama.variant && KIND[llama.variant], llama.own ? 'fetched by Zeroth' : 'your own'].filter(Boolean).join(' · ')}</span><br /><code>{llama.program}</code></>}>
           {llama.before && <button type="button" disabled={!!getting || busy.includes('llama')} onClick={() => act('llama', () => api.changeLlama('back'))}>{`Back to ${llama.before}`}</button>}

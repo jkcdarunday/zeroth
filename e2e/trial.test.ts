@@ -26,9 +26,11 @@ it('finds servers on this computer, adds them, and moves one that went elsewhere
   a = await launch({ providers: [{ id: 'l', name: 'My llama', kind: 'llama-server', options: { baseUrl: 'http://127.0.0.1:9' } }], welcomed: false })
   const { page } = a, port = new URL(model.url).port
   await page.getByRole('button', { name: 'Continue' }).click()
-  const here = page.getByRole('group', { name: 'Found on this computer' }); await here.getByText(model.url).waitFor({ timeout: 10_000 }); await here.getByText('My llama does not answer at').first().waitFor(); await snap('found-at-first-start')
-  await here.locator('.server', { hasText: port }).getByRole('button', { name: 'Use this address' }).click()
+  const here = page.getByRole('group', { name: 'Your own servers' }); await here.getByText(model.url.replace('http://', '')).waitFor({ timeout: 10_000 }); await snap('found-at-first-start')
+  await here.locator('.row', { hasText: port }).getByRole('button', { name: /^Use / }).click()
   await page.getByRole('heading', { name: 'Your models are ready' }).waitFor({ timeout: 10_000 }); await page.getByRole('button', { name: 'Skip' }).click()
+  // The chat behind the setup was there before any model, and takes the first one.
+  await expect.poll(() => page.locator('.composer').getByRole('button', { name: 'Model' }).first().innerText(), { timeout: 10_000 }).not.toBe('Pick a model')
   await page.getByRole('button', { name: 'Settings', exact: true }).click(); await page.getByRole('button', { name: 'Model providers' }).click()
   const row = page.locator('.server', { hasText: other.url }); await row.getByRole('button', { name: 'Add' }).waitFor({ timeout: 10_000 }); await snap('found-in-settings')
   await row.getByRole('button', { name: 'Add' }).click(); await page.getByText('No others.').or(row.getByText('1 model')).first().waitFor({ timeout: 10_000 }); await row.getByRole('button', { name: /^Settings of/ }).waitFor()

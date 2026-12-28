@@ -79,7 +79,7 @@ Zeroth looks for new versions once a day and asks before it fetches one. If your
 
 ## First steps
 
-1. **Have a model.** With [QVAC](https://qvac.tether.io), models run inside Zeroth, without a server. The welcome page installs it (about 750 MB) and suggests models that fit your computer; later you find both under **Models**.
+1. **Have a model.** With [QVAC](https://qvac.tether.io), models run inside Zeroth, without a server. The welcome page installs it (less than 1 GB) and suggests models that fit your computer; later you find both under **Models**.
    Zeroth also finds a running [llama-server](https://github.com/ggml-org/llama.cpp), [Ollama](https://ollama.com), LM Studio, vLLM or similar by itself. If you have none, it can fetch llama.cpp too.
 2. **Open a folder** as a project, or just start a chat.
 3. **Ask for something**, for example:

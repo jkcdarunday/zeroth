@@ -41,14 +41,14 @@ export function ModelPicker({ thread, models, onPick }: { thread: Thread; models
   }
   const items = (): MenuEntry[] => {
     const last = all.length > 6 ? recent().flatMap((k) => all.filter((m) => key(m) === k)) : []
-    const away = servers.filter(({ id }) => models[id] && !models[id].models.length)
+    const away = servers.filter(({ id, kind }) => models[id] && !models[id].models.length && !(kind === 'qvac' && !models[id].error))
     return [
-      ...(all.length || isRemote || inEditor ? [] : [{ label: 'Let Zeroth run models', note: 'With QVAC or llama.cpp, without a server', icon: <Box />, run: () => manageModels() }, '-' as const]),
+      ...(all.length || isRemote || inEditor ? [] : [{ label: 'Let Zeroth run models', note: 'With QVAC, without a server', icon: <Box />, run: () => manageModels() }, '-' as const]),
       ...(last.length ? [{ title: 'Used last' }, ...last.map(entry(true))] : []),
       ...servers.filter(({ id }) => models[id]?.models.length).flatMap(({ id, name }): MenuEntry[] => [{ title: name, own: true }, ...all.filter((m) => m.providerId === id).map(entry())]),
       ...(away.length ? [all.length > 0 && '-' as const, { title: 'Not available' }, ...away.map(({ id, name }): MenuEntry => ({ label: name, own: true, off: true, on: !chosen && thread.model?.providerId === id, note: models[id]!.error?.slice(0, 120) ?? 'No models' })),
         { label: 'Look again', icon: <RefreshCw />, run: () => window.dispatchEvent(new Event(LOOK_AGAIN)) }] : []),
-      ...(isRemote || inEditor ? [] : ['-' as const, { label: 'Manage models', icon: <Box />, run: () => manageModels() }]),
+      ...(isRemote || inEditor ? [] : ['-' as const, ...(all.length && !servers.some((s) => s.kind === 'qvac') ? [{ label: 'Run models with QVAC', note: 'Inside Zeroth, without a server', icon: <Box />, run: () => manageModels() }] : []), { label: 'Manage models', icon: <Box />, run: () => manageModels() }]),
     ]
   }
   return <MenuButton className="flat model" label="Model" title={thread.model?.model ?? 'Pick a model'} search={all.length > 6 ? 'Find a model' : undefined} items={items}><span translate="no">{thread.model ? chosen?.info.name ?? short(thread.model.model) : 'Pick a model'}</span><ChevronDown /></MenuButton>

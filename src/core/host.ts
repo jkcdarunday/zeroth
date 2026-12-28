@@ -46,7 +46,7 @@ import { Languages } from './languages'
 import { Memories, redact } from './memories'
 import { Recaps } from './recaps'
 import { installExtension, shippedExtensions } from './providers/install'
-import { findServers } from './findServers'
+import { findServers, serverAt } from './findServers'
 import { newestLlama } from './llamaCpp'
 import { Models } from './models'
 import { endLeftovers, widenPath } from './providers/program'
@@ -252,7 +252,7 @@ export async function createHost(data: string, ui: HostUi): Promise<Host> {
     return { t, folders, workspace: folder ?? t.workspace }
   }
 
-  const models = new Models({ registry, settings: () => engine.settings, save: (s) => api.saveSettings(s), emit, folder: data, context: (providerId, model) => engine.contextWindow({ model: { providerId, model } }).catch(() => undefined) })
+  const models = new Models({ registry, settings: () => engine.settings, save: async (s) => { await api.saveSettings(s); emit({ type: 'settings', settings: engine.settings }) }, emit, folder: data, context: (providerId, model) => engine.contextWindow({ model: { providerId, model } }).catch(() => undefined) })
   let changing = false
   const api: CoreApi = {
     getState: async () => ({ settings: engine.settings, threads: engine.listThreads(), extensions: registry.list(), extensionsDir, shipped: await shippedExtensions(ui.shipped), dataDir: data, sandbox: await sandboxAvailable(), approvals: engine.pendingApprovals(), hosts: [], editors: [], unknown: store.unknown, problem: store.problem, managed: Object.keys(managed) }),
@@ -378,7 +378,7 @@ export async function createHost(data: string, ui: HostUi): Promise<Host> {
     statistics: async () => stats.get(),
     storage: () => measure(data, [
       { name: 'Separate copies', path: engine.settings.copies.folder || path.join(data, 'worktrees'), kind: 'copies' }, { name: 'Chats without a project', path: engine.settings.chatsFolder || path.join(data, 'chats'), kind: 'chats' },
-      { name: 'Node.js and Python', path: ownFolder(path.join(homedir(), '.cache'), 'tools'), kind: 'other' },
+      { name: 'Fetched programs', path: ownFolder(path.join(homedir(), '.cache'), 'tools'), kind: 'other' },
     ], engine.listThreads().map((t) => engine.getThread(t.id)), (id) => engine.isRunning(id)),
     parkCopy: (id) => engine.parkCopy(id),
     describeWriting: async () => {
@@ -423,6 +423,7 @@ export async function createHost(data: string, ui: HostUi): Promise<Host> {
     newestLlama,
     tryModel: (ref) => models.try(ref, engine),
     stopTrial: async () => models.stopTrial(),
+    serverAt: (address) => serverAt(registry, address),
     findServers: () => findServers(registry, engine.settings.providers, containers.ports.locals()),
     helperTools,
     changeHelpers: async (what) => { await (what === 'install' ? installHelpers() : removeHelpers()) },

@@ -5,7 +5,7 @@
   "apiVersion": 1,
   "main": "index.mjs",
   "description": "Runs models inside Zeroth, without a server",
-  "size": "about 750 MB",
+  "size": "less than 1 GB",
   "systems": ["linux-x64", "linux-arm64", "darwin-x64", "darwin-arm64", "win32-x64"],
   "needs": ["@qvac/fabric-{platform}-{arch}"]
 }

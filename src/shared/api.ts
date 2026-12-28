@@ -289,6 +289,8 @@ export interface Api {
   /** Saves what it shows. */
   androidShot(): Promise<ImageData>
   /** Looks for model servers on this computer. */
+  /** What kind of model server answers at an address. */
+  serverAt(address: string): Promise<FoundServer>
   findServers(): Promise<FoundServer[]>
   helperTools(): Promise<HelperTool[]>
   /** Fetches Node.js and Python, or removes them again. */

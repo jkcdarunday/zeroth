@@ -50,7 +50,7 @@ export function Pulls({ projects, method, onOpen, onClose }: { projects: string[
           ))}
         </div>
         {chosen ? <Pull key={`${chosen.project} ${chosen.number}`} project={chosen.project} number={chosen.number} pinned={pins} onPin={pin} method={method} onOpen={onOpen} onClose={onClose} />
-          : <div className="detail"><header><span className="grow" /><button className="icon" aria-label="Close" title="Close (Esc)" onClick={onClose}><X /></button></header><p className="hint">Pick a pull request to see it here.</p></div>}
+          : <div className="detail"><header><span className="grow" /><button className="icon" aria-label="Close" title="Close (Esc)" onClick={onClose}><X /></button></header><p className="hint pick-one">Pick a pull request to see it here.</p></div>}
     </Place>
   )
 }

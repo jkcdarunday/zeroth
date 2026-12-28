@@ -7,8 +7,31 @@ import { defaults } from './SettingsCode'
 import { Row, Section } from './SettingsParts'
 
 const LOCAL = /^https?:\/\/(localhost|127\.|\[::1\]|0\.0\.0\.0)/
+/** Asks for an address and finds out what answers there. */
+export function AddByAddress({ providers, extensions, onSave }: { providers: ProviderConfig[]; extensions: ExtensionInfo[]; onSave(p: ProviderConfig[]): void }) {
+  const [address, setAddress] = useState(''), [key, setKey] = useState<string>(), [problem, setProblem] = useState<string>(), [busy, setBusy] = useState(false)
+  const add = async () => {
+    setBusy(true); setProblem(undefined)
+    try {
+      const f = await api.serverAt(address)
+      if (f.needsKey && !key?.trim()) { setKey(''); setProblem('This server asks for a key.') } else onSave(withServer(providers, extensions, f, key?.trim()))
+    } catch (e) { setProblem((e as Error).message) } finally { setBusy(false) }
+  }
+  return <form className="by-address" onSubmit={(e) => { e.preventDefault(); if (address.trim() && !busy) void add() }}>
+    <input autoFocus aria-label="Address of the server" placeholder="http://192.168.1.20:8080" value={address} onChange={(e) => { setAddress(e.target.value); setKey(undefined); setProblem(undefined) }} />
+    {key !== undefined && <input autoFocus type="password" aria-label="Its key" placeholder="Its key" value={key} onChange={(e) => setKey(e.target.value)} />}
+    <button disabled={!address.trim() || busy}>{busy ? 'Looking…' : 'Add'}</button>
+    {problem && <small className="bad" role="status">{problem}</small>}</form>
+}
+/** One of the same address is changed instead of added twice. */
+const withServer = (providers: ProviderConfig[], extensions: ExtensionInfo[], f: FoundServer, apiKey?: string): ProviderConfig[] => {
+  const same = providers.find((p) => p.options.baseUrl === f.address), key = apiKey ? { apiKey } : {}
+  if (same) return providers.map((p) => (p === same ? { ...p, kind: f.kind, options: { ...p.options, ...key } } : p))
+  return [...providers, { id: `p${Date.now().toString(36)}`, name: providers.some((p) => p.name === f.name) ? `${f.name} (${new URL(f.address).host})` : f.name, kind: f.kind, options: { ...defaults(extensions.find((e) => e.id === f.kind)), baseUrl: f.address, ...key } }]
+}
+
 /** Model servers on this computer that Zeroth does not use yet. It looks when this is shown, and on request. */
-export function FoundServers({ providers, models, extensions, plain, onSave, onReload }: { providers: ProviderConfig[]; models: ModelsByProvider; extensions: ExtensionInfo[]; /** Without a frame, for the first start. */ plain?: boolean; onSave(p: ProviderConfig[]): void; onReload(): void }) {
+export function FoundServers({ providers, models, extensions, plain, onSave, onReload }: { providers: ProviderConfig[]; models: ModelsByProvider; extensions: ExtensionInfo[]; /** Only the rows, for the first start. */ plain?: boolean; onSave(p: ProviderConfig[]): void; onReload(): void }) {
   const [found, setFound] = useState<FoundServer[]>(), [looking, setLooking] = useState(false)
   const look = useCallback(() => { setLooking(true); void api.findServers().then(setFound, () => setFound([])).finally(() => setLooking(false)) }, [])
   // What is added goes off the list.
@@ -24,9 +47,10 @@ export function FoundServers({ providers, models, extensions, plain, onSave, onR
   const rows = found?.map((f) => {
     const old = silent(f)
     return <Row key={f.address} className="server" label={<><Radar /><span translate="no">{f.name}</span></>} note={<><span translate="no">{f.address}</span>{f.needsKey ? <span> · asks for a key</span> : f.models !== undefined && <span>{` · ${f.models} model${f.models === 1 ? '' : 's'}`}</span>}{old && <><br /><span>{`${old.name} does not answer at ${String(old.options.baseUrl)}`}</span></>}</>}>
-      {old && <button type="button" className="primary" onClick={() => move(old, f)}>Use this address</button>}{!(plain && old) && <button type="button" className={old ? '' : 'primary'} onClick={() => add(f)}>Add</button>}</Row>
+      {old && <button type="button" onClick={() => move(old, f)}>Use this address</button>}<button type="button" onClick={() => add(f)}>Add</button></Row>
   })
-  if (plain) return rows?.length ? <div className="found-here" role="group" aria-label="Found on this computer"><h2>Found on this computer</h2>{rows}</div> : null
+  if (plain) return <>{found?.map((f) => { const old = silent(f); return <div key={f.address} className="row"><Radar /><span className="grow"><strong translate="no">{f.name}</strong><small><span translate="no">{f.address.replace(/^https?:\/\//, '')}</span>{f.needsKey ? <span> · asks for a key</span> : f.models !== undefined && <span>{` · ${f.models} model${f.models === 1 ? '' : 's'}`}</span>}</small></span>
+    <button type="button" aria-label={`Use ${f.name}`} onClick={() => (old ? move(old, f) : add(f))}>Use</button></div> })}</>
   return (
     <Section title="Found on this computer" note="Model servers that run here and are not in the list above. Zeroth only asks them what they are." actions={<button type="button" disabled={looking} onClick={look}>{looking ? 'Looking…' : 'Look again'}</button>}>
       {rows?.length ? rows : <small className="nothing">{found ? 'No others.' : 'Looking…'}</small>}

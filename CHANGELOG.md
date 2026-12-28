@@ -5,6 +5,9 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 ## Next
 
 - Without a model server, Zeroth now suggests QVAC: the welcome page installs it, names the models that fit your computer and fetches one. The Models page and the list of models offer it too.
+- The first start is calmer: one column that stays in place, no step for bringing things along when there is nothing, and what is being fetched stays in view. The address of a server is entered right there, and Zeroth finds out what kind it is. The first chat goes on from there and takes the model once it has arrived.
+- Models: servers that do not run are listed quietly at the end, and "Get models" offers QVAC when there is no server.
+- Fixed: a model that was just fetched for QVAC was forgotten when a setting changed afterwards.
 - QVAC no longer lists a small model before it is downloaded.
 - Repositories for pacman, apt and dnf, so that Linux installs and updates Zeroth like everything else.
 

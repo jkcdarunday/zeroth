@@ -24,7 +24,8 @@ import { Pulls } from './Pulls'
 import { localCommand } from './commands'
 import { FindInThread } from './FindInThread'
 import { FollowUps, Recap, Suggestions } from './Suggestions'
-import { LOOK_AGAIN, MANAGE } from './Pickers'
+import { LOOK_AGAIN, MANAGE, manageModels } from './Pickers'
+import { RunHere } from './RunHere'
 import { LookContext, lookOf, wearLook } from './look'
 import { play } from './sounds'
 import { Confetti } from './Confetti'
@@ -327,8 +328,17 @@ export function App() {
     const answer = await api.aside(t.id, question).catch((e: Error) => { setAside(undefined); fail(e); throw e })
     setAside((a) => (a === mine ? { ...mine, answer } : a))
   }
+  // A thread begun before there was any model takes the first one that comes.
+  const anyModel = Object.entries(models).find(([, v]) => v.models.length), firstModel = anyModel && `${anyModel[0]} ${anyModel[1].models[0]!.id}`
+  const noModel = !!state?.settings.welcomed && !anyModel && !thread?.model && !isRemote && !inEditor && state.settings.providers.every((p) => models[p.id])
+  const waiting = thread && !thread.model && !thread.messages.length ? thread.id : undefined
+  useEffect(() => { if (waiting && anyModel) void api.updateThread(waiting, { model: { providerId: anyModel[0], model: anyModel[1].models[0]!.id } }).catch(fail) }, [waiting, firstModel])
+  // Always on top of the newest ones: a page may call this later than it was drawn, and all settings are saved together.
+  const newest = useRef<Settings>(undefined)
+  newest.current = state?.settings
   const saveSettings = async (patch: Partial<Settings>) => {
-    const next = { ...state!.settings, ...patch }
+    const next = { ...newest.current!, ...patch }
+    newest.current = next
     await api.saveSettings(next)
     setState((x) => x && { ...x, settings: next })
   }
@@ -630,7 +640,7 @@ export function App() {
         {place === 'sites' && <Sites projects={recent.filter((p) => !hostName(p))} onAsk={(folder, text) => { prefill.current = text; void create(folder) }} onShow={(url) => { if (isRemote || !thread) window.open(url); else visit(url) }} onClose={() => setPlace(undefined)} onError={fail} />}
         {place === 'space' && <Pages key={openPage} open={openPage} pages={written} onNotes={state.settings.speechServer.url && !meeting && !talking ? () => { setMeeting(true); setPlace(undefined) } : undefined} onAskAgent={(text) => { prefill.current = text; void create('') }} onClose={() => { setPlace(undefined); setOpenPage(undefined) }} onError={fail} />}
         {place === 'dots' && <Dots dots={dots} threads={state.threads} onOpen={(id) => void openThread(id).catch(fail)} onClose={() => setPlace(undefined)} onError={fail} />}
-        {place === 'models' && <Models key={modelsAt ?? ''} at={modelsAt} settings={state.settings} shipped={state.shipped} onUse={(model) => void withModel(model)} onSave={saveSettings} onSettings={() => openSettings('models')} onChanged={() => loadModels(state.settings)} onClose={() => setPlace(undefined)} />}
+        {place === 'models' && <Models key={modelsAt ?? ''} at={modelsAt} settings={state.settings} shipped={state.shipped} onUse={(model) => { if (state.settings.welcomed) void withModel(model); else void saveSettings({ welcomed: true }).then(() => withModel(model), fail) }} onSave={saveSettings} onSettings={() => openSettings('models')} onChanged={() => loadModels(state.settings)} onClose={() => setPlace(undefined)} />}
         {place === 'security' && <Security projects={recent} onOpen={(id) => void openThread(id).catch(fail)} onTask={(t) => saveSettings({ tasks: [...state.settings.tasks, t] })} onClose={() => setPlace(undefined)} />}
         {pulls && <Pulls method={state.settings.git.mergeMethod} projects={[...new Set([...(thread && !thread.loose ? [thread.project] : []), ...state.settings.recentWorkspaces])]} onOpen={(id, draft) => void openThread(id).then(() => { if (draft) setTimeout(() => { composer.current?.insert(draft.text); for (const f of draft.files ?? []) composer.current?.attachText(f.name, f.text) }, 50) }, fail)} onClose={() => setPulls(false)} />}
         {scheduled && <Scheduled settings={state.settings} threads={state.threads} onSave={(tasks) => (isRemote ? api.changeTasks(tasks) : saveSettings({ tasks }))} onOpen={(id) => void openThread(id).catch(fail)} onClose={() => setScheduled(false)} onError={fail} />}
@@ -686,7 +696,7 @@ export function App() {
           </header>
           {finding && <FindInThread version={thread.messages} step={finding} onClose={() => setFinding(undefined)} />}
           {summary && !beginning && <Overview thread={thread} running={run.status !== 'idle'} children={state.threads.filter((t) => t.parentId === thread.id).map((meta) => ({ meta, running: (statuses[meta.id]?.status ?? 'idle') !== 'idle' }))} terminals={terminals[thread.id] ?? []} tasks={state.settings.tasks.filter((t) => t.threadId === thread.id)} onShow={show} onThread={(id) => void openThread(id).catch(fail)} onVisit={visit} />}
-          {beginning && <div className="greeting"><Mark /><h1>{thread.temporary ? 'A chat that leaves nothing behind' : thread.lasting ? <>What should <span translate="no">{thread.title}</span> do for you?</> : thread.loose ? <>What do you want to know?</> : <>What should we do in <ProjectPicker className="project-name" thread={thread} doings={doings} onOther={other} onMove={(p) => void start(p)}><span translate="no">{projectName(state.settings, thread.project)}</span></ProjectPicker>?</>}</h1></div>}
+          {beginning && <div className="greeting"><Mark /><h1>{thread.temporary ? 'A chat that leaves nothing behind' : thread.lasting ? <>What should <span translate="no">{thread.title}</span> do for you?</> : thread.loose ? <>What do you want to know?</> : <>What should we do in <ProjectPicker className="project-name" thread={thread} doings={doings} onOther={other} onMove={(p) => void start(p)}><span translate="no">{projectName(state.settings, thread.project)}</span></ProjectPicker>?</>}</h1>{noModel && <RunHere settings={state.settings} shipped={state.shipped} onSave={saveSettings} onChoose={(id) => manageModels(id)} />}</div>}
           <Timeline onShowChanges={() => show('changes')} thread={thread} run={run} error={error} subagents={children} actions={appActions} onMark={setMark} onQuote={(q) => composer.current?.quote(q)} onShowPlan={() => show('plan')} onError={fail} onOpenThread={(id) => void openThread(id).catch(fail)} />
           {beginning && !thread.temporary && <Suggestions key={`ideas-${thread.id}`} id={thread.id} onText={(x) => { composer.current?.insert(x) }} onOpen={(id) => void openThread(id).catch(fail)} />}
           <Trust key={thread.project} project={thread.project} check={`${thread.id} ${run.status === 'idle'}`} known={thread.loose || state.settings.trustNew ? 'yes' : state.settings.projects[thread.project]?.trust} onTrust={(trust) => void saveSettings({ projects: { ...state.settings.projects, [thread.project]: { actions: [], ...state.settings.projects[thread.project], trust } } }).catch(fail)} onError={fail} />
@@ -749,7 +759,7 @@ export function App() {
       {palette && <Palette key={palette} first={palette} commands={commands} threads={state.threads.filter((t) => !t.parentId && !t.empty)} placeOf={(t) => (t.loose ? 'Chat' : projectName(state.settings, t.project))} threadId={isRemote ? undefined : thread?.id} recent={panel.items.concat(panel.closed.toReversed()).filter((x) => x.kind === 'file').map((x) => x.of!)}
         onThread={(id) => void openThread(id).catch(fail)} onFile={openFile} onClose={() => setPalette(undefined)} />}
       {help && <Help onClose={() => setHelp(false)} onKeys={() => { setHelp(false); openSettings('shortcuts') }} onError={fail} />}
-      {!state.settings.welcomed && !isRemote && !inEditor && !settingsOpen && <Welcome settings={state.settings} models={models} extensions={state.extensions} shipped={state.shipped} onSave={saveSettings} onReload={() => { setModels({}); loadModels(state.settings) }} onModels={() => openSettings('models')} onError={fail}
+      {!state.settings.welcomed && !isRemote && !inEditor && <Welcome away={settingsOpen || place === 'models'} settings={state.settings} models={models} extensions={state.extensions} shipped={state.shipped} onSave={saveSettings} onReload={() => void api.getState().then((s) => loadModels(s.settings), fail)} onError={fail}
         onFolder={(text) => { prefill.current = text; setPrompting({}) }} onChat={(text) => { prefill.current = text; void start('') }} />}
       {party > 0 && <Confetti key={party} onDone={() => setParty(0)} />}
       <div className="spoken" role="status">{spoken}</div>

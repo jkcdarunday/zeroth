@@ -72,7 +72,7 @@ export function Security({ projects, onOpen, onTask, onClose }: { projects: stri
               {one.fixThread && <button onClick={() => { onOpen(one.fixThread!); onClose() }}>Show the fix</button>}
               {one.issue ? <a href={one.issue}>Its issue</a> : <button onClick={() => { if (window.confirm('Open an issue with this finding in the project’s repository? Everyone who can see the repository can read it.')) act(api.securityIssue(project, one.id), 'The issue is open.') }}>Open an issue</button>}
             </Actions>
-          </article> : <p className="hint">Pick a finding to see it here.</p>}
+          </article> : <p className="hint pick-one">Pick a finding to see it here.</p>}
         </div>
     </Place>
   )
