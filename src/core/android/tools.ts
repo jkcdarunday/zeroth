@@ -3,7 +3,7 @@ import { type Shown, type Sight, fit, hint, partOf, shareOf } from '../sight'
 import { locate } from '../tools/paths'
 import { SAVE, toSave } from '../tools/savePicture'
 import { authorizeWrite, readable } from '../tools/workspace'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { type Tool, type ToolContext, type ToolResult, clip, optNum, str } from '../tools/types'
 import { nap } from '../../extension-api/programs'
@@ -22,6 +22,8 @@ export interface Watcher {
   hand(threadId: string, h: AndroidHand): void
 }
 
+/** Characters of a command's output that the model gets. */
+const MOST = 20_000
 /** Which file is meant when one is copied from the phone. Models leave out the place, or give it as the file in the workspace. */
 export function wanted(file: string, phone?: string): { from: string; to: string } {
   if (phone === undefined && /^\/(sdcard|storage)\//.test(file)) return { from: file, to: path.posix.basename(file) }
@@ -269,8 +271,10 @@ export function androidTools(phone: Phone, sight: () => Sight, shell: boolean, w
       phonePath(from)
       const { abs, rel } = await authorizeWrite(ctx, to, `From the phone: ${from}`)
       await ctx.approve('Copy a file from Android', `${from}\nto ${rel}`, { session })
-      await phone.start(); await mkdir(path.dirname(abs), { recursive: true }); await phone.fetch(from, abs, ctx.signal)
-      return { text: `Copied ${from} to ${rel}.` }
+      await phone.start(); await mkdir(path.dirname(abs), { recursive: true }); await phone.fetch(from, abs, ctx.signal).catch((e: Error) => {
+        throw /does not exist|No such file/i.test(e.message) ? new Error(`There is no ${from} on the phone. Give the whole path in phone, such as /sdcard/${path.posix.basename(from)}. android_shell can look for it with ls.`) : e
+      })
+      return { text: `Copied ${(await stat(abs)).isDirectory() ? 'the folder ' : ''}${from} to ${rel}.` }
     },
   })
   if (shell) tools.push({
@@ -283,7 +287,9 @@ export function androidTools(phone: Phone, sight: () => Sight, shell: boolean, w
       await phone.start()
       // How it ended is told by the phone itself, since adb says it only by failing.
       const out = await phone.shell(`(${command}\n) 2>&1; echo "[exit code $?]"`, Math.min(300, Math.max(1, optNum(args, 'seconds') ?? 20)) * 1000, ctx.signal)
-      return { text: clip(out.trim(), 20_000).replace(/\n?\[exit code 0\]$/, '') || '(nothing)' }
+      const text = clip(out.trim(), MOST).replace(/\n?\[exit code 0\]$/, '') || '(nothing)'
+      // Without this a model fetches files piece by piece as text, which fills its context.
+      return { text: out.trim().length > MOST ? `${text}\n\n[Only the start and the end are shown. For all of it, write it to a file below /sdcard and copy that with android_file. Never print files that are not text.]` : text }
     },
   })
   return tools.map((t) => ({ ...t, run: async (args, ctx) => { const who = watch.hold(ctx.threadId); if (who) throw new Error(`Another thread is working on the phone: ${who}. Try again later.`); return t.run(args, ctx) } }))
