@@ -7,8 +7,9 @@ on:
 permissions: { contents: read }
 concurrency: { group: 'release-${{ github.ref }}', cancel-in-progress: false }
 jobs:
-  # Small programs in C that the packages carry. Compiled once, for Windows and for Linux on ARM.
-  helpers:
+  # Everything that is the same for all systems is built once, so that all packages carry the same files.
+  # That includes small programs in C, for Windows and for Linux on ARM.
+  build:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -20,18 +21,34 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gcc-mingw-w64-x86-64 g++-aarch64-linux-gnu
       - run: npm ci
       - run: sh scripts/native.sh
+      - name: Build, and package the extension for editors
+        run: |
+          mkdir -p release
+          npm run package:editor
+          mv release/zeroth-editor.vsix "release/zeroth-editor-$(node -p "require('./package.json').version").vsix"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with: { name: helpers, path: build/native, if-no-files-found: error, retention-days: 7 }
+        with:
+          name: build
+          path: |
+            out
+            build/native
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: packages-editor, path: release/*.vsix, if-no-files-found: error, retention-days: 7 }
 
   package:
-    needs: helpers
+    needs: build
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { name: linux, runs-on: ubuntu-24.04 }
-          - { name: windows, runs-on: windows-2025 }
-          - { name: macos, runs-on: macos-15 }
+          # Each system and processor gets a machine of its own.
+          - { name: linux-x64, arch: x64, runs-on: ubuntu-24.04 }
+          - { name: linux-arm64, arch: arm64, runs-on: ubuntu-24.04 }
+          - { name: windows-x64, arch: x64, runs-on: windows-2025 }
+          - { name: macos-arm64, arch: arm64, runs-on: macos-15 }
+          - { name: macos-x64, arch: x64, runs-on: macos-15-intel }
     runs-on: ${{ matrix.runs-on }}
     timeout-minutes: 45
     steps:
@@ -39,29 +56,27 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, cache: npm }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with: { name: helpers, path: build/native }
+        with: { name: build }
       - run: npm ci
-      - run: npm run build
 
       - name: Package for Linux
-        if: matrix.name == 'linux'
+        if: startsWith(matrix.name, 'linux')
         run: |
           sudo apt-get update && sudo apt-get install -y --no-install-recommends rpm libarchive-tools
-          npx electron-builder --linux --publish never
-          npm run package:editor
-          mv release/zeroth-editor.vsix "release/zeroth-editor-$(node -p "require('./package.json').version").vsix"
+          # The formats have to be named, or the list in electron-builder.yml brings both processors back.
+          npx electron-builder --linux deb rpm pacman AppImage --${{ matrix.arch }} --publish never
 
       - name: Package for Windows
-        if: matrix.name == 'windows'
+        if: startsWith(matrix.name, 'windows')
         shell: bash
         env: { CERT: '${{ secrets.WINDOWS_CERTIFICATE }}', CERT_PASSWORD: '${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}' }
         run: |
           # Without a certificate the installer works, but Windows warns about an unknown publisher.
           if [ -n "$CERT" ]; then export WIN_CSC_LINK="$CERT" WIN_CSC_KEY_PASSWORD="$CERT_PASSWORD"; fi
-          npx electron-builder --win --publish never
+          npx electron-builder --win zip nsis --${{ matrix.arch }} --publish never
 
       - name: Package for macOS
-        if: matrix.name == 'macos'
+        if: startsWith(matrix.name, 'macos')
         env:
           CERT: ${{ secrets.MAC_CERTIFICATE }}
           CERT_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
@@ -72,20 +87,23 @@ jobs:
           sh scripts/mac-helper.sh
           if [ -n "$CERT" ]; then
             export CSC_LINK="$CERT" CSC_KEY_PASSWORD="$CERT_PASSWORD"
-            npx electron-builder --mac --publish never
+            npx electron-builder --mac zip dmg --${{ matrix.arch }} --publish never
           else
             # Signed for nobody: Macs with Apple's processors run nothing unsigned, and Gatekeeper asks the user.
             unset APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID
-            npx electron-builder --mac --publish never -c.mac.identity=- -c.mac.hardenedRuntime=false
+            npx electron-builder --mac zip dmg --${{ matrix.arch }} --publish never -c.mac.identity=- -c.mac.hardenedRuntime=false
           fi
 
       - name: The packaged app opens
+        # No machine for ARM here to open that one.
+        if: matrix.name != 'linux-arm64'
         shell: bash
         run: |
           case "${{ matrix.name }}" in
-            linux) sh scripts/ci-setup.sh; app=release/linux-unpacked/zeroth ;;
-            windows) app=release/win-unpacked/zeroth.exe ;;
-            macos) app=release/mac-arm64/zeroth.app/Contents/MacOS/zeroth ;;
+            linux-x64) sh scripts/ci-setup.sh; app=release/linux-unpacked/zeroth ;;
+            windows-x64) app=release/win-unpacked/zeroth.exe ;;
+            macos-arm64) app=release/mac-arm64/zeroth.app/Contents/MacOS/zeroth ;;
+            macos-x64) app=release/mac/zeroth.app/Contents/MacOS/zeroth ;;
           esac
           node scripts/smoke.mjs "$app" "smoke-${{ matrix.name }}.png"
       - if: always()
@@ -102,7 +120,6 @@ jobs:
             release/*.exe
             release/*.zip
             release/*.dmg
-            release/*.vsix
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
