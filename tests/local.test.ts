@@ -33,13 +33,13 @@ const tool = (name: string, properties = {}, required: string[] = []): Tool => (
 it('describes few tools at first, and the others on request', async () => {
   const all = [tool('read_file'), tool('shell'), tool('update_goal'), tool('present_plan'), tool('browser_open', { url: { type: 'string', description: 'Address' } }, ['url']), tool('browser_key'), tool('own_time')]
   const names = (goal: boolean, planning = false) => lightTools(all, { goal, planning }).map((t) => t.name)
-  expect(names(false)).toEqual(['read_file', 'shell', 'more_tools', 'use_tool'])
-  expect(names(true, true)).toEqual(['read_file', 'shell', 'update_goal', 'present_plan', 'more_tools', 'use_tool'])
+  expect(names(false)).toEqual(['read_file', 'shell', 'browser_open', 'more_tools', 'use_tool'])
+  expect(names(true, true)).toEqual(['read_file', 'shell', 'update_goal', 'present_plan', 'browser_open', 'more_tools', 'use_tool'])
   const more = lightTools(all, { goal: false, planning: false }).find((t) => t.name === 'more_tools')!
   expect(more.description).toMatch(/browser \(open web pages.*other \(own_time\)/)
-  expect((await more.run({ group: 'browser' }, undefined!)).text).toContain('browser_open: Does browser_open.\n  url*: string, Address')
+  expect((await more.run({ group: 'browser' }, undefined!)).text).toContain('browser_key: Does browser_key.')
   await expect(more.run({ group: 'nothing' }, undefined!)).rejects.toThrow('Use one of: browser, other')
-  expect(about(all[1]!)).toBe('shell: Does shell.')
+  expect(about(all[4]!)).toBe('browser_open: Does browser_open.\n  url*: string, Address'); expect(about(all[1]!)).toBe('shell: Does shell.')
 })
 it('shows the inner call to the app and the outer one to the model', () => {
   const known = (n: string) => n === 'browser_open', call = (args: Record<string, unknown>) => unwrap({ id: '1', name: 'use_tool', args }, known)

@@ -330,6 +330,8 @@ export function App() {
   }
   // A thread begun before there was any model takes the first one that comes.
   const anyModel = Object.entries(models).find(([, v]) => v.models.length), firstModel = anyModel && `${anyModel[0]} ${anyModel[1].models[0]!.id}`
+  /** The first start: nothing leads away from it but its own buttons. */
+  const setup = !!state && !state.settings.welcomed && !isRemote && !inEditor
   const noModel = !!state?.settings.welcomed && !anyModel && !thread?.model && !isRemote && !inEditor && state.settings.providers.every((p) => models[p.id])
   const waiting = thread && !thread.model && !thread.messages.length ? thread.id : undefined
   useEffect(() => { if (waiting && anyModel) void api.updateThread(waiting, { model: { providerId: anyModel[0], model: anyModel[1].models[0]!.id } }).catch(fail) }, [waiting, firstModel])
@@ -480,7 +482,7 @@ export function App() {
   const runAction = (n: number) => { const a = thread && state?.settings.projects[thread.project]?.actions.filter((x) => x.name && x.command)[n]; if (a) void api.terminalStart(thread.id, a.name).then((t) => show('terminal', t.id), fail) }
   const nth = (n: number) => () => { const id = order()[n - 1]; if (id) void openThread(id).catch(fail) }
   const onWalk = useRef(walk)
-  onWalk.current = walk
+  onWalk.current = (by) => { if (state?.settings.welcomed || isRemote || inEditor) walk(by) }
   if (state) knowThreads(state.threads)
   const takeBack = (again: boolean) => void undoStep(again, ([m, args]) => (api[m] as (...a: unknown[]) => Promise<unknown>)(...args), saveSettings).then((what) => setNotice(what ? `${again ? 'Done again' : 'Undone'}: ${what}.` : `There is nothing to ${again ? 'do again' : 'undo'}.`), fail)
   const quit = () => { const n = Object.values(statuses).filter((x) => x.status !== 'idle').length; if (!n || confirm(`${n === 1 ? 'A thread is' : `${n} threads are`} still working. Quit anyway?`)) void api.windowDo('quit').catch(fail) }
@@ -533,7 +535,7 @@ export function App() {
   onKey.current = (e) => {
     const combo = !settingsOpen && comboOf(e)
     const action = combo && actionFor(combo, own)
-    if (!action) return
+    if (!action || (setup && !['larger', 'smaller', 'sameSize', 'fullscreen', 'quit'].includes(action))) return
     // While typing, these belong to the text.
     if ((action === 'undo' || action === 'redo') && (e.target as Element).closest?.('input, textarea, [contenteditable], .term')) return
     e.preventDefault()
@@ -640,7 +642,7 @@ export function App() {
         {place === 'sites' && <Sites projects={recent.filter((p) => !hostName(p))} onAsk={(folder, text) => { prefill.current = text; void create(folder) }} onShow={(url) => { if (isRemote || !thread) window.open(url); else visit(url) }} onClose={() => setPlace(undefined)} onError={fail} />}
         {place === 'space' && <Pages key={openPage} open={openPage} pages={written} onNotes={state.settings.speechServer.url && !meeting && !talking ? () => { setMeeting(true); setPlace(undefined) } : undefined} onAskAgent={(text) => { prefill.current = text; void create('') }} onClose={() => { setPlace(undefined); setOpenPage(undefined) }} onError={fail} />}
         {place === 'dots' && <Dots dots={dots} threads={state.threads} onOpen={(id) => void openThread(id).catch(fail)} onClose={() => setPlace(undefined)} onError={fail} />}
-        {place === 'models' && <Models key={modelsAt ?? ''} at={modelsAt} settings={state.settings} shipped={state.shipped} onUse={(model) => { if (state.settings.welcomed) void withModel(model); else void saveSettings({ welcomed: true }).then(() => withModel(model), fail) }} onSave={saveSettings} onSettings={() => openSettings('models')} onChanged={() => loadModels(state.settings)} onClose={() => setPlace(undefined)} />}
+        {place === 'models' && <Models key={modelsAt ?? ''} at={modelsAt} settings={state.settings} shipped={state.shipped} setup={setup} onUse={(model) => { if (!setup) return void withModel(model); void (async () => { await saveSettings({ defaultModel: model }); if (thread && !thread.messages.length) await api.updateThread(thread.id, { model }); setPlace(undefined) })().catch(fail) }} onSave={saveSettings} onSettings={() => openSettings('models')} onChanged={() => loadModels(state.settings)} onClose={() => setPlace(undefined)} />}
         {place === 'security' && <Security projects={recent} onOpen={(id) => void openThread(id).catch(fail)} onTask={(t) => saveSettings({ tasks: [...state.settings.tasks, t] })} onClose={() => setPlace(undefined)} />}
         {pulls && <Pulls method={state.settings.git.mergeMethod} projects={[...new Set([...(thread && !thread.loose ? [thread.project] : []), ...state.settings.recentWorkspaces])]} onOpen={(id, draft) => void openThread(id).then(() => { if (draft) setTimeout(() => { composer.current?.insert(draft.text); for (const f of draft.files ?? []) composer.current?.attachText(f.name, f.text) }, 50) }, fail)} onClose={() => setPulls(false)} />}
         {scheduled && <Scheduled settings={state.settings} threads={state.threads} onSave={(tasks) => (isRemote ? api.changeTasks(tasks) : saveSettings({ tasks }))} onOpen={(id) => void openThread(id).catch(fail)} onClose={() => setScheduled(false)} onError={fail} />}
@@ -667,12 +669,12 @@ export function App() {
   return (
     <LookContext value={{ ...lookOf(state.settings, !!finding), contained: !!contained }}>
     <div className={`app ${wide && panel.open && thread ? 'wide' : ''} ${isRemote ? 'remote' : ''} ${thread ? '' : 'none-open'} ${state.settings.layout}`}>
-      {!isRemote && <TopBar open={openTabs} threads={state.threads} current={thread?.id} statuses={statuses} waiting={new Set(approvals.map((a) => top.get(a.threadId) ?? a.threadId))}
+      {!isRemote && <TopBar bare={setup} open={openTabs} threads={state.threads} current={thread?.id} statuses={statuses} waiting={new Set(approvals.map((a) => top.get(a.threadId) ?? a.threadId))}
         back={trail.at > 0} forward={trail.at < trail.ids.length - 1} onBack={() => walk(-1)} onForward={() => walk(1)} onSidebar={() => setSidebar(!sidebar)}
         onSelect={(id) => void openThread(id).catch(fail)} onClose={closeTab} onNew={() => void start()}
         onMove={(id, before) => setOpenTabs((x) => { const rest = x.filter((y) => y !== id); rest.splice(x.indexOf(before) > x.indexOf(id) ? rest.indexOf(before) + 1 : rest.indexOf(before), 0, id); return rest })} />}
       <div className="body-row" inert={settingsOpen}>
-      {(sidebar || isRemote) && <Sidebar dots={dots} noting={state.settings.history.on} hosts={state.hosts} threads={state.threads} statuses={statuses} approvals={approvals} second={second} doings={doings}
+      {(sidebar || isRemote) && !setup && <Sidebar dots={dots} noting={state.settings.history.on} hosts={state.hosts} threads={state.threads} statuses={statuses} approvals={approvals} second={second} doings={doings}
         renaming={renaming} onRenamed={() => setRenaming(undefined)} onSettings={() => openSettings()} onSearch={() => setPalette('all')}
         here={shelf ? 'library' : scheduled ? 'scheduled' : pulls ? 'pulls' : place}
         onGo={(to) => (leave(), { plugins: () => openSettings('plugins'), scheduled: () => setScheduled(true), pulls: () => setPulls(true), help: () => setHelp(true), library: () => setShelf(true), security: () => setPlace('security'), models: () => { setModelsAt(undefined); setPlace('models') }, dots: () => setPlace('dots'), space: () => setPlace('space'), sites: () => setPlace('sites'), keys: () => openSettings('shortcuts'), quick: () => void api.quickChat().catch(fail) })[to]()} />}
@@ -759,7 +761,7 @@ export function App() {
       {palette && <Palette key={palette} first={palette} commands={commands} threads={state.threads.filter((t) => !t.parentId && !t.empty)} placeOf={(t) => (t.loose ? 'Chat' : projectName(state.settings, t.project))} threadId={isRemote ? undefined : thread?.id} recent={panel.items.concat(panel.closed.toReversed()).filter((x) => x.kind === 'file').map((x) => x.of!)}
         onThread={(id) => void openThread(id).catch(fail)} onFile={openFile} onClose={() => setPalette(undefined)} />}
       {help && <Help onClose={() => setHelp(false)} onKeys={() => { setHelp(false); openSettings('shortcuts') }} onError={fail} />}
-      {!state.settings.welcomed && !isRemote && !inEditor && <Welcome away={settingsOpen || place === 'models'} settings={state.settings} models={models} extensions={state.extensions} shipped={state.shipped} onSave={saveSettings} onReload={() => void api.getState().then((s) => loadModels(s.settings), fail)} onError={fail}
+      {setup && <Welcome away={settingsOpen || place === 'models'} settings={state.settings} models={models} extensions={state.extensions} shipped={state.shipped} onSave={saveSettings} onReload={() => void api.getState().then((s) => loadModels(s.settings), fail)} onError={fail}
         onFolder={(text) => { prefill.current = text; setPrompting({}) }} onChat={(text) => { prefill.current = text; void start('') }} />}
       {party > 0 && <Confetti key={party} onDone={() => setParty(0)} />}
       <div className="spoken" role="status">{spoken}</div>

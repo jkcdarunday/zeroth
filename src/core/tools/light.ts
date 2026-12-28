@@ -21,6 +21,8 @@ export const LIGHT_BELOW = 48_000
 
 /** Always described. Everything else waits in a group. */
 const CORE = new Set(['read_file', 'write_file', 'edit_file', 'list_dir', 'search', 'shell', 'ask_user', 'update_plan', 'use_skill', 'request_access', 'mcp_list_tools', 'mcp_call', 'mcp_read', 'report_finding'])
+/** Described as well, though they can be switched off: the smallest models say that they have no browser rather than look for it. */
+const FIRST = new Set(['web_search', 'browser_open', 'browser_read', 'browser_click', 'browser_type'])
 /** Needed only at times, but then without looking for them. */
 const WHILE: Record<string, 'goal' | 'planning'> = { update_goal: 'goal', present_plan: 'planning' }
 
@@ -32,7 +34,7 @@ export const switchedOff = (name: string, off: Settings['tools']['off']) => off.
  * conversation, and run through use_tool. The list itself never changes, so what the server has read stays good.
  */
 export function lightTools(all: Tool[], now: { goal: boolean; planning: boolean }): Tool[] {
-  const shown = all.filter((t) => CORE.has(t.name) || now[WHILE[t.name]!]), rest = all.filter((t) => !shown.includes(t) && !WHILE[t.name])
+  const shown = all.filter((t) => CORE.has(t.name) || FIRST.has(t.name) || now[WHILE[t.name]!]), rest = all.filter((t) => !shown.includes(t) && !WHILE[t.name])
   if (!rest.length) return shown
   const groups = new Map<string, Tool[]>()
   for (const t of rest) groups.set(groupOf(t.name), [...groups.get(groupOf(t.name)) ?? [], t])

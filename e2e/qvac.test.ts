@@ -65,13 +65,15 @@ it.skipIf(!process.env.LIVE_QVAC)('goes from nothing to an answer with QVAC', as
   await here.getByRole('button', { name: 'See all models' }).click()
   const models = page.getByRole('dialog', { name: 'Models' })
   // Closing that page leads back to the same step.
-  await models.getByRole('searchbox').waitFor(); await models.getByRole('button', { name: 'Close', exact: true }).click()
+  await models.getByRole('searchbox').waitFor()
+  expect(await page.locator('.sidebar').count() + await page.getByRole('button', { name: 'Start a thread' }).count()).toBe(0)
+  await page.keyboard.press('Control+n'); await models.getByRole('button', { name: 'Back to the setup' }).click()
   await here.getByRole('button', { name: 'See all models' }).click()
   await models.getByRole('searchbox').fill('qwen3 0.6b'); await shot(3)
   await models.locator('.offer', { hasText: /Qwen ?3 0\.6B/ }).first().getByRole('button', { name: /^Get / }).click()
-  await models.getByRole('button', { name: 'New thread' }).first().waitFor({ timeout: 90_000 }); await shot(4)
+  await models.getByRole('button', { name: 'Use', exact: true }).first().waitFor({ timeout: 90_000 }); await shot(4)
   // Back to the setup and through to its end, which saves settings after the model was added to them.
-  await models.getByRole('button', { name: 'Close', exact: true }).click()
+  await models.getByRole('button', { name: 'Use', exact: true }).first().click()
   await page.getByRole('heading', { name: 'Your models are ready' }).waitFor()
   await page.getByRole('button', { name: 'Continue' }).click(); await page.getByRole('button', { name: 'Just chat' }).click()
   await page.locator('.chat.fresh .composer', { hasText: 'Qwen 3 0.6B' }).waitFor(); await page.waitForTimeout(500)

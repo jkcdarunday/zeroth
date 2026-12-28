@@ -27,8 +27,8 @@ it('has settings for one model, gives it fewer tools, and opens a page through t
   model.script = [[{ tool: 'more_tools', args: { group: 'browser' } }], [{ tool: 'use_tool', args: { name: 'browser_open', arguments: { url: `http://127.0.0.1:${(site.address() as AddressInfo).port}/` } } }], 'I opened it.']
   await send(page, 'Open the page'); await page.getByText('I opened it.').waitFor({ timeout: 12_000 }); site.close()
   const [first] = model.requests, names = first.tools.map((t: any) => t.function.name)
-  expect(first.temperature).toBe(.6); expect(names).toContain('use_tool'); expect(names).not.toContain('browser_open')
-  expect(names.length).toBeLessThan(15); expect(model.requests[1].messages.at(-1).content).toContain('browser_click'); expect(model.requests[1].messages.at(-1).content).not.toContain('terminal_start')
+  expect(first.temperature).toBe(.6); expect(names).toContain('use_tool'); expect(names).toContain('browser_open'); expect(names).not.toContain('browser_key')
+  expect(names.length).toBeLessThan(20); expect(model.requests[1].messages.at(-1).content).toContain('browser_select'); expect(model.requests[1].messages.at(-1).content).not.toContain('terminal_start')
   expect(model.requests[2].messages.at(-2).tool_calls[0].function.name).toBe('use_tool'); expect(model.requests[2].messages.at(-1).content).toContain('Press')
   writeFileSync('/workspace/.artifacts/request-light.json', JSON.stringify(first)); await page.screenshot({ path: '.artifacts/tour/local-3.png' })
 })

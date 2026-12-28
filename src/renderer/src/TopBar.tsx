@@ -3,14 +3,15 @@ import { useEffect, useRef } from 'react'
 import type { RunStatus, ThreadMeta } from '../../shared/types'
 
 /** Open threads as tabs, like in a browser. A thread stays where it is when its tab is closed. */
-export function TopBar({ open, threads, current, statuses, waiting, back, forward, onBack, onForward, onSidebar, onSelect, onClose, onMove, onNew }: {
-  open: string[]; threads: ThreadMeta[]; current?: string; statuses: Record<string, { status: RunStatus }>; waiting: Set<string>
+export function TopBar({ bare, open, threads, current, statuses, waiting, back, forward, onBack, onForward, onSidebar, onSelect, onClose, onMove, onNew }: {
+  /** Only the place to move the window by. */ bare?: boolean; open: string[]; threads: ThreadMeta[]; current?: string; statuses: Record<string, { status: RunStatus }>; waiting: Set<string>
   back: boolean; forward: boolean; onBack(): void; onForward(): void; onSidebar(): void; 
   onSelect(id: string): void; onClose(id: string): void; onMove(id: string, before: string): void; onNew(): void
 }) {
   const strip = useRef<HTMLDivElement>(null)
   const dragged = useRef<string | undefined>(undefined)
   useEffect(() => { strip.current?.querySelector('.on')?.scrollIntoView({ inline: 'nearest', block: 'nearest' }) }, [current, open.length])
+  if (bare) return <div className="topbar"><span className="grow" /></div>
   return (
     <div className="topbar">
       <button className="icon" aria-label="Show or hide the sidebar" title="Sidebar" onClick={onSidebar}><PanelLeft /></button>

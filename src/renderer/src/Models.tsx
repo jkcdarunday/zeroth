@@ -1,4 +1,4 @@
-import { ChevronDown, Cpu, HardDrive, MemoryStick, MoreHorizontal, Plus, Search, X } from 'lucide-react'
+import { ArrowLeft, ChevronDown, Cpu, HardDrive, MemoryStick, MoreHorizontal, Plus, Search, X } from 'lucide-react'
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { type Download, type LlamaVariant, type MemoryInfo, type ModelServer, type ModelsState, type OfferedFamily, type OfferedModel, type StoredModel, best, fits, slow, suggest } from '../../shared/models'
 import type { ModelRef, Settings, ShippedExtension } from '../../shared/types'
@@ -20,7 +20,7 @@ function Meter({ icon, name, total, free, say = gib }: { icon: ReactNode; name: 
 }
 
 /** What is on the disk and in memory, for all servers that allow a look. */
-export function Models({ at, settings, shipped, onSave, onSettings, onUse, onChanged, onClose }: { /** The server to begin with. */ at?: string; settings: Settings; shipped: ShippedExtension[]; /** A new thread with this model. */ onUse(ref: ModelRef): void; onSave(p: Partial<Settings>): Promise<void>; onSettings(): void; /** The lists of models are out of date. */ onChanged(): void; onClose(): void }) {
+export function Models({ setup, at, settings, shipped, onSave, onSettings, onUse, onChanged, onClose }: { /** Opened from the first start, which it leads back to. */ setup?: boolean; /** The server to begin with. */ at?: string; settings: Settings; shipped: ShippedExtension[]; /** A new thread with this model. */ onUse(ref: ModelRef): void; onSave(p: Partial<Settings>): Promise<void>; onSettings(): void; /** The lists of models are out of date. */ onChanged(): void; onClose(): void }) {
   const [state, setState] = useState<ModelsState>(), [problem, setProblem] = useState<string>(), [note, setNote] = useState<string>(), [busy, setBusy] = useState<string[]>([])
   const [tab, setTab] = useState<'mine' | 'get'>('mine'), [shop, setShop] = useState<string>(), [log, setLog] = useState<{ name: string; text: string }>(), [variant, setVariant] = useState<LlamaVariant>(), [newest, setNewest] = useState<string>(), [trying, setTrying] = useState<ModelRef>()
   const asking = useRef(false)
@@ -48,7 +48,7 @@ export function Models({ at, settings, shipped, onSave, onSettings, onUse, onCha
     return <Row key={m.id} className={`model-row ${m.state}`} label={<><i className={`dot ${m.state === 'loaded' ? 'good' : m.state === 'loading' || working ? 'running' : 'idle'}`} /><span translate="no">{m.name ?? m.id}</span>{isUsual(ref) && <small className="tag">Usual</small>}</>}
       note={<>{m.about && <span>{m.about}</span>}<span>{[held || (working && 'Loading…'), m.bytes && gb(m.bytes), m.vision && 'sees pictures', m.note].filter(Boolean).join(' · ')}</span>{tried && <span className="tried"><i className={`dot ${tried.verdict === 'good' ? 'good' : tried.verdict === 'fair' ? 'waiting' : 'bad'}`} />{[VERDICT[tried.verdict!], tried.speed && `${Math.round(tried.speed)} tok/s`].filter(Boolean).join(' · ')}</span>}</>}>
       {live && s.can.unload && <button type="button" disabled={working} onClick={() => act(key, () => api.modelAct(s.id, 'unload', m.id))}>Unload</button>}
-      <button type="button" onClick={() => onUse(ref)}>New thread</button>
+      <button type="button" onClick={() => onUse(ref)}>{setup ? 'Use' : 'New thread'}</button>
       <MenuButton className="icon" label={`More for ${m.name ?? m.id}`} items={() => [
         { label: 'Try it out', run: () => setTrying(ref) },
         { label: 'Use for new threads', on: isUsual(ref), run: () => void onSave({ defaultModel: ref }).catch((e: Error) => setProblem(e.message)) },
@@ -65,6 +65,8 @@ export function Models({ at, settings, shipped, onSave, onSettings, onUse, onCha
   const addQvac = async () => { await api.changeExtension(QVAC, 'install'); setTab('get'); setShop((await api.modelsState()).servers.find((x) => x.kind === QVAC)?.id) }
   const offerQvac = qvac && !hasQvac, bare = !state?.servers.some((x) => x.models.length)
   const kinds = llama && llama.variants.length > 1 && <Pick label="Kind of build" value={variant ?? llama.usual} options={llama.variants.map((v): [LlamaVariant, string] => [v, KIND[v]])} onChange={(v) => setVariant(v as LlamaVariant)} />
+  // An installed extension shows by what it offers.
+  const fetched = state?.downloads.filter((d) => !(d.state === 'done' && d.key.startsWith('extension:')))
   const shops = state?.servers.filter((s) => s.can.find) ?? [], running = state?.downloads.filter((d) => d.state === 'running').length
   const loaded = state?.servers.some((s) => s.can.unload && s.models.some((m) => m.state === 'loaded'))
 
@@ -75,23 +77,24 @@ export function Models({ at, settings, shipped, onSave, onSettings, onUse, onCha
 
   return (
     <Place label="Models" className="settings-look models-page" onClose={onClose}>
+      {setup && <button type="button" className="flat back-up" onClick={onClose}><ArrowLeft />Back to the setup</button>}
       <header className="models-head"><h1>Models</h1><div className="segments" role="tablist" aria-label="Models"><button type="button" role="tab" aria-selected={tab === 'mine'} className={tab === 'mine' ? 'on' : ''} onClick={() => setTab('mine')}>Your models</button><button type="button" role="tab" aria-selected={tab === 'get'} className={tab === 'get' ? 'on' : ''} onClick={() => setTab('get')}>{running ? `Get models (${running})` : 'Get models'}</button></div><span className="grow" />
-        <button type="button" disabled={!loaded || busy.includes('free')} title="Unloads all models that Zeroth may unload, for example before a game" onClick={() => act('free', () => api.freeModels(), (n) => (n ? 'The memory is free again.' : 'Nothing was in memory.'))}>Free the memory</button>
-        <button className="icon" aria-label="Close" title="Close (Esc)" onClick={onClose}><X /></button></header>
+        {!setup && <button type="button" disabled={!loaded || busy.includes('free')} title="Unloads all models that Zeroth may unload, for example before a game" onClick={() => act('free', () => api.freeModels(), (n) => (n ? 'The memory is free again.' : 'Nothing was in memory.'))}>Free the memory</button>}
+        {!setup && <button className="icon" aria-label="Close" title="Close (Esc)" onClick={onClose}><X /></button>}</header>
       {!state && !problem && <p className="hint">Looking at the servers…</p>}
       {(problem || note) && <p className={problem ? 'warning' : 'hint'} role="status">{problem ?? note}</p>}
       {state && tab === 'mine' && <div className="meters">
         {state.memory.graphics.map((g, i) => <Meter key={i} icon={<Cpu />} name={state.memory.graphics.length > 1 ? `Graphics card ${i + 1}` : 'Graphics card'} total={g.total} free={g.free} />)}
         <Meter icon={<MemoryStick />} name="Memory" {...state.memory.ram} />{state.memory.disk.total > 0 && <Meter icon={<HardDrive />} name="Disk" say={gb} {...state.memory.disk} />}
       </div>}
-      {!!state?.downloads.some((d) => tab === 'mine' || d.state === 'failed' || !d.providerId) && <Section title="Downloads">
-        {state.downloads.map((d) => <Row key={d.key} label={<span translate="no">{d.name}</span>} bad={d.state === 'failed'} note={d.state === 'failed' ? d.error : d.state === 'done' ? ['Done', state.servers.find((s) => s.id === d.providerId)?.name].filter(Boolean).join(' · ') : d.total ? [`${gb(d.done)} of ${gb(d.total)}`, state.servers.find((s) => s.id === d.providerId)?.name].filter(Boolean).join(' · ') : d.key.startsWith('extension:') ? 'Installing…' : 'Starting…'}>
+      {!!state && !!fetched?.some((d) => tab === 'mine' || d.state === 'failed' || !d.providerId) && <Section title="Downloads">
+        {fetched.map((d) => <Row key={d.key} label={<span translate="no">{d.name}</span>} bad={d.state === 'failed'} note={d.state === 'failed' ? d.error : d.state === 'done' ? ['Done', state.servers.find((s) => s.id === d.providerId)?.name].filter(Boolean).join(' · ') : d.total ? [`${gb(d.done)} of ${gb(d.total)}`, state.servers.find((s) => s.id === d.providerId)?.name].filter(Boolean).join(' · ') : d.key.startsWith('extension:') ? 'Installing…' : 'Starting…'}>
           {d.state === 'running' && !d.key.startsWith('extension:') && <Bar d={d} />}
           {d.state === 'failed' && d.providerId && <button type="button" onClick={() => act(d.key, () => api.getModel(d.providerId!, d.id, d.name))}>Try again</button>}
           <button type="button" className="icon" aria-label={d.state === 'running' ? `Stop ${d.name}` : `Take ${d.name} off the list`} title={d.state === 'running' ? 'Stop. The next try goes on from here.' : 'Take off the list'} onClick={() => void api.stopDownload(d.key)}><X /></button>
         </Row>)}
       </Section>}
-      {state && tab === 'get' && (shops.some((x) => !off(x)) || !runHere && shops.length ? <Find servers={shops} from={shop} onFrom={setShop} memory={state.memory} downloads={state.downloads} onUse={onUse} onGet={(s, m, name) => act(`${s.id} ${m.id}`, () => api.getModel(s.id, m.id, name))} />
+      {state && tab === 'get' && (shops.some((x) => !off(x)) || !runHere && shops.length ? <Find setup={setup} servers={shops} from={shop} onFrom={setShop} memory={state.memory} downloads={state.downloads} onUse={onUse} onGet={(s, m, name) => act(`${s.id} ${m.id}`, () => api.getModel(s.id, m.id, name))} />
         : runHere || <p className="hint">None of your servers takes new models.</p>)}
       {tab === 'mine' && <>{(bare || offerQvac) && runHere}{state?.servers.filter((s) => !off(s)).map((s) => <Section key={s.id} title={<span translate="no" data-server={s.id}>{s.name}</span>} actions={<>
         {s.can.find && !off(s) && <button type="button" onClick={() => { setShop(s.id); setTab('get') }}><Plus />Get models</button>}
@@ -134,7 +137,7 @@ const few = (all: OfferedModel[], keep?: OfferedModel) => {
 
 const off = (s: ModelServer) => !!s.error && !s.own
 
-function Find({ servers, from, onFrom, memory: mine, downloads, onGet, onUse }: { servers: ModelServer[]; from?: string; onFrom(id: string): void; memory: MemoryInfo; downloads: Download[]; onGet(s: ModelServer, m: OfferedModel, name: string): void; onUse(ref: ModelRef): void }) {
+function Find({ setup, servers, from, onFrom, memory: mine, downloads, onGet, onUse }: { setup?: boolean; servers: ModelServer[]; from?: string; onFrom(id: string): void; memory: MemoryInfo; downloads: Download[]; onGet(s: ModelServer, m: OfferedModel, name: string): void; onUse(ref: ModelRef): void }) {
   const server = servers.find((s) => s.id === from && !off(s)) ?? servers.find((s) => !off(s)) ?? servers[0]!, none = off(server)
   // What this computer has says nothing about a server on another one.
   const memory = server.elsewhere ? undefined : mine
@@ -159,7 +162,7 @@ function Find({ servers, from, onFrom, memory: mine, downloads, onGet, onUse }: 
   const button = (f: OfferedFamily, m: OfferedModel, main?: boolean) => {
     const d = downloads.find((x) => x.providerId === server.id && x.id === m.id), here = has(server, m.id), room = !m.bytes || !memory || memory.disk.free > m.bytes + 5e8
     if (d?.state === 'running') return <span className="getting"><small>{d.total ? `${gb(d.done)} of ${gb(d.total)}` : 'Starting…'}</small><Bar d={d} /><button type="button" className="icon" aria-label={`Stop ${d.name}`} title="Stop. The next try goes on from here." onClick={() => void api.stopDownload(d.key)}><X /></button></span>
-    if (here) return <button type="button" onClick={() => onUse({ providerId: server.id, model: here.id })}>New thread</button>
+    if (here) return <button type="button" onClick={() => onUse({ providerId: server.id, model: here.id })}>{setup ? 'Use' : 'New thread'}</button>
     if (m.bytes && memory && fits(m.bytes, memory) === 'no') return <small className="dim">Too large for this computer</small>
     return <button type="button" className={main ? 'primary' : ''} disabled={!room} title={room ? undefined : 'There is not enough room on the disk'} aria-label={`Get ${name(f, m)}`} onClick={() => onGet(server, m, name(f, m))}>Get</button>
   }
