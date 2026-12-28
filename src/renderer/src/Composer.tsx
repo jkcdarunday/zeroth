@@ -350,7 +350,7 @@ export function Composer({ thread, editor, run, models, maxContext, voice, talk,
             : <button className="icon" disabled={!!take} aria-label={take ? 'Writing it down' : 'Speak'} title="Speak your message" onClick={() => speak().catch(onError)}>{take ? <LoaderCircle className="spin" /> : <Mic />}</button>)}
           {talk && voice && !!navigator.mediaDevices && !take && <TalkButton onTalk={talk} />}
           {runningOwn && <LoaderCircle className="spin" />}
-          {running && !nothing && <button title={`${queues ? 'The agent reads it right away' : 'Send after the current run ends'} (Alt+Enter)`} onClick={() => submit(!queues)}>{queues ? 'Send now' : 'Queue'}</button>}
+          {running && !nothing && <button className="whole" title={`${queues ? 'The agent reads it right away' : 'Send after the current run ends'} (Alt+Enter)`} onClick={() => submit(!queues)}>{queues ? 'Send now' : 'Queue'}</button>}
           {running && <button className="round stop" aria-label="Stop" title="Stop" onClick={() => api.stop(thread.id).catch(onError)}><Square /></button>}
           {(!running || !nothing) && <button className="round primary" aria-label="Send" title={`Send${sendWith === 'mod' ? ' (Ctrl+Enter)' : ''}${running && queues ? ' after the current run' : ''}`} disabled={nothing} onClick={() => submit()}><ArrowUp /></button>}
         </div>
