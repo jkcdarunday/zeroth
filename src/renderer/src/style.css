@@ -12,6 +12,8 @@ button:hover:not(:disabled) { border-color: color-mix(in srgb, var(--dim) 55%, v
 button:disabled { opacity: .4; cursor: default; }
 /* The box of the text goes from the top of the capitals to the baseline, so that these are centred whatever the font and the scale of the screen; the padding gives the line its height back. */
 .button-text { display: block; min-width: 0; overflow: inherit; text-overflow: inherit; text-box: trim-both cap alphabetic; padding-block: calc((1lh - 1cap) / 2); }
+/* Next to a main button, the others have its shape. */
+:has(> button.primary:not(.round, .icon)) > button:has(> .button-text):not(.plain, .link, .flat, .entry) { border-radius: 20px; padding-inline: 14px; }
 button.primary { background: var(--text); border-color: transparent; color: var(--bg); font-weight: 500; } button.primary:not(.round, .icon) { border-radius: 20px; padding-inline: 14px; }
 button.primary:hover:not(:disabled) { opacity: .88; border-color: transparent; }
 button.icon { background: none; border-color: transparent; color: var(--dim); padding: 0; width: 28px; height: 28px; display: inline-grid; place-items: center; flex: none; }
