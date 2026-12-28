@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import { modelMessages } from '../src/core/context'
 import { describe as about, lightTools, unwrap } from '../src/core/tools/light'
+import { namedTools } from '../src/core/tools/named'
 import { closest, find } from '../src/core/tools/match'
 import type { Tool } from '../src/core/tools/types'
 import type { Thread } from '../src/shared/types'
@@ -51,4 +52,14 @@ it('shows the inner call to the app and the outer one to the model', () => {
   const t = { compactedUpTo: 0, messages: [{ id: 'a', role: 'assistant', text: '', createdAt: 0, toolCalls: [open] }, { id: 'b', role: 'tool', toolCallId: '1', toolName: 'browser_open', text: 'ok', createdAt: 0 }] } as unknown as Thread
   const [a, b] = modelMessages(t)
   expect(a!.toolCalls).toEqual([{ id: '1', name: 'use_tool', args: { name: 'browser_open', arguments: { url: 'x' } } }]); expect(b!.toolName).toBe('use_tool')
+})
+it('tells the model which tools a message names', () => {
+  const all = [tool('shell'), tool('browser_open'), tool('android_open'), tool('android_tap')]
+  const said = (text: string, light = false, others: string[] = []) => namedTools(text, all, light, others)
+  expect(said('Use @browser.')).toEqual([expect.stringMatching(/built-in browser.*browser_ tools/)])
+  expect(said('@Android and (@search)')).toEqual([expect.stringContaining('adb does not see'), expect.stringContaining('searching the web')])
+  expect(said('@computer')[0]).toContain('not available in this thread')
+  for (const text of ['see @browser/index.ts', '@search.ts', 'me@phone', '`@browser`', '@browsers', '@browser-kit']) expect(said(text), text).toEqual([])
+  expect(said('@browser', false, ['Browser'])).toEqual([])
+  expect(said('@phone', true)[0]).toContain('android_tap: Does android_tap.'); expect(said('@phone')[0]).not.toContain('use_tool')
 })

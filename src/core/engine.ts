@@ -38,6 +38,7 @@ import type { ProviderRegistry } from './providers/registry'
 import type { Store } from './store'
 import { agentTools, mcpTools, reviewTools } from './tools/agent'
 import { LIGHT_BELOW, describe, lightTools, switchedOff, unwrap } from './tools/light'
+import { namedTools } from './tools/named'
 import { type Remember, type Tool, type ToolContext, ToolDenied, type ToolResult, checkArgs, clip } from './tools/types'
 import { JUDGE_SYSTEM, judgePrompt, parseVerdict } from './goalJudge'
 import { runScript } from './script'
@@ -773,6 +774,7 @@ export class Engine {
     if (given) { context.push(`[The user chose the prompt "${asked[2]}" of the MCP server "${asked[1]}". Follow it:]\n\n${clip(given.text, 40_000)}`); if (given.images.length) message.images = [...(message.images ?? []), ...given.images] }
     if (t.planning) context.push(t.planDoc ? PLAN_FEEDBACK : PLAN_CONTEXT)
     await this.refreshPacks(t.project)
+    if (/@\w/.test(text)) context.push(...namedTools(text, this.allTools(t), (await this.room(t)).light, this.serverNames(t)))
     if (!t.messages.length) {
       const start = await this.hook(t, 'thread_start', {})
       if (start.text) context.push(start.text)
@@ -1345,6 +1347,14 @@ export class Engine {
     return Object.values(sampling).some((v) => v !== undefined) ? { sampling } : {}
   }
 
+  /** How much the model can take in, and whether it gets the short list of tools. */
+  private async room(t: Thread) {
+    const ref = this.modelFor(t), choice = ref && this.own(ref).tools, mode = this.settings.tools.light
+    // While the server cannot be asked, things stay as they are.
+    const room = ref ? await this.contextWindow(t).catch(() => undefined) : undefined
+    return { room, light: choice ? choice === 'light' : mode === 'auto' ? (room ? room < LIGHT_BELOW : !!t.systemPrompt?.light) : mode === 'always' }
+  }
+
   /**
    * Checked once per run: the prompt is rebuilt, at the price of one cache miss, only when what it
    * offers has changed. Edits to AGENTS.md wait for the next new thread or compaction.
@@ -1359,10 +1369,7 @@ export class Engine {
     else this.roleOf.delete(t.id)
     const skills = await this.skills(t)
     const mcpServers = this.serverNames(t), wishes = [this.settings.instructions.trim(), styleText(this.settings)].filter(Boolean).join('\n\n'), persona = this.deps.persona?.(t)
-    const ref = this.modelFor(t), choice = ref && this.own(ref).tools, mode = this.settings.tools.light
-    // While the server cannot be asked, things stay as they are.
-    const room = ref ? await this.contextWindow(t).catch(() => undefined) : undefined
-    const light = choice ? choice === 'light' : mode === 'auto' ? (room ? room < LIGHT_BELOW : !!t.systemPrompt?.light) : mode === 'always'
+    const { room, light } = await this.room(t)
     // A long AGENTS.md may take a seventh of a small context.
     const limit = Math.min(this.settings.instructionLimit, light && room ? Math.floor(room / 2) : Infinity), browser = this.allTools(t).some((x) => x.name === 'browser_open')
     const inside = this.containerOf(t)

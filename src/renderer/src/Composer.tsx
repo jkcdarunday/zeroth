@@ -95,6 +95,7 @@ export function Composer({ thread, editor, run, models, maxContext, voice, talk,
       setText(text.slice(0, mention.start) + put + text.slice(end).replace(/^ /, put ? '' : ' '))
       caret.current = mention.start + put.length
       setMention(undefined)
+      o.run?.()
       if (o.along) o.along().then((f) => setTexts((x) => [...x.filter((y) => y.name !== f.name), f]), onError)
     } else setText(o.text!)
     setIndex(0)
@@ -276,7 +277,7 @@ export function Composer({ thread, editor, run, models, maxContext, voice, talk,
         {heard && <p className="heard" translate="no">{heard}</p>}
         <div className="typed">{formatted && !!text && <div aria-hidden translate="no">{pieces(text).map((p, i) => (p.kind ? <span key={i} className={p.kind}>{p.text}</span> : p.text))}{'\n'}</div>}
         <textarea ref={input} className={formatted ? 'over' : ''} spellCheck={!!spell} aria-label="Message" value={text} rows={2} autoFocus
-          placeholder={running ? (queues ? 'Add a message for after this run' : 'Add a message for the agent to read next') : thread.planning ? 'Describe the task, or what to change in the plan' : 'Describe a task. / for commands, @ for files'}
+          placeholder={running ? (queues ? 'Add a message for after this run' : 'Add a message for the agent to read next') : thread.planning ? 'Describe the task, or what to change in the plan' : 'Describe a task. / for commands, @ for tools and files'}
           onScroll={(e) => { const under = e.currentTarget.previousElementSibling; if (under) under.scrollTop = e.currentTarget.scrollTop }}
           onChange={(e) => {
             const field = e.target, typed = smart && (e.nativeEvent as InputEvent).inputType === 'insertText' ? smarten(field.value, field.selectionStart) : undefined
@@ -329,7 +330,7 @@ export function Composer({ thread, editor, run, models, maxContext, voice, talk,
         <div className="controls">
           <MenuButton className="icon" label="Add" title="Add files and more" above items={() => [
             { label: 'Attach files', note: 'Pictures, documents, anything', icon: <Paperclip />, run: () => picker.current!.click() },
-            { label: 'Mention', note: 'Files, threads, skills, pages, terminals', icon: <AtSign />, run: () => type('@') }, { label: 'Commands', icon: <Slash />, off: !!text.trim(), run: () => type('/') }, !isRemote && { label: 'Run a command yourself', icon: <Terminal />, off: !!text.trim(), run: () => type('!') }, '-',
+            { label: 'Mention', note: 'Tools, files, threads, skills, pages, terminals', icon: <AtSign />, run: () => type('@') }, { label: 'Commands', icon: <Slash />, off: !!text.trim(), run: () => type('/') }, !isRemote && { label: 'Run a command yourself', icon: <Terminal />, off: !!text.trim(), run: () => type('!') }, '-',
             { label: 'Plan first', note: 'Nothing changes until you agree', icon: <Lightbulb />, on: !!thread.planning, run: () => void update({ planning: !thread.planning }) },
             { label: 'Set a goal', note: 'Works until it is met', icon: <Target />, run: () => { setText(`/goal ${text.trim()}`); input.current?.focus() } },
             { label: 'Work as an agent', note: thread.role ? `Now: ${thread.role}` : 'With the instructions and limits of an agent file', icon: <Bot />, off: run.status !== 'idle', run: () => void api.listRoles(thread.id).then(setAgents, onError) },
