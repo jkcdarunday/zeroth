@@ -1,0 +1,14 @@
+node_modules/
+out/
+dist/
+release/
+.venv/
+.env
+*.log
+test-results/
+.artifacts/
+.DS_Store
+build/native/
+/local/
+# A copy, made for its package.
+/editor/LICENSE

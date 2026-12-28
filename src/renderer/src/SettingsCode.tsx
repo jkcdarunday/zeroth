@@ -1,0 +1,210 @@
+import { NAME } from '../../shared/brand'
+import { ContainerSettings } from './ContainerParts'
+import { FoundServers } from './FoundServers'
+import { TrialSheet } from './Trial'
+import { Server, Settings2, Trash2 } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import type { OptionField, OptionValue } from '../../extension-api'
+import type { AppState } from '../../shared/api'
+import type { ExtensionInfo, Hook, ModelRef, ModelSettings, ProjectEnvironment, ProjectSettings, ProviderConfig, Settings } from '../../shared/types'
+import { FOREIGN_EVENTS } from '../../core/foreignHooks'
+import { api, isRemote } from './api'
+import type { ModelsByProvider } from './App'
+import { manageModels } from './Pickers'
+import { ModelPick } from './SettingsAgent'
+import { Num, type PageProps, Pick, Row, Section, Segments, Sheet, Switch, Text } from './SettingsParts'
+
+export const defaults = (ext?: ExtensionInfo) => Object.fromEntries((ext?.options ?? []).filter((o) => o.default !== undefined).map((o) => [o.key, o.default]))
+
+export function Models({ draft, set, state, models, onReload }: PageProps & { state: AppState; models: ModelsByProvider; onReload(): void }) {
+  const { extensions, extensionsDir } = state
+  const [open, setOpen] = useState<string>(), [busy, setBusy] = useState<string>(), [said, setSaid] = useState<string>()
+  const pack = (id: string, what: 'install' | 'remove') => { setBusy(id); setSaid(undefined); void api.changeExtension(id, what).then(() => setSaid(what === 'install' ? 'It is ready, and is listed under Servers.' : undefined), (e: Error) => setSaid(e.message)).finally(() => setBusy(undefined)) }
+  const change = (id: string, p: Partial<ProviderConfig>) => set({ providers: draft.providers.map((x) => (x.id === id ? { ...x, ...p } : x)) })
+  const usable = extensions.filter((e) => e.enabled && !e.error), external = extensions.filter((e) => e.source === 'external')
+  const now = draft.providers.find((p) => p.id === open)
+  const say = (p: ProviderConfig) => { const s = models[p.id]; return !s ? 'Asking…' : s.error ?? `${s.models.length} model${s.models.length === 1 ? '' : 's'}` }
+  return (
+    <>
+      <Section title="Servers" actions={<>{!isRemote && <button type="button" onClick={() => manageModels()}>Manage models</button>}<button type="button" onClick={onReload}>Look again</button><button type="button" className="primary" onClick={() => { if (!usable[0]) return; const id = `p${Date.now().toString(36)}`; set({ providers: [...draft.providers, { id, name: 'New server', kind: usable[0].id, options: defaults(usable[0]) }] }); setOpen(id) }}>Add server</button></>}>
+        {!draft.providers.length && <small className="nothing">None yet.</small>}
+        {draft.providers.map((p) => { const s = models[p.id]; return <Row key={p.id} className="server" label={<><Server /><span translate="no">{p.name}</span></>} note={<span translate="no">{String(p.options.run === 'start' ? 'Started by Zeroth' : p.options.baseUrl ?? extensions.find((e) => e.id === p.kind)?.name ?? p.kind)}</span>}>
+          <span className={`state ${!s ? '' : s.error ? 'off' : 'on'}`} title={s?.error}>{say(p)}</span><button type="button" className="icon" aria-label={`Settings of ${p.name}`} onClick={() => setOpen(p.id)}><Settings2 /></button></Row> })}
+      </Section>
+      {!isRemote && <FoundServers {...{ models, extensions }} providers={draft.providers} onSave={(providers) => set({ providers })} onReload={onReload} />}
+      <Section title="Which model does what">
+        <Row label="Subagents, reviews and checks"><ModelPick {...{ draft, models }} value={draft.subagentModel} onChange={(subagentModel) => set({ subagentModel })} /></Row>
+        <Row label="Planning" note="Used in plan mode"><ModelPick {...{ draft, models }} value={draft.planModel} onChange={(planModel) => set({ planModel })} /></Row>
+        <Row label="Click points" note="How models say where in a picture to click. The Android phone always uses the square, unless a model has its own setting below."><Pick value={draft.coordinateSpace} options={POINTS} onChange={(coordinateSpace: Settings['coordinateSpace']) => set({ coordinateSpace })} /></Row>
+      </Section>
+      <OneModel {...{ draft, set, models }} />
+      <Section title="What the model gets" note="Descriptions of all tools take about 8,000 tokens of every conversation. With the short list it is about 2,000: the model starts with files, commands and questions, and looks up the rest when it needs it.">
+        <Row label="Describe only the basic tools at first"><Pick value={draft.tools.light} options={{ auto: 'For models with less than 48k', always: 'Always', never: 'Never' }} onChange={(light: Settings['tools']['light']) => set({ tools: { ...draft.tools, light } })} /></Row>
+        {TOOLS.map(([id, label, note]) => <Row key={id} label={label} note={note}><Switch on={!draft.tools.off.includes(id)} onChange={(on) => set({ tools: { ...draft.tools, off: on ? draft.tools.off.filter((x) => x !== id) : [...draft.tools.off, id] } })} /></Row>)}
+      </Section>
+      <Section title="Provider extensions" note={<>Extensions connect other runtimes. An enabled one can do anything you can on this computer, so only enable ones you trust. Switching one on or off here applies after a restart. Others can be put in the folder <code>{extensionsDir}</code></>}>
+        {!external.length && !state.shipped.length && <small className="nothing">None there.</small>}
+        {state.shipped.filter((s) => !external.some((e) => e.id === s.id)).map((s) => <Row key={s.id} label={s.name} note={s.description}><button type="button" disabled={!!busy} onClick={() => pack(s.id, 'install')}>{busy === s.id ? 'Installing…' : s.size ? `Install (${s.size})` : 'Install'}</button></Row>)}
+        {external.map((e) => <Row key={e.id} label={`${e.name} ${e.version ?? ''}`} bad={!!e.error} note={e.error ? `Failed to load: ${e.error}` : e.description}>{state.shipped.some((s) => s.id === e.id) && <button type="button" disabled={!!busy} onClick={() => { if (confirm(`Remove ${e.name}? Models that it downloaded stay on this computer.`)) pack(e.id, 'remove') }}>{busy === e.id ? 'Working…' : 'Remove'}</button>}<Switch on={draft.enabledExtensions.includes(e.id)} onChange={(on) => set({ enabledExtensions: on ? [...draft.enabledExtensions, e.id] : draft.enabledExtensions.filter((i) => i !== e.id) })} /></Row>)}
+        {said && <small role="status">{said}</small>}
+      </Section>
+      {now && <Sheet title={now.name} onClose={() => setOpen(undefined)} actions={<button type="button" className="danger" onClick={() => { set({ providers: draft.providers.filter((x) => x.id !== now.id) }); setOpen(undefined) }}>Remove</button>}>
+        <Row label="Name"><Text value={now.name} onChange={(name) => change(now.id, { name })} /></Row>
+        <Row label="Type"><Pick value={now.kind} options={[...(usable.some((e) => e.id === now.kind) ? [] : [[now.kind, `${now.kind} (unavailable)`] as [string, string]]), ...usable.map((k): [string, string] => [k.id, k.name])]} onChange={(kind) => change(now.id, { kind, options: defaults(extensions.find((x) => x.id === kind)) })} /></Row>
+        {extensions.find((e) => e.id === now.kind)?.options.filter((o) => !o.when || (now.options[o.when.key] ?? extensions.find((e) => e.id === now.kind)?.options.find((x) => x.key === o.when!.key)?.default) === o.when.is).map((o) => <Field key={`${now.kind} ${o.key}`} field={o} value={now.options[o.key]} onChange={(v) => change(now.id, { options: { ...now.options, [o.key]: v } })} />)}
+        {!isRemote && <Row label="Models" note="What is on the disk and in memory"><button type="button" onClick={() => manageModels(now.id)}>Manage models</button></Row>}
+        <Request key={now.id} of={now} onChange={(request) => change(now.id, { request })} />
+        <small className={models[now.id]?.error ? 'bad' : ''} role="status">{say(now)}</small>
+        {!!models[now.id]?.models.length && <small translate="no">{models[now.id]!.models.map((m) => `${m.id}${m.contextWindow ? ` (${Math.round(m.contextWindow / 1000)}k)` : ''}`).join(', ')}</small>}
+      </Sheet>}
+    </>
+  )
+}
+/** The groups in core/tools/light.ts, for people. */
+const TOOLS: [string, string, string][] = [
+  ['browser', 'Browser', 'Opening pages, clicking and typing in them'], ['web', 'Web search', 'Searching, and reading pages as text'], ['desktop', 'Computer use', 'Seeing and using programs on the desktop'], ['android', 'Android', 'Using apps on the phone in the side panel'],
+  ['terminals', 'Terminals', 'Servers and other programs that keep running'], ['helpers', 'Subagents and workflows', 'Handing out separate pieces of work'], ['threads', 'Threads and schedules', 'Earlier threads, and work at set times'],
+  ['documents', 'Documents, pages and pictures', 'Word, Excel, PDF, sites and pictures'], ['code', 'Code navigation', 'Definitions and uses, from language servers'],
+]
+/** How a model says where in a picture something is. */
+const POINTS = { pixel: 'Pixels', norm1000: '0–1000 grid', square: 'Square picture, fits both' }
+const NUMBERS: [Exclude<keyof ModelSettings, 'tools' | 'points'>, string, string | undefined, number, number][] = [
+  ['contextWindow', 'Context', 'Tokens a thread may hold. More needs more memory; Ollama loads the model again when this changes.', 2048, 10_000_000],
+  ['temperature', 'Temperature', 'Low keeps to the likely, high surprises', 0, 5], ['topP', 'Top P', undefined, 0, 1], ['topK', 'Top K', undefined, 0, 1000], ['minP', 'Min P', undefined, 0, 1], ['repeatPenalty', 'Repeat penalty', '1 is none', 0, 3],
+  ['pictureWidth', 'Pictures, at most across', 'Of pages, the desktop and the phone, in pixels', 320, 4096], ['pictureHeight', 'Pictures, at most down', 'Qwen 4 clicked beside things in pictures higher than about 1000', 320, 4096],
+]
+/** Settings that hold for one model wherever it is used. Empty means what the server does by itself. */
+function OneModel({ draft, set, models }: PageProps & { models: ModelsByProvider }) {
+  const [trying, setTrying] = useState<ModelRef>()
+  const [picked, setPicked] = useState<ModelRef>(), first = draft.providers.flatMap((p) => (models[p.id]?.models ?? []).map((m): ModelRef => ({ providerId: p.id, model: m.id })))[0]
+  const ref = picked ?? draft.defaultModel ?? first
+  if (!ref) return null
+  const key = `${ref.providerId}/${ref.model}`, own = draft.modelSettings[key] ?? {}, info = models[ref.providerId]?.models.find((m) => m.id === ref.model)
+  const put = (p: Partial<ModelSettings>) => { const next = Object.fromEntries(Object.entries({ ...own, ...p }).filter(([, v]) => v !== undefined)), { [key]: _, ...rest } = draft.modelSettings; set({ modelSettings: Object.keys(next).length ? { ...rest, [key]: next } : rest }) }
+  const usual = (k: (typeof NUMBERS)[number][0]) => (k === 'contextWindow' ? Math.min(info?.usualContext ?? info?.contextWindow ?? 32_768, draft.maxContext) : k === 'pictureWidth' ? 1280 : k === 'pictureHeight' ? 1000 : info?.sampling?.[k])
+  return <><Section title="Settings for one model" actions={Object.keys(own).length ? <button type="button" onClick={() => { const { [key]: _, ...rest } = draft.modelSettings; set({ modelSettings: rest }) }}>Reset</button> : undefined} note="What is empty is left to the server.">
+    <Row label="Model"><ModelPick {...{ draft, models }} value={ref} usual="Pick a model" onChange={(m) => m && setPicked(m)} /></Row>
+    {!isRemote && <Row label="Try it out" note="Whether it is good enough for agent work, and how fast it is here"><button type="button" onClick={() => setTrying(ref)}>Try it out</button></Row>}
+    {NUMBERS.map(([k, label, note, min, max]) => <Row key={`${key} ${k}`} label={label} note={note}><Text value={own[k] === undefined ? '' : String(own[k])} placeholder={String(usual(k) ?? 'As the server has it')} onChange={(t) => { const n = Number(t.trim().replace(',', '.')); put({ [k]: t.trim() && Number.isFinite(n) ? Math.min(max, Math.max(min, k === 'contextWindow' || k === 'topK' || k.startsWith('picture') ? Math.round(n) : n)) : undefined }) }} /></Row>)}
+    <Row label="Click points of this model" note="The square costs a little more context and works whichever way a model counts"><Pick value={own.points ?? ''} options={{ '': 'As set above', ...POINTS }} onChange={(v) => put({ points: (v || undefined) as ModelSettings['points'] })} /></Row>
+    <Row label="Tools described at first"><Pick value={own.tools ?? ''} options={{ '': 'As set below', light: 'Only the basic ones', full: 'All' }} onChange={(v) => put({ tools: (v || undefined) as ModelSettings['tools'] })} /></Row>
+  </Section>{trying && <TrialSheet of={trying} onPoints={(points) => put({ points })} onClose={() => setTrying(undefined)} />}</>
+}
+/** Things that some servers want along with every request. */
+function Request({ of, onChange }: { of: ProviderConfig; onChange(r: ProviderConfig['request']): void }) {
+  const r = of.request ?? {}, put = (p: Partial<typeof r>) => onChange({ ...r, ...p })
+  const [headers, setHeaders] = useState(() => Object.entries(r.headers ?? {}).map(([k, v]) => `${k}: ${v}`).join('\n')), [body, setBody] = useState(() => (r.body ? JSON.stringify(r.body, null, 2) : '')), [bad, setBad] = useState(false)
+  return <details className="more-options"><summary>More for this server</summary>
+    <Row below label="Key from a command" note="Runs this program and uses what it prints as the key; asked again every five minutes"><Text value={r.keyCommand ?? ''} placeholder="pass show models/server" onChange={(keyCommand) => put({ keyCommand: keyCommand || undefined })} /></Row>
+    <Row below label="Headers" note="One per line. ${NAME} stands for a variable of this computer."><Text lines={2} value={headers} placeholder="X-Team: research" onChange={(t) => { setHeaders(t); const all = t.split('\n').flatMap((l) => { const m = /^\s*([\w-]+)\s*:\s*(.+?)\s*$/.exec(l); return m ? [[m[1]!, m[2]!] as const] : [] }); put({ headers: all.length ? Object.fromEntries(all) : undefined }) }} /></Row>
+    <Row below label="Added to each request" bad={bad} note={bad ? 'This is not a JSON object yet.' : 'Options that only this server knows, as JSON'}><Text lines={3} value={body} placeholder={'{ "temperature": 0.6, "top_k": 20 }'} onChange={(t) => { setBody(t); if (!t.trim()) { setBad(false); return put({ body: undefined }) } try { const o = JSON.parse(t); if (!o || typeof o !== 'object' || Array.isArray(o)) throw 0; setBad(false); put({ body: o }) } catch { setBad(true) } }} /></Row>
+  </details>
+}
+function Field({ field, value, onChange }: { field: OptionField; value?: OptionValue; onChange(v?: OptionValue): void }) {
+  if (field.type === 'boolean') return <Row label={field.label}><Switch on={value === true} onChange={onChange} /></Row>
+  if (field.type === 'choice') return <Row label={field.label} note={field.note}><Pick value={String(value ?? field.default ?? '')} options={(field.choices ?? []).map((c): [string, string] => [c.value, c.label])} onChange={onChange} /></Row>
+  return <Row label={field.label} note={field.note}><Text choices={field.choices} secret={field.type === 'secret'} value={value === undefined ? '' : String(value)} placeholder={field.placeholder ?? (field.default === undefined ? '' : String(field.default))} onChange={(t) => onChange(t === '' ? undefined : field.type === 'number' ? Number(t) || undefined : t)} /></Row>
+}
+
+export const EVENTS: Record<Hook['event'], string> = { thread_start: 'A thread starts', user_message: 'You send a message', before_tool: 'Before a tool runs', after_tool: 'After a tool ran', approval: 'Something needs approval', before_compact: 'Before earlier messages are condensed', after_compact: 'After they were condensed', subagent_start: 'A subagent starts', subagent_end: 'A subagent finishes', run_end: 'The agent finishes', thread_end: 'A thread is archived' }
+export function Hooks({ draft, set }: PageProps) {
+  const [open, setOpen] = useState<{ at: number; hook: Hook }>(), [problem, setProblem] = useState<string>()
+  const edit = (p: Partial<Hook>) => { setProblem(undefined); setOpen((o) => o && { ...o, hook: { ...o.hook, ...p } }) }
+  const save = () => {
+    const { at, hook } = open!
+    if (!hook.command.trim()) return setProblem('The command is missing.')
+    try { new RegExp(hook.tools ?? '') } catch { return setProblem(`"${hook.tools}" is not a valid tool filter.`) }
+    try { new RegExp(hook.matches ?? '') } catch { return setProblem(`"${hook.matches}" is not a valid pattern.`) }
+    set({ hooks: at < draft.hooks.length ? draft.hooks.with(at, hook) : [...draft.hooks, hook] })
+    setOpen(undefined)
+  }
+  return (
+    <>
+      <Section title="Your hooks" actions={<button type="button" onClick={() => setOpen({ at: draft.hooks.length, hook: { event: 'before_tool', enabled: true, command: '' } })}>Add hook</button>}>
+        {!draft.hooks.length && <small className="nothing">None yet.</small>}
+        {draft.hooks.map((h, i) => <Row key={i} label={`${EVENTS[h.event]}${h.tools ? `: ${h.tools}` : ''}`} note={<code translate="no">{h.command}</code>}><button type="button" className="icon" aria-label={`Settings of hook ${i + 1}`} onClick={() => setOpen({ at: i, hook: h })}><Settings2 /></button><Switch on={h.enabled} onChange={(enabled) => set({ hooks: draft.hooks.with(i, { ...h, enabled }) })} /></Row>)}
+      </Section>
+      <Section title="How they work"><p className="prose">A hook receives JSON on standard input and can print JSON: <code>{'{"decision": "deny", "reason": "…"}'}</code> blocks a tool, <code>{'{"text": "…"}'}</code> tells the agent something. If the command fails, the tool does not run. Plugins and projects can bring hooks as well; those run once you trust them.</p></Section>
+      {open && <Sheet title={open.at < draft.hooks.length ? 'Hook' : 'Add a hook'} onClose={() => { setOpen(undefined); setProblem(undefined) }} actions={<>{open.at < draft.hooks.length && <button type="button" className="danger" onClick={() => { set({ hooks: draft.hooks.filter((_, j) => j !== open.at) }); setOpen(undefined) }}>Remove</button>}{problem && <small className="bad grow">{problem}</small>}<button type="button" className="primary" onClick={save}>Save</button></>}>
+        <Row label="When"><Pick value={open.hook.event} options={EVENTS} onChange={(event: Hook['event']) => edit({ event, ...(open.hook.foreign && { foreign: Object.entries(FOREIGN_EVENTS).find(([, e]) => e === event)?.[0] }) })} /></Row>
+        <Row below label="Command"><input aria-label="Command" value={open.hook.command} placeholder="~/bin/check-command" onChange={(e) => edit({ command: e.target.value })} /></Row>
+        {open.hook.event.endsWith('_tool') && <Row below label="Only for tools"><input aria-label="Only for tools" value={open.hook.tools ?? ''} placeholder={open.hook.foreign ? 'All, or for example: Bash|Edit' : 'All, or for example: write_file|edit_file'} onChange={(e) => edit({ tools: e.target.value || undefined })} /></Row>}
+        {!open.hook.foreign && <Row below label="Only when it contains" note="A pattern for the arguments of the tool, or for the text"><input aria-label="Only when it contains" value={open.hook.matches ?? ''} placeholder="Always, or for example: git push|rm -rf" onChange={(e) => edit({ matches: e.target.value || undefined })} /></Row>}
+        <Row label="Time limit" note="After that it counts as failed"><Num min={1} unit="seconds" value={open.hook.timeout ?? 60} onChange={(timeout) => edit({ timeout: timeout === 60 ? undefined : timeout })} /></Row>
+        <Row label="Written for" note="Which JSON it reads and prints"><Pick value={open.hook.foreign ? 'foreign' : ''} options={{ '': NAME, foreign: 'Claude Code or Codex' }} onChange={(v) => edit({ foreign: v ? Object.entries(FOREIGN_EVENTS).find(([, e]) => e === open.hook.event)?.[0] : undefined })} /></Row>
+      </Sheet>}
+    </>
+  )
+}
+
+export function Git({ draft, set, models }: PageProps & { models: ModelsByProvider }) {
+  const g = draft.git, put = (p: Partial<typeof g>) => set({ git: { ...g, ...p } })
+  return (
+    <>
+      <Section title="Branches and pull requests">
+        <Row label="Start of branch names" note="Suggested for new branches"><Text value={g.branchPrefix} placeholder="ada/" onChange={(v) => put({ branchPrefix: v.trim() })} /></Row>
+        <Row label="How pull requests are merged" note="When you merge one from here"><Segments value={g.mergeMethod} options={[['merge', 'Merge'], ['squash', 'Squash'], ['rebase', 'Rebase']]} onChange={(mergeMethod) => put({ mergeMethod })} /></Row>
+        <Row label="Pull requests start as drafts"><Switch on={g.draft} onChange={(draftPulls) => put({ draft: draftPulls })} /></Row>
+        <Row label="Allow force push" note="Adds a button that replaces a branch on the remote. It refuses when somebody else pushed there in the meantime, and never touches the main branch."><Switch on={g.forcePush} onChange={(forcePush) => put({ forcePush })} /></Row>
+        <Row label="Where reviews appear" note="In the thread that asked for one, or in a thread of its own"><Segments value={g.review} options={[['here', 'Same thread'], ['apart', 'Own thread']]} onChange={(review) => put({ review })} /></Row>
+        <Row label="Model for reviews"><ModelPick value={g.reviewModel} draft={draft} models={models} onChange={(reviewModel) => put({ reviewModel })} /></Row>
+        <Row below label="Rules for reviews" note="What reviewers should look for, or leave alone. Rules in the AGENTS.md of a project hold as well."><Text lines={3} value={g.reviewRules} placeholder="Report missing tests for new functions. Ignore formatting." onChange={(reviewRules) => put({ reviewRules })} /></Row>
+      </Section>
+      <Section title="Texts" note="The model follows these when it writes one for you.">
+        <Row below label="Wishes for commit messages"><Text lines={5} value={g.commitRules} placeholder="Start with the area, such as: browser: keep passwords" onChange={(commitRules) => put({ commitRules })} /></Row>
+        <Row below label="Wishes for pull requests"><Text lines={5} value={g.pullRules} placeholder="Always say how it was tested" onChange={(pullRules) => put({ pullRules })} /></Row>
+      </Section>
+    </>
+  )
+}
+
+const envText = (v?: Record<string, string>) => Object.entries(v ?? {}).map(([k, x]) => `${k}=${x}`).join('\n')
+const envOf = (t: string) => { const all = t.split('\n').flatMap((l) => { const m = /^\s*([A-Za-z_]\w*)=(.*)$/.exec(l); return m ? [[m[1]!, m[2]!]] : [] }); return all.length ? Object.fromEntries(all) as Record<string, string> : undefined }
+/** What commands in a project run with: variables, a container, and other sets of both. */
+function Environments({ project, own, update }: { project: string; own: ProjectSettings; update(p: Partial<ProjectSettings>): void }) {
+  const [wrong, setWrong] = useState<string>(), [offer, setOffer] = useState<Awaited<ReturnType<typeof api.projectEnvironment>>>(), list = own.environments ?? [], at = list.findIndex((e) => e.name === own.environment), now = at < 0 ? own : list[at]!
+  useEffect(() => { let live = true; setOffer(undefined); api.projectEnvironment(project).then((o) => live && setOffer(o), () => {}); return () => { live = false } }, [project])
+  const put = (p: Partial<ProjectEnvironment>) => (at < 0 ? update(p) : update({ environments: list.with(at, { ...list[at]!, ...p }) }))
+  return (
+    <Section title="Environment" note="For commands of the agent in this project." actions={<button type="button" onClick={() => { let n = list.length + 2; while (list.some((e) => e.name === `Environment ${n}`)) n++; update({ environments: [...list, { name: `Environment ${n}`, setup: now.setup }], environment: `Environment ${n}` }) }}>Add another</button>}>
+      {offer && <Row label="The project suggests" note={[offer.setup && `Setup: ${offer.setup}`, offer.container && `Container: ${offer.container}`, offer.vars && `Variables: ${Object.keys(offer.vars).join(', ')}`, offer.actions?.length && `Actions: ${offer.actions.map((a) => `${a.name} (${a.command})`).join(', ')}`].filter(Boolean).join('. ')}>
+        <button type="button" onClick={() => { put({ setup: offer.setup ?? now.setup, container: offer.container, containerKeeps: !!offer.container || undefined, vars: { ...now.vars, ...offer.vars } }); if (offer.actions?.length) update({ actions: [...own.actions, ...offer.actions.filter((a) => !own.actions.some((b) => b.name === a.name))] }) }}>Use this</button></Row>}
+      {list.length > 0 && <Row label="In use"><Pick label="Environment" value={at < 0 ? '' : own.environment!} options={[['', 'Usual'], ...list.map((e): [string, string] => [e.name, e.name])]} onChange={(environment) => update({ environment: environment || undefined })} />{at >= 0 && <button type="button" className="icon" aria-label="Remove this environment" onClick={() => update({ environments: list.filter((_, i) => i !== at), environment: undefined })}><Trash2 /></button>}</Row>}
+      {at >= 0 && <><Row label="Name of the environment"><Text value={now.name ?? ''} onChange={(name) => { if (name.trim() && !list.some((e) => e.name === name.trim())) update({ environments: list.with(at, { ...list[at]!, name: name.trim() }), environment: name.trim() }) }} /></Row><Row below label="Its setup" note="Instead of the one above"><Text lines={2} value={now.setup ?? ''} placeholder="npm ci" onChange={(setup) => put({ setup })} /></Row></>}
+      <Row below label="Variables" note="One NAME=value per line. Commands can read them, and so can the model if a command prints them."><Text key={`${at}`} lines={2} value={envText(now.vars)} placeholder="DATABASE_URL=postgres://localhost/test" onChange={(v) => put({ vars: envOf(v) })} /></Row>
+      <ContainerSettings key={`c${at}`} value={now} project={project} onChange={put} onError={(e) => setWrong((e as Error).message)} />
+      {wrong && <Row label="That did not work" bad note={wrong}><button type="button" onClick={() => setWrong(undefined)}>Close</button></Row>}
+    </Section>
+  )
+}
+
+export function Projects({ draft, set, first }: PageProps & { first?: string }) {
+  const known = [...new Set([...Object.keys(draft.projects), ...draft.recentWorkspaces])]
+  const [project, setProject] = useState(first && known.includes(first) ? first : known[0])
+  const own = (project && draft.projects[project]) || { actions: [] }
+  const update = (patch: Partial<typeof own>) => project && set({ projects: { ...draft.projects, [project]: { ...own, ...patch } } })
+  if (!project) return <small className="nothing">Projects appear here once you have started a thread.</small>
+  const folders = own.folders ?? []
+  return (
+    <>
+      <Section title="Project" key={project}>
+        <Row label={<span translate="no">{project.split(/[\\/]/).pop()}</span>} note={<span translate="no">{project}</span>}><Pick label="Project" value={project} options={known.map((k): [string, string] => [k, k])} onChange={(v) => setProject(v)} /></Row>
+        <Row label="Name" note="Shown instead of the name of the folder"><Text label="Name of the project" value={own.name ?? ''} placeholder={project.split(/[\\/]/).pop()} onChange={(name) => update({ name: name.trim() || undefined })} /></Row>
+        <Row label="More folders" note="The agent can read and change these as freely as the project itself, also from a thread in a separate copy"><button type="button" onClick={() => void api.pickFolder().then((f) => { if (f && !folders.includes(f)) update({ folders: [...folders, f] }) })}>Add folder</button></Row>
+        {folders.map((f) => <Row key={f} className="inner" label={<code translate="no">{f}</code>}><button type="button" className="icon" aria-label={`Remove ${f}`} onClick={() => update({ folders: folders.filter((x) => x !== f) })}><Trash2 /></button></Row>)}
+        <Row below label="Setup for separate copies" note="Runs once in every new copy, before the agent starts"><Text label="Setup script" lines={3} value={own.setup ?? ''} placeholder="npm ci" onChange={(setup) => update({ setup })} /></Row>
+      </Section>
+      <Environments key={`${project} environment`} project={project} own={own} update={update} />
+      <Section title="Actions" key={`${project} actions`} note="Buttons at the top of a thread that run a command in its terminal." actions={<button type="button" onClick={() => update({ actions: [...own.actions, { name: '', command: '' }] })}>Add action</button>}>
+        {!own.actions.length && <small className="nothing">None yet.</small>}
+        {own.actions.map((a, i) => (
+          <div className="row middle action-row" key={i}>
+            <Text label="Action name" value={a.name} placeholder="Run" onChange={(name) => update({ actions: own.actions.with(i, { ...a, name }) })} />
+            <Text label="Action command" value={a.command} placeholder="npm start" onChange={(command) => update({ actions: own.actions.with(i, { ...a, command }) })} />
+            <button type="button" className="icon" aria-label={`Remove action ${i + 1}`} onClick={() => update({ actions: own.actions.filter((_, j) => j !== i) })}><Trash2 /></button>
+          </div>
+        ))}
+      </Section>
+    </>
+  )
+}

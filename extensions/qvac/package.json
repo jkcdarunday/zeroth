@@ -1,0 +1,9 @@
+{
+  "name": "zeroth-qvac",
+  "version": "1.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "index.mjs",
+  "dependencies": { "@qvac/sdk": "0.28.0" }
+}

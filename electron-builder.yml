@@ -1,0 +1,67 @@
+appId: io.github.jkcdarunday.zeroth
+copyright: Copyright © 2026 Jan Keith Darunday
+productName: zeroth
+directories: { output: release, buildResources: build }
+# Lists of a system below need out/** too: with only exclusions, everything in this folder would go in.
+files: [out/**, package.json, '!**/*.map', '!node_modules/node-pty/{src,deps,third_party,scripts}/**', '!node_modules/node-pty/prebuilds/**/*.pdb', extensions/**, '!extensions/**/node_modules/**']
+# Its native part is loaded from disk, not from inside the archive.
+asarUnpack: [node_modules/node-pty/**]
+# node-pty's build works with any Node or Electron version (N-API).
+npmRebuild: false
+publish: null
+extraResources: [{ from: LICENSE, to: LICENSE.txt }, { from: NOTICE, to: NOTICE.txt }]
+afterPack: scripts/after-pack.cjs
+protocols: [{ name: zeroth, schemes: [zeroth] }]
+# Signed only with certificates, see docs/RELEASING.md.
+mac:
+  # The zip is for updates and Homebrew. A dmg can only be made on a Mac.
+  target: [{ target: zip, arch: [arm64, x64] }, { target: dmg, arch: [arm64, x64] }]
+  category: public.app-category.developer-tools
+  icon: build/icon.png
+  files: [out/**, '!node_modules/node-pty/build/**', '!node_modules/node-pty/prebuilds/win32-*/**']
+  extendInfo: { CFBundleDisplayName: Zeroth, NSMicrophoneUsageDescription: To write down messages that you speak. }
+  # Made on a Mac by scripts/mac.sh; without it only the use of the desktop is missing.
+  extraResources: [{ from: build/native/desktop-mac, to: desktop-mac }, { from: build/cli/run.sh, to: bin/0th }, { from: build/cli/run.sh, to: bin/zeroth }]
+win:
+  target: [{ target: zip, arch: [x64] }, { target: nsis, arch: [x64] }]
+  icon: build/icon.ico
+  files: [out/**, '!node_modules/node-pty/build/**', '!node_modules/node-pty/prebuilds/{darwin-*,win32-arm64}/**']
+  extraResources: [{ from: build/native/desktop-windows.exe, to: desktop-windows.exe }, { from: build/native/zeroth-run.exe, to: zeroth-run.exe }, { from: build/cli/run.cmd, to: bin/0th.cmd }, { from: build/cli/run.cmd, to: bin/zeroth.cmd }, { from: build/cli/path.ps1, to: bin/path.ps1 }]
+nsis:
+  # For the user alone, so no administrator is asked for; the folder can be chosen.
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  deleteAppDataOnUninstall: false
+  include: build/installer.nsh
+  shortcutName: Zeroth
+  uninstallDisplayName: Zeroth ${version}
+  artifactName: zeroth-${version}-setup.${ext}
+linux:
+  files: [out/**, '!node_modules/node-pty/prebuilds/**']
+  extraResources: [{ from: build/cli/run.sh, to: bin/0th }, { from: build/cli/run.sh, to: bin/zeroth }]
+  syncDesktopName: true
+  target: [{ target: deb, arch: [x64, arm64] }, { target: rpm, arch: [x64, arm64] }, { target: pacman, arch: [x64, arm64] }, { target: AppImage, arch: [x64, arm64] }]
+  category: Development
+  icon: build/icons
+  maintainer: Zeroth <jkcdarunday@users.noreply.github.com>
+  desktop: { entry: { Name: Zeroth } }
+  synopsis: Desktop agent for local language models
+deb:
+  afterInstall: build/native/after-install.tpl
+  afterRemove: build/native/after-remove.tpl
+  depends: [bubblewrap, socat, ripgrep, git, libnotify4, libnss3, libgtk-3-0, libasound2t64 | libasound2, libgbm1, libxss1, libxtst6, xdg-utils]
+  recommends: [xdotool, x11-utils]
+  # The command 0th. For zeroth the packages have a link of their own.
+  fpm: [build/cli/link.sh=/usr/bin/0th]
+rpm:
+  afterInstall: build/native/after-install.tpl
+  afterRemove: build/native/after-remove.tpl
+  depends: [bubblewrap, socat, ripgrep, git, libnotify, nss, gtk3, alsa-lib, mesa-libgbm, libXScrnSaver, libXtst, xdg-utils]
+  # The build IDs of Electron clash with other programs made with it.
+  fpm: ['--rpm-rpmbuild-define=_build_id_links none', build/cli/link.sh=/usr/bin/0th]
+pacman:
+  afterInstall: build/native/after-install.tpl
+  afterRemove: build/native/after-remove.tpl
+  depends: [bubblewrap, socat, ripgrep, git, libnotify, nss, gtk3, alsa-lib, mesa, libxss, libxtst, xdg-utils]
+  fpm: [build/cli/link.sh=/usr/bin/0th]

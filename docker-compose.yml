@@ -1,0 +1,95 @@
+name: zeroth
+
+services:
+  # Dev desktop: all installs, builds, tests and UI runs happen in here.
+  # UI: http://127.0.0.1:47690/vnc.html?autoconnect=1&resize=scale
+  desktop:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      args:
+        UID: ${ZEROTH_UID:-1000}
+        GID: ${ZEROTH_GID:-1000}
+    image: ${ZEROTH_IMAGE:-zeroth-desktop:dev}
+    shm_size: 1gb
+    # Needed so bubblewrap (agent command sandbox) and Chromium's renderer sandbox can create
+    # user namespaces in here. This weakens container isolation: treat it as a dev box, not a jail.
+    security_opt:
+      - seccomp=unconfined
+      - apparmor=unconfined
+      - systempaths=unconfined
+    devices:
+      # The network of Podman, for containers of projects.
+      - /dev/net/tun
+      # Hardware virtualization for Android. Take it out on a computer without it.
+      - /dev/kvm
+    ports:
+      # Loopback only: the VNC session has no password.
+      - "127.0.0.1:${ZEROTH_NOVNC_PORT:-47690}:6080"
+    environment:
+      # First-run provider defaults (editable later in Settings).
+      ZEROTH_LLAMA_URL: http://127.0.0.1:${ZEROTH_LLM_PORT:-8084}
+      ZEROTH_LLM_PORT: ${ZEROTH_LLM_PORT:-8084}
+      ZEROTH_OLLAMA_URL: ${ZEROTH_OLLAMA_URL:-http://host.docker.internal:11434}
+    extra_hosts:
+      # Lets the app reach ollama / llama-server running on the host.
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - .:/workspace
+      - home:/home/node
+      - home-cache:/home/node/.cache
+      - home-config:/home/node/.config
+      - npm-cache:/home/node/.npm
+      - llm-bridge:/bridge
+
+  # Forwards the host's loopback-only LLM server into the desktop container over a unix socket,
+  # so the server needs no reconfiguring and no other container or LAN host gains access.
+  llm-bridge:
+    image: ${ZEROTH_IMAGE:-zeroth-desktop:dev}
+    network_mode: host
+    init: true
+    user: "${ZEROTH_UID:-1000}:${ZEROTH_GID:-1000}"
+    entrypoint: ["socat"]
+    command: ["UNIX-LISTEN:/bridge/llm.sock,fork,unlink-early,mode=600", "TCP:127.0.0.1:${ZEROTH_LLM_PORT:-8084}"]
+    volumes:
+      - llm-bridge:/bridge
+
+  # The second screen, for tests (scripts/watch.sh). On its own, so that the desktop need not be made again for it.
+  # UI: http://127.0.0.1:47691/vnc.html?autoconnect=1&resize=scale
+  test-screen:
+    profiles: [watch]
+    image: ${ZEROTH_IMAGE:-zeroth-desktop:dev}
+    init: true
+    user: "${ZEROTH_UID:-1000}:${ZEROTH_GID:-1000}"
+    entrypoint: ["socat"]
+    command: ["TCP-LISTEN:6081,fork,reuseaddr", "TCP:desktop:6081"]
+    ports:
+      # Loopback only: no password here either.
+      - "127.0.0.1:${ZEROTH_TEST_PORT:-47691}:6081"
+
+  # Optional real backends:  docker compose --profile ollama up -d
+  ollama:
+    profiles: [ollama]
+    image: ollama/ollama:latest
+    volumes:
+      - ollama-models:/root/.ollama
+
+  # docker compose --profile llama up -d
+  llama-server:
+    profiles: [llama]
+    image: ghcr.io/ggml-org/llama.cpp:server
+    command: >
+      -hf ${ZEROTH_LLAMA_MODEL:-Qwen/Qwen3-0.6B-GGUF:Q8_0}
+      --host 0.0.0.0 --port 8080 --jinja -c 16384
+    volumes:
+      - llama-models:/root/.cache
+
+volumes:
+  # Projects made in the desktop, and what programs keep there.
+  home:
+  home-cache:
+  home-config:
+  npm-cache:
+  llm-bridge:
+  ollama-models:
+  llama-models:

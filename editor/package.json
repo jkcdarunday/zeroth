@@ -1,0 +1,173 @@
+{
+  "name": "zeroth-editor",
+  "displayName": "Zeroth",
+  "description": "Your Zeroth threads in the editor, and what you look at in the editor for the agent",
+  "version": "0.0.1",
+  "publisher": "zeroth",
+  "private": true,
+  "license": "Apache-2.0",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "main": "./dist/extension.cjs",
+  "icon": "icon.png",
+  "extensionKind": [
+    "ui"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": true
+    },
+    "virtualWorkspaces": false
+  },
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "zeroth",
+          "title": "Zeroth",
+          "icon": "icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "zeroth": [
+        {
+          "type": "webview",
+          "id": "zeroth.chat",
+          "name": "Threads"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "zeroth.addSelection",
+        "title": "Add to the message",
+        "category": "Zeroth"
+      },
+      {
+        "command": "zeroth.addFile",
+        "title": "Add the file to the message",
+        "category": "Zeroth"
+      },
+      {
+        "command": "zeroth.openTab",
+        "title": "Show this thread as a tab",
+        "category": "Zeroth",
+        "icon": "$(split-horizontal)"
+      },
+      {
+        "command": "zeroth.newTab",
+        "title": "New thread in a tab",
+        "category": "Zeroth"
+      },
+      {
+        "command": "zeroth.focus",
+        "title": "Show the threads",
+        "category": "Zeroth"
+      },
+      {
+        "command": "zeroth.newThread",
+        "title": "New thread in this folder",
+        "category": "Zeroth",
+        "icon": "$(add)"
+      },
+      {
+        "command": "zeroth.openInApp",
+        "title": "Show this thread in the app",
+        "category": "Zeroth",
+        "icon": "$(link-external)"
+      },
+      {
+        "command": "zeroth.connect",
+        "title": "Connect to the app again",
+        "category": "Zeroth"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "zeroth.addSelection",
+          "when": "editorHasSelection",
+          "group": "z_zeroth"
+        },
+        {
+          "command": "zeroth.addFile",
+          "when": "!editorHasSelection && resourceScheme == file",
+          "group": "z_zeroth"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "zeroth.newThread",
+          "when": "view == zeroth.chat",
+          "group": "navigation@1"
+        },
+        {
+          "command": "zeroth.openTab",
+          "when": "view == zeroth.chat",
+          "group": "navigation@3"
+        },
+        {
+          "command": "zeroth.openInApp",
+          "when": "view == zeroth.chat",
+          "group": "navigation@2"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "zeroth.addFile",
+          "when": "resourceScheme == file && !explorerResourceIsFolder",
+          "group": "z_zeroth"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "zeroth.addSelection",
+        "key": "ctrl+alt+l",
+        "mac": "cmd+alt+l",
+        "when": "editorHasSelection"
+      }
+    ],
+    "configuration": {
+      "title": "Zeroth",
+      "properties": {
+        "zeroth.shareContext": {
+          "type": "boolean",
+          "default": true,
+          "description": "Tell the app which files are open and what is selected, so that it can go along with a message."
+        },
+        "zeroth.dataFolder": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "The data folder of the app, when it is not in the usual place."
+        },
+        "zeroth.openOnStartup": {
+          "type": "boolean",
+          "default": false,
+          "description": "Show the threads when the editor starts."
+        },
+        "zeroth.todoLens": {
+          "type": "boolean",
+          "default": false,
+          "description": "Offer to have comments with TODO or FIXME done, above their line."
+        },
+        "zeroth.fontSize": {
+          "type": "number",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 30,
+          "description": "Size of the text in the threads, in pixels. 0 is the size from the app. New panels take it over."
+        }
+      }
+    }
+  }
+}

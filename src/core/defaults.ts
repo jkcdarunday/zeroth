@@ -1,0 +1,93 @@
+import { RELEASES } from '../shared/brand'
+import type { Settings } from '../shared/types'
+
+/** What holds until the user chooses something else. */
+export const DEFAULTS: Settings = {
+  providers: [
+    { id: 'llama', name: 'llama-server', kind: 'llama-server', options: { baseUrl: process.env.ZEROTH_LLAMA_URL ?? 'http://127.0.0.1:8080' } },
+    { id: 'ollama', name: 'Ollama', kind: 'ollama', options: { baseUrl: process.env.ZEROTH_OLLAMA_URL ?? 'http://127.0.0.1:11434' } },
+  ],
+  rules: [],
+  enabledExtensions: [],
+  defaultApprovalMode: 'review',
+  defaultEffort: 'default',
+  coordinateSpace: 'pixel',
+  maxContext: 131_072, modelSettings: {}, tools: { light: 'auto', off: [] },
+  requestTimeoutSec: 600,
+  goalMaxTurns: 25,
+  recentWorkspaces: [],
+  sidebar: { hide: ['scheduled', 'pulls', 'sites', 'security', 'models'], order: ['plugins', 'library', 'space', 'dots', 'scheduled', 'pulls', 'sites', 'security', 'models'], group: 'project', sort: 'updated' },
+  instructions: '', instructionNames: ['CLAUDE.md', 'GEMINI.md'], instructionLimit: 32_000, compactAt: 80, compactPrompt: '',
+  mcpServers: [],
+  mcpAllowed: [],
+  hooks: [],
+  projects: {},
+  tasks: [],
+  trusted: {},
+  plugins: {},
+  theme: 'dark',
+  siteRules: { defaults: { browse: 'ask', download: 'ask', upload: 'ask' }, sites: [] },
+  browser: { rights: { location: 'ask', notifications: 'block', clipboard: 'ask', popups: 'ask', scripts: 'allow', sound: 'allow' }, siteRights: [], place: '', ownTab: true, desktopWidth: true, confirm: 'pay', fetch: true, extensions: [], passwordTools: [], links: 'inside', search: 'https://duckduckgo.com/?q=%s', downloads: '', askDownloads: false, passwords: true, siteTools: true, developer: false, agent: true, fullUrl: false, privacy: false, localLinks: 'inside', historyAccess: 'ask', camera: 'ask', microphone: 'ask' },
+  commandHosts: [],
+  maxCopies: 15,
+  editor: '',
+  shortcuts: {},
+  searchUrl: '', searchHere: false,
+  imageServer: { url: '', api: 'openai' },
+  speechServer: { url: '', api: 'whisper.cpp' },
+  computerUse: false, android: { on: undefined, idle: 10, system: '', sdk: '', screen: 'small', width: 1080, height: 1920, density: 420, memory: 2048, cores: 0, storage: 6, graphics: 'auto', camera: 'made-up', sound: true, shell: true, resume: true, language: '', location: '', network: 'full', animations: true, fps: 30, video: 'normal', args: '' },
+  computerInFront: false,
+  sendWith: 'enter', followUp: 'steer', sounds: 0, sound: 'chime', memories: { use: false, create: false, tools: true, idle: 20, days: 30, forget: 0, tidy: true }, suggestions: { start: true, followUp: false }, recap: { on: true, minutes: 3 }, git: { reviewRules: '', branchPrefix: '', commitRules: '', pullRules: '', forcePush: false, mergeMethod: 'merge', draft: false, review: 'here' }, voiceServer: { url: '' }, layout: 'full', history: { on: false, pictures: false, sumUp: false, days: 14, exclude: [] }, language: '', background: false, importFrom: [], quickKey: '', appshotKey: '', pet: '', pets: [], petSize: 62, profile: { name: '', about: '', picture: '' }, terminalShell: '', outputLines: 0, desktopAllowed: [], desktopBlocked: [],
+  appearance: {}, skillsOff: [], catalogues: [],
+  chromeAddress: 'http://127.0.0.1:9222',
+  recordBrowser: true,
+  goalJudge: true,
+  privateFiles: ['.env', '.env.*', '!.env.example', '!.env.sample', '*.pem', '*.key', 'id_rsa*', 'id_ed25519*'],
+  sshHosts: [],
+  remoteControl: { on: false, address: '127.0.0.1', port: 47800, https: false, cert: '', key: '', may: [] },
+  channels: [],
+  devices: [],
+  notify: 'unfocused',
+  notifyAbout: { approvals: true, questions: true },
+  copies: { folder: '', fetch: false, tidy: true, confirm: true },
+  startScreen: 'last', welcomed: false, terminals: 'side',
+  fullView: false,
+  chatsFolder: '',
+  openFiles: 'here',
+  archiveAfter: 0,
+  compressHistory: true,
+  efforts: ['default', 'low', 'high', 'xhigh'],
+  persistent: false, stopCircles: true, retries: 4, questionMinutes: 0, openMade: true,
+  fullAccess: true, profiles: [], fileRules: [], commandNet: 'ask', commandPorts: [], windowsSandbox: false, photos: [], commandEnv: { pass: 'safe', keep: [], drop: [], set: {} }, modesOff: [], reviewer: { policy: '', risk: 'medium', limit: 3 }, lockdown: false, trustNew: false,
+  updates: { url: RELEASES }, telemetry: { url: '', content: false }, certificates: '', proxy: '',
+  pluginsOn: true,
+  helpers: true,
+  showContext: true, statusLine: { on: true, items: ['project', 'branch', 'changes', 'context', 'speed', 'cache', 'time', 'goal', 'plan'], command: '' },
+  formatted: true,
+  confetti: false,
+  voice: { microphone: '', hotkey: '', live: false, lower: true, words: [], keep: true, interrupt: true, approve: false, captions: true, speed: 1 },
+  verbosity: '',
+  style: { tone: '', warmth: '', enthusiasm: '', emoji: '', lists: '', writing: '', useWriting: false },
+  preventSleep: true,
+}
+
+/** Settings without a usual value, so that they are not taken for spelling mistakes. */
+const OPTIONAL = ['defaultModel', 'subagentModel', 'planModel', 'sites']
+const isGroup = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
+
+/** Fills in what a file does not say, one level deep. */
+export function withDefaults(kept: Partial<Settings>, defaults: Settings = DEFAULTS): Settings {
+  const all: Record<string, unknown> = { ...defaults, ...kept }
+  for (const [k, v] of Object.entries(defaults)) if (isGroup(v)) all[k] = { ...v, ...(isGroup(all[k]) ? all[k] : {}) }
+  return all as unknown as Settings
+}
+/** Names in a file that mean nothing here. */
+export function unknownSettings(kept: object): string[] {
+  const groups = Object.entries(DEFAULTS).filter(([, v]) => isGroup(v) && Object.keys(v).length)
+  return Object.entries(kept).flatMap(([k, v]) => {
+    if (!(k in DEFAULTS)) return OPTIONAL.includes(k) ? [] : [k]
+    const known = groups.find(([g]) => g === k)?.[1]
+    // imageServer and the like have optional parts, which only the types know.
+    return known && isGroup(v) && !/Server$/.test(k) ? Object.keys(v).filter((x) => !(x in (known as object))).map((x) => `${k}.${x}`) : []
+  })
+}

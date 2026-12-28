@@ -1,0 +1,10 @@
+{
+  "id": "qvac",
+  "name": "QVAC",
+  "version": "1.1.0",
+  "apiVersion": 1,
+  "main": "index.mjs",
+  "description": "Runs models inside Zeroth, without a server",
+  "size": "about 750 MB",
+  "needs": ["@qvac/fabric-{platform}-{arch}"]
+}

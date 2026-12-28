@@ -1,0 +1,63 @@
+import { Smartphone, Archive, AppWindow, AtSign, Bell, BrainCircuit, ChartNoAxesColumn, Command, Download, FileClock, FolderGit2, GitBranch, HardDrive, KeyRound, type LucideIcon, Mic, MousePointer2, Network, PanelBottom, PawPrint, Server, Settings, ShieldCheck, SlidersHorizontal, Split, Sun, Waypoints } from 'lucide-react'
+
+/** Title, group, icon and the line under the title. Pages without an icon belong to the one named instead. */
+export const PAGES = {
+  general: ['General', 'App', Settings, 'Language and how the window behaves'],
+  appearance: ['Appearance', 'App', Sun, 'Colours, fonts and how much you see'],
+  statusline: ['Status line', 'App', PanelBottom, 'The line of facts under the message box'],
+  notifications: ['Notifications', 'App', Bell, 'When Zeroth tells you something, and how'],
+  voice: ['Voice', 'App', Mic, 'Speaking your messages, and spoken conversations'],
+  configuration: ['Configuration', 'App', SlidersHorizontal, 'What new threads start with'],
+  permissions: ['Permissions', 'App', ShieldCheck, 'What the agent may do without asking'],
+  personalization: ['Personalization', 'App', BrainCircuit, 'What the agent remembers, and how it talks'],
+  notes: ['Notes', 'personalization', undefined, ''],
+  pets: ['Quick chat and pets', 'App', PawPrint, 'A small window that is always at hand'],
+  shortcuts: ['Keyboard shortcuts', 'App', Command, 'See and change what the keys do'],
+  import: ['Import', 'Data and privacy', Download, 'Bring over what other agents on this computer have'],
+  archive: ['Archived threads', 'Data and privacy', Archive, 'Threads that you put away'],
+  storage: ['Device storage', 'Data and privacy', HardDrive, 'What takes up space on this computer'],
+  history: ['Computer history', 'Data and privacy', FileClock, 'A record of the windows you use, for questions about your day'],
+  statistics: ['Statistics', 'Data and privacy', ChartNoAxesColumn, 'How much your models have worked'],
+  plugins: ['Plugins', 'Integrations', AtSign, 'Plugins, skills and MCP servers'],
+  skills: ['Skills', 'plugins', undefined, ''],
+  mcp: ['MCP servers', 'plugins', undefined, ''],
+  passwords: ['Passwords', 'Integrations', KeyRound, 'Sign-ins for the browser in Zeroth'],
+  computer: ['Computer use', 'Integrations', MousePointer2, 'Letting the agent use programs on your desktop'],
+  android: ['Android', 'Integrations', Smartphone, 'The phone in the side panel, and what the agent may do with it'],
+  browser: ['Browser', 'Integrations', AppWindow, 'The browser in the side panel, and what the agent may do in it'],
+  hooks: ['Hooks', 'Coding', Waypoints, 'Your own programs at certain moments of a run'],
+  models: ['Model providers', 'Coding', Server, 'Where your models run'],
+  connections: ['Connections', 'Coding', Network, 'Other computers, phones and editors'],
+  git: ['Git', 'Coding', GitBranch, 'Branches, commits and pull requests'],
+  projects: ['Projects', 'Coding', FolderGit2, 'Folders, containers, setup and actions of each project'],
+  worktrees: ['Separate copies', 'Coding', Split, 'Git worktrees, in which threads work without getting in each other’s way'],
+} as const satisfies Record<string, readonly [string, string, LucideIcon | undefined, string]>
+export type Page = keyof typeof PAGES
+export const GROUPS = ['App', 'Data and privacy', 'Integrations', 'Coding'] as const
+
+/** Names of settings as they stand on their pages, for the search. A test keeps them true. */
+export const FIND: Partial<Record<Page, string[]>> = {
+  general: ['Default permissions', 'Full access', 'Stop when it goes in circles', 'Folder for chats without a project', 'Open files in', 'Editor', 'Display language', 'Start screen', 'Side panel over the whole width', 'Keep the computer awake', 'Archive quiet threads', 'Pack old threads', 'Reasoning levels on offer', 'Keep going', 'Suggestions for an empty thread', 'Keep running in the tray', 'Shell for terminals', 'Layout', 'Licences', 'Use plugins', 'Suggest what to say next', 'Plain message box', 'Show the context in use', 'Send messages with', 'A message while the agent works', 'Confetti', 'New versions', 'Terminals open', 'Wait for answers', 'Open what was made'],
+  appearance: ['Colour mode', 'High contrast', 'Theme', 'Accent colour', 'Background', 'Text colour', 'Contrast', 'Font', 'Share this look', 'Size of the interface', 'Text size in threads', 'Size of code', 'Reduce motion', 'Separate light and dark modes', 'Style of the interface font', 'Font of conversations', 'Code font', 'Width of the conversation', 'Steps of the agent', 'Lines of command output', 'Smart punctuation', 'Streamer mode', 'Marks for changed lines', 'Hand over buttons', 'Check spelling', 'Read whole answers aloud', 'Thinking of the model'],
+  statusline: ['Show the status line', 'What it shows', 'Own command'],
+  notifications: ['A run is finished', 'Permission requests', 'Questions', 'Sound', 'Volume'],
+  voice: ['Speech server', 'Microphone', 'Spoken language', 'Voice', 'Start a spoken conversation from anywhere', 'Shortcut for speaking', 'Show the words while I speak', 'Turn other programs down', 'Recent recordings', 'Dictionary', 'Server that speaks', 'Spoken conversation', 'Speed of the voice', 'Speaking over it', 'Answer permissions by voice', 'Show what is said'],
+  configuration: ['Holds for', 'Settings file', 'Permissions', 'Model', 'Reasoning effort', 'Length of answers', 'Web search', 'Context limit', 'Check goals separately', 'Continuations of a goal', 'Give up after silence', 'Picture server', 'Commands find Node.js and Python', 'Check these programs', 'Fetch them', 'Picture model', 'Condense earlier messages at', 'How to sum up', 'Try again', 'Proxy', 'Further certificates', 'Send timings to'],
+  permissions: ['Command rules', 'Private files', 'Network for commands', 'MCP tools that run without asking', 'Lockdown', 'Offered in threads', 'Trust new folders', 'Profiles', 'Hosts', 'Paths and names', 'What they reach', 'Further ports', 'Passed on', 'Approve for me', 'Your own rules'],
+  personalization: ['Give new threads the notes', 'Make notes from finished threads', 'Notes from threads with outside tools', 'Delete all notes', 'Notes', 'Your instructions', 'Tone', 'Warmth', 'Enthusiasm', 'Emoji', 'Headings and lists', 'Write like me', 'Delete notes that no thread was given for', 'Other names for AGENTS.md', 'Photos of you'],
+  pets: ['Quick chat from anywhere', 'Send the window in front', 'Companion', 'Draw it', 'From a file'],
+  shortcuts: ['Use the original shortcuts'],
+  import: ['Keep in step'],
+  storage: ['Separate copies', 'Archived threads', 'Clean up old threads', 'By folder'],
+  history: ['Note which windows I use', 'Forget after', 'Never note windows with these words', 'Keep a small picture of each window', 'Sum up each day'],
+  passwords: ['Offer to save passwords', 'Import from another browser', 'Password managers you already have'],
+  android: ['Let the agent use the phone', 'Shell of the phone', 'Version of Android', 'Screen', 'Language of the phone', 'Location', 'Network', 'Animations', 'Camera', 'Hear the phone', 'Put it away after', 'Continue where it was', 'Memory of the phone', 'Processor cores', 'Storage', 'Drawn by', 'Live picture', 'Own Android SDK', 'More arguments for the emulator'],
+  computer: ['Use programs on my desktop', 'Programs it may use without asking'],
+  browser: ['Links in threads open', 'Search with', 'Whole address', 'Browsing data', 'Browsing history', 'Ask sites not to sell my data', 'Password manager', 'Save my downloads in', 'Ask where to save each file', 'Download history', 'Tools that a page offers', 'What the agent may do on websites', 'Whole DevTools protocol', 'Record what the agent does', 'Let the agent use the browser', 'Links to this computer open', 'Sign-ins from my Chrome', 'Autofill', 'My location', 'Work in a tab of its own', 'Read public pages without opening them', 'Look into my browsing history', 'In your own browser', 'Extension for Chrome, Edge and their relatives', 'Address of your own browser', 'Extensions'],
+  models: ['Found on this computer', 'Subagents, reviews and checks', 'Planning', 'Click points', 'Provider extensions', 'Settings for one model', 'Context', 'Temperature', 'Top P', 'Top K', 'Min P', 'Repeat penalty', 'Describe only the basic tools at first', 'What the model gets'],
+  git: ['Start of branch names', 'How pull requests are merged', 'Allow force push', 'Pull requests start as drafts', 'Where reviews appear', 'Wishes for commit messages', 'Wishes for pull requests', 'Model for reviews', 'Rules for reviews'],
+  projects: ['Name', 'More folders', 'Setup for separate copies', 'Actions', 'Environment', 'Variables', 'Commands run'],
+  worktrees: ['Folder', 'Look for newer commits first', 'Put old copies away', 'Copies to keep', 'Ask before putting a copy away', 'Copies on this computer'],
+  connections: ['Projects on other computers', 'Remote control', 'Channels'],
+  statistics: [],
+}

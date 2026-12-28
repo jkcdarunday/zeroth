@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+<!-- The icon. After a change: scripts/icons.sh. Mark.tsx draws the same without the tile. -->
+<rect x="4" y="4" width="92" height="92" rx="22" fill="#17181b"/>
+<g fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"><rect x="31" y="22" width="38" height="56" rx="19"/></g>
+<g fill="none" stroke="#4c8dff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"><path d="M42.2 62L57.8 38"/></g>
+<g fill="none" stroke="#17181b" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"><path d="M69.1 62.64V75.76Q69.1 79.86 73.2 79.86M65 67.56H73.2M78.94 61V79.86M78.94 72.48Q78.94 68.38 83.04 68.38T87.14 72.48V79.86"/></g>
+<g fill="none" stroke="#4c8dff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M69.1 62.64V75.76Q69.1 79.86 73.2 79.86M65 67.56H73.2M78.94 61V79.86M78.94 72.48Q78.94 68.38 83.04 68.38T87.14 72.48V79.86"/></g>
+</svg>

@@ -1,0 +1,3 @@
+#!/bin/sh
+# The real ssh, with the configuration of the test.
+exec /usr/bin/ssh -F "$HK_SSH_CONFIG" "$@"

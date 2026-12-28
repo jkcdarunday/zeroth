@@ -1,0 +1,106 @@
+# AGENTS.md
+
+Zeroth is an Electron + React + TypeScript desktop agent for local LLMs. **Keep this file current as part of every change**, and put
+what users notice under "Next" in `CHANGELOG.md`.
+
+@local/AGENTS.md
+
+## Hard rules
+
+- Do not modify anything outside this directory. Do not push or publish anything unless the user explicitly says so.
+- Run installs, builds, tests and the app **in the Docker desktop**, never on the host.
+- Python packages, if ever needed, go in a `.venv` here.
+
+## Commands
+
+```sh
+docker compose up -d desktop llm-bridge     # desktop at http://127.0.0.1:47690/vnc.html?autoconnect=1&resize=scale
+docker compose exec desktop npm install     # then, once: node node_modules/electron/install.js
+docker compose exec desktop npm run check   # typecheck, tests, build
+docker compose exec desktop npm run e2e     # UI tests with a scripted model, on their own display
+docker compose exec desktop npm run package # Linux packages in release/; package:others for macOS and Windows, package:editor for the editor
+scripts/e2e.sh [name…]                      # the same, or only some of them; SNAP=1 takes the pictures again
+scripts/watch.sh [name [part]]              # opens a second screen at port 47691 and runs UI tests there, for a person to watch
+docker compose exec desktop npm run texts    # collects the texts of the interface again, for translations
+scripts/wine.sh setup | check | installer | remove  # runs the Windows build under Wine; makes the installer
+scripts/windows.sh HOST check | remove      # runs the Windows build on a real Windows over SSH; WSL=Ubuntu before it tries WSL too
+scripts/mac.sh HOST helper | check | remove # builds the Mac helper on a Mac over SSH; runs the Mac build there
+npm run manifests                           # Homebrew cask, winget, PKGBUILD and latest.json (updates) for release/
+docker compose exec desktop sh scripts/jetbrains.sh # the plugin for JetBrains IDEs, after a build
+node scripts/rename.mjs "New Name" --dry       # what giving the app another name would change; without --dry it does it
+scripts/icons.sh                            # every size of the icon, after a change to build/icon.svg or icon-small.svg
+node scripts/version.mjs patch              # the version everywhere, see docs/RELEASING.md; `check` compares the files
+scripts/demo.sh [agent] [phone]             # records the README's GIFs again
+scripts/android-helper.sh                   # the helper inside the Android phone; ANDROID_JAR and D8 name the tools
+scripts/wayland.sh sway | setup | kde | remove  # desktop control on Wayland, in hidden sessions
+scripts/ui.sh start | stop | log            # run the built app in the desktop
+scripts/ui.sh click X Y | type TEXT | key KEY | shot NAME | snap NAME
+```
+
+`shot` writes to `.artifacts/` (ignored). Ports: 47690 is noVNC with the desktop, 47691 the screen for tests; 8084 is a llama-server on the host, reached at the
+same address inside the container.
+
+## Layout
+
+- `src/shared` types and the `Api` contract between UI and main; `version.ts` its version; `brand.ts` the name of the app: `NAME` for people, `ID` for folders and links
+- `src/core` engine and tools; **must not import Electron**
+  - `host.ts` everything but the window, shared by the app and `src/server`; `DESKTOP_METHODS` lists what needs a desktop
+  - `remotes.ts`, `ssh.ts`, `wire.ts` projects on other machines; `remoteControl.ts` phones and browsers; `speech.ts` voice
+  - `engine.ts` threads, run loop, approvals, goal, compaction
+  - `providers/` extension registry and loader, per-server request queue; `hub.ts` (Hugging Face), `fetchFile.ts`, `program.ts` (programs we start)
+  - `circles.ts` stops models that repeat themselves; `findServers.ts` model servers on this computer; `trial.ts` tries a model out
+  - `models.ts` the Models page, `llamaCpp.ts` fetches llama.cpp, `memory.ts` what the computer has
+  - `tools/` workspace and agent tools, path checks, sandbox; `light.ts` short list for small contexts (a new tool belongs in a group there), `match.ts` tolerant edits
+  - `git.ts`, `worktrees.ts`, `rules.ts`, `reviewer.ts` (approve for me), `hooks.ts`
+  - `move.ts` threads to another computer; `editorLink.ts` editors; `catalogue.ts` lists of plugins; `pdf.ts`; `windows.ts` finding programs there
+  - `containers.ts` lasting containers of projects, with Podman or Docker; `containerPorts.ts` their servers on localhost; `devcontainer.ts` what files of the project say about them
+  - `searx.ts` the search server that Zeroth runs in a container; `tools/web.ts` asks it
+  - `netProxy.ts`, `hosts.ts`, `privateFiles.ts`: what commands may reach and see
+  - `android/` the phone: `sdk.ts` finds or fetches it, `phone.ts` runs it, `screen.ts` and `tools.ts` for the agent, `mouth.ts` its microphone; `src/main/android.ts` and `Android.tsx` connect and show it
+  - `sight.ts` sizes of pictures that a model points into, and the way back from its points; used by browser, desktop and phone
+  - `memories.ts`, `recaps.ts`, `dots.ts` (assistants), `pages.ts`, `sites.ts`, `security.ts`, `channels.ts`, `importer.ts`, `lsp.ts`, `gitlab.ts` (`forge.ts` picks it or GitHub)
+  - `vault.ts` (keys), `managed.ts` (administrator), `web.ts` (proxy, certificates), `access.ts` (what the sandbox opens), `otel.ts`
+  - `skills.ts`, `agents.ts`, `mcp.ts`, `mcpAuth.ts`, `packs.ts` (plugins, trust), `pulls.ts` (GitHub through `gh`), `terminals.ts`, `scheduler.ts`, `prompt.ts`
+- `src/extension-api` public contract for provider extensions, and the helpers handed to them
+- `src/extensions` built-in providers, one folder each; may import only from `src/extension-api`
+- `examples/extensions`, `docs/EXTENSIONS.md` for writing external ones
+- `src/server` the same host without a desktop, bundled into one file and run on SSH machines
+- `extensions/qvac` external provider, shipped without its SDK, which `core/providers/install.ts` fetches; after changing its version, renew `package-lock.json` and run
+  `QVAC_MODULES=<its node_modules> npx vitest run tests/live-qvac.test.ts -t 'knows the models'`, which names what the suggestions, names and image parts miss
+- `editor` extension for VS Code and its relatives, showing the pages of `src/renderer` through `editorBridge.ts`
+- `jetbrains` the same pages in the IDEs of JetBrains, in Java; `browser-extension` the same in the side panel of Chrome
+- `native` helpers: desktop and command runner with sandbox for Windows in C, built by `scripts/native.sh`; desktop for macOS in Objective-C, built on a Mac by `scripts/mac.sh`; `android/Helper.java` runs in the phone
+- `src/main` window, IPC, `computer.ts` (desktop use; `desktopX11.ts`, `desktopKde.ts` with `dbus.ts`, `desktopSway.ts`, `desktopWindows.ts` and `desktopMac.ts` with `desktopHelper.ts`), browser (`browser.ts`, `browserTools.ts`, `pageScript.ts`; pages through `driver.ts` or `chrome.ts`), `recorder.ts`,
+  `extensions.ts`, `passwordTools.ts`, `computerHistory.ts`, `updates.ts`
+- `src/renderer/src/Place.tsx` full pages next to the sidebar; use it for new places instead of a dialog
+- `src/renderer` React UI; also served to phones, where `webBridge.ts` stands in for IPC and `isRemote` is true
+- `tests` vitest; the engine is tested with a scripted fake provider
+- `e2e` drives the built app; `live-*` tests there and in `tests` need `LIVE_LLAMA=http://127.0.0.1:8084`, one at a time; those of web search need `LIVE_SEARCH=1`
+
+## Things that break easily
+
+- **Prompt prefix:** never put changing data in the system prompt or tool descriptions, and never edit old messages.
+  A test in `tests/engine.test.ts` guards this.
+- **History validity:** every tool call needs a tool result with its call ID, even after Stop or a crash (`closeOpenCalls`).
+- **`pageScript.ts`** is sent to pages as source text, so `pageAgent` cannot reference anything outside itself.
+- **Extension API:** changing `src/extension-api/index.ts` incompatibly means raising `API_VERSION`.
+- **Native page views float above the DOM.** Hide them while a dialog is open. Menus of the browser go into `OverPage`.
+- **Repositories are untrusted:** call git only through `git.ts`, and take MCP servers and hooks
+  only through `packs.ts`, which checks trust.
+- **Servers of the user:** `manage` of a provider must not load, unload or stop anything on a llama-server that Zeroth did not start. What it starts goes through `host.run`.
+- **Copies can be away:** call `engine.wake(id)` (in main: `place(id)`) before touching the files of a thread.
+- **New `Api` methods** go in `host.ts` unless they need a desktop, and are closed to phones until listed in `remoteControl.ts`.
+- **`src/core` also runs on SSH machines**, where node-pty and Electron do not exist.
+- Commands of the agent need `authorizeCommand`, `sandboxArgv` and `commandEnv` together, with the same box. Stopping one in a container needs `endJob` as well.
+- **Points in pictures:** send pictures only through `fit` and `hint` of `sight.ts`, and refuse points when what was shown has moved since.
+- **Android:** never use the usual adb server or a phone plugged in; go through `Phone`. Nothing of Google's SDK is shipped.
+- **MCP views** (`McpApp.tsx`) are pages of strangers: whatever they ask for needs an approval or the user's own click.
+- **The commands `0th` and `zeroth`** are the launchers in `build/cli`, shipped in `resources/bin`. Write `0th` in docs. Linux packages link them (`scripts/linux-links.mjs`), the Windows installer adds the folder to the PATH.
+- `electron-builder.yml`: every list of files needs `out/**`, or the whole project is packed.
+- **The name of the app:** when it stands alone in quotes and people read it, use `NAME`; find the app's own folders with `ownFolder` (`core/folder.ts`). In sentences just write it: `rename.mjs` finds it.
+- File writes must go through `authorizeWrite`; page actions must go through `authorize`.
+- Web content is untrusted: keep it in the sandboxed browser session, http(s) only.
+
+## Style
+
+Small modules, few dependencies, comments only for reasons that are not obvious. Plain wording in the UI.

@@ -1,0 +1,42 @@
+# Types, tests and a build for every change. Tests of the window run on a hidden display with a scripted model.
+name: Check
+on:
+  push: { branches: [main] }
+  pull_request:
+permissions: { contents: read }
+concurrency: { group: 'check-${{ github.ref }}', cancel-in-progress: true }
+jobs:
+  code:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm }
+      - run: sh scripts/ci-setup.sh
+      - run: npm ci
+      - run: node scripts/version.mjs check
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  window:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [shell settings places looks, answers permissions review search, browser views recap scroll models]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm }
+      - run: sh scripts/ci-setup.sh
+      - run: npm ci
+      - run: npx install-electron
+      - run: npm run build
+      - name: Test
+        env: { PART: '${{ matrix.part }}' }
+        run: |
+          files=$(for n in $PART; do printf 'e2e/%s.test.ts ' "$n"; done)
+          npx vitest run $files --no-file-parallelism --testTimeout=150000 --hookTimeout=60000 --retry=1

@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest'
+import { EMPTY, close, itemOf, lasting, move, reopen, select, show, step, sync } from '../src/renderer/src/panel'
+
+const ids = (p: { items: { id: string }[] }) => p.items.map((x) => x.id)
+describe('tabs of the side panel', () => {
+  it('opens each thing once, in place of the page of choices', () => {
+    let p = show(EMPTY, itemOf('new'))
+    p = show(p, itemOf('changes'))
+    p = show(p, itemOf('file', 'a.ts'))
+    p = show(p, itemOf('changes'))
+    p = show(p, itemOf('file', 'b.ts'))
+    expect(ids(p)).toEqual(['changes', 'file:b.ts', 'file:a.ts'])
+    expect(p.at).toBe('file:b.ts')
+    expect(ids(show(p, itemOf('file', 'a.ts')))).toHaveLength(3)
+    // A terminal that started meanwhile has its tab already.
+    p = sync(show(p, itemOf('new')), 'terminal', ['x'])
+    expect(ids(select(p, 'changes'))).toHaveLength(5)
+    expect(ids(show(p, itemOf('terminal', 'x')))).toEqual(['changes', 'file:b.ts', 'file:a.ts', 'terminal:x'])
+  })
+  it('goes to a neighbour when a tab closes, shuts with the last one, and opens it again', () => {
+    let p = ['a', 'b', 'c'].reduce((x, f) => show(x, itemOf('file', f)), EMPTY)
+    p = close({ ...p, at: 'file:b' }, 'file:b')
+    expect(p.at).toBe('file:c')
+    expect(close(p, 'file:a').at).toBe('file:c')
+    p = close(close(p, 'file:c'), 'file:a')
+    expect(p).toMatchObject({ items: [], open: false, at: undefined })
+    expect(reopen(p)).toMatchObject({ at: 'file:a', open: true })
+    expect(reopen(reopen(p)).at).toBe('file:c')
+  })
+  it('follows the pages of the browser', () => {
+    let p = show(show(EMPTY, itemOf('changes')), itemOf('browser', ''))
+    p = sync(p, 'browser', ['1'], '1')
+    expect(ids(p)).toEqual(['changes', 'browser:1']); expect(p.at).toBe('browser:1')
+    p = sync(p, 'browser', ['1', '2'], '2')
+    expect(p.at).toBe('browser:2')
+    p = show(p, itemOf('changes'))
+    p = sync(p, 'browser', ['1', '2', '3'], '3')
+    expect(p.at).toBe('changes')
+    expect(ids(p)).toEqual(['changes', 'browser:1', 'browser:2', 'browser:3'])
+    p = sync(show(p, itemOf('browser', '3')), 'browser', ['1', '2'], '2')
+    expect(p.at).toBe('browser:2')
+    expect(sync(p, 'browser', [])).toMatchObject({ at: 'changes', open: true })
+  })
+  it('does not open by itself for a terminal of the agent, and keeps the order that was chosen', () => {
+    let p = sync(EMPTY, 'terminal', ['x'])
+    expect(p).toMatchObject({ open: false, at: 'terminal:x' })
+    p = show(p, itemOf('plan'))
+    expect(ids(move(p, 'plan', 'terminal:x'))).toEqual(['plan', 'terminal:x'])
+    expect(step(p, 1).at).toBe('terminal:x')
+    expect(ids(lasting(p))).toEqual(['plan'])
+  })
+})

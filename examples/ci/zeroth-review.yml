@@ -1,0 +1,21 @@
+# Copy to .github/workflows/. Reviews pull requests with a model server that the runner can reach.
+name: zeroth review
+on: pull_request
+permissions: { contents: read, pull-requests: write }
+jobs:
+  review:
+    # Pull requests from forks are the work of strangers: they get no secrets, and should not reach your own runner.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: self-hosted
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      # The file from an installed Zeroth (resources/app.asar contains out/server/index.mjs), or from a build of it.
+      - name: Review
+        env: { ZEROTH_API_KEY: '${{ secrets.MODEL_API_KEY }}' }
+        run: node "$ZEROTH_CLI" review --server "${{ vars.MODEL_SERVER }}" --timeout 30 -o review.md "origin/${{ github.base_ref }}"
+      - name: Comment
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh pr comment "${{ github.event.pull_request.number }}" --body-file review.md

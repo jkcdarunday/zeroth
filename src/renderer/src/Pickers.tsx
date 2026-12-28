@@ -1,0 +1,69 @@
+import { Box, ChevronDown, Lock, LockOpen, RefreshCw } from 'lucide-react'
+import { useContext } from 'react'
+import type { ApprovalMode, ModelRef, NetMode, ReasoningEffort, Thread } from '../../shared/types'
+import type { ModelsByProvider } from './App'
+import { isRemote } from './api'
+import { inEditor } from './editorBridge'
+import { LookContext } from './look'
+import { MenuButton, type MenuEntry } from './Menu'
+
+export const MODES: Record<ApprovalMode, string> = { 'read-only': 'Read only', ask: 'Ask every time', auto: 'Auto in workspace', review: 'Approve for me', never: 'Never ask', full: 'Full access' }
+export const NETS: Record<NetMode, string> = { none: 'No network', listed: 'Listed hosts only', ask: 'Ask about other hosts', all: 'Everything' }
+const MODE_NOTES: Record<ApprovalMode, string> = {
+  'read-only': 'Looks at files, changes nothing', ask: 'You allow each change and command', auto: 'Works freely in the project, asks for anything beyond',
+  review: 'The model judges what would be asked; you see the doubtful rest', never: 'Works in the project, and is refused anything beyond', full: 'No sandbox and no questions',
+}
+export const EFFORTS: Record<ReasoningEffort, string> = { default: 'Default', none: 'Off', minimal: 'Minimal', low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Extra high', max: 'Maximum' }
+
+const recent = (): string[] => { try { return JSON.parse(localStorage.getItem('recent-models') ?? '[]') as string[] } catch { return [] } }
+const key = (m: ModelRef) => `${m.providerId}\n${m.model}`
+/** "qwen4-35b-a3b-ud-q4_k_m.gguf" is long; the end says little. */
+const short = (name: string) => name.split('/').pop()!.replace(/\.gguf$/i, '')
+
+/** Asks all servers for their models again. */
+export const LOOK_AGAIN = 'zeroth:models'
+export const MANAGE = 'zeroth:manage-models'
+/** Opens the page Models, at a server if one is named. */
+export const manageModels = (server?: string) => window.dispatchEvent(new CustomEvent(MANAGE, { detail: server }))
+
+export function ModelPicker({ thread, models, onPick }: { thread: Thread; models: ModelsByProvider; onPick(m: ModelRef): void }) {
+  const { servers } = useContext(LookContext)
+  const nameOf = (id: string) => servers.find((s) => s.id === id)?.name ?? id
+  const all = servers.flatMap(({ id }) => (models[id]?.models ?? []).map((m) => ({ providerId: id, model: m.id, info: m })))
+  const now = thread.model && key(thread.model), chosen = all.find((m) => key(m) === now)
+  const entry = (server?: boolean) => (m: (typeof all)[number]): MenuEntry => {
+    const size = m.info.usualContext ?? m.info.contextWindow
+    return {
+      label: m.info.name ?? short(m.model), own: true, on: key(m) === now,
+      note: [size && `${Math.round(size / 1024)}k`, m.info.vision && 'sees pictures', m.info.tools === false && 'no tools', server && nameOf(m.providerId)].filter(Boolean).join(' · '),
+      run: () => { localStorage.setItem('recent-models', JSON.stringify([key(m), ...recent().filter((k) => k !== key(m))].slice(0, 4))); onPick({ providerId: m.providerId, model: m.model }) },
+    }
+  }
+  const items = (): MenuEntry[] => {
+    const last = all.length > 6 ? recent().flatMap((k) => all.filter((m) => key(m) === k)) : []
+    const away = servers.filter(({ id }) => models[id] && !models[id].models.length)
+    return [
+      ...(last.length ? [{ title: 'Used last' }, ...last.map(entry(true))] : []),
+      ...servers.filter(({ id }) => models[id]?.models.length).flatMap(({ id, name }): MenuEntry[] => [{ title: name, own: true }, ...all.filter((m) => m.providerId === id).map(entry())]),
+      ...(away.length ? [all.length > 0 && '-' as const, { title: 'Not available' }, ...away.map(({ id, name }): MenuEntry => ({ label: name, own: true, off: true, on: !chosen && thread.model?.providerId === id, note: models[id]!.error?.slice(0, 120) ?? 'No models' })),
+        { label: 'Look again', icon: <RefreshCw />, run: () => window.dispatchEvent(new Event(LOOK_AGAIN)) }] : []),
+      ...(all.length || away.length ? [] : [{ label: 'Set up a model server in the settings', off: true } as const]),
+      ...(isRemote || inEditor ? [] : ['-' as const, { label: 'Manage models', icon: <Box />, run: () => manageModels() }]),
+    ]
+  }
+  return <MenuButton className="flat model" label="Model" title={thread.model?.model ?? 'Pick a model'} search={all.length > 6 ? 'Find a model' : undefined} items={items}><span translate="no">{thread.model ? chosen?.info.name ?? short(thread.model.model) : 'Pick a model'}</span><ChevronDown /></MenuButton>
+}
+
+export function EffortPicker({ thread, onPick }: { thread: Thread; onPick(e: ReasoningEffort): void }) {
+  const { efforts } = useContext(LookContext)
+  return <MenuButton className="flat effort code-only" label="Reasoning effort" title="How much the model thinks" items={() => (Object.entries(EFFORTS) as [ReasoningEffort, string][]).filter(([k]) => efforts.includes(k) || k === thread.effort).map(([k, label]) => ({ label, on: k === thread.effort, run: () => onPick(k) }))}>{EFFORTS[thread.effort]}<ChevronDown /></MenuButton>
+}
+
+export function ModePicker({ thread, onPick }: { thread: Thread; onPick(m: ApprovalMode, profile?: string): void }) {
+  const { fullAccess, modesOff, profiles, lockdown, contained } = useContext(LookContext), own = profiles.find((p) => p.id === thread.profile), full = thread.approvalMode === 'full'
+  if (lockdown) return <span className="flat permission locked" title="Lockdown is on in the settings: the agent only reads"><Lock />Lockdown</span>
+  return <MenuButton className={`flat permission ${full ? 'danger' : ''}`} label="Permissions" title="What the agent may do without asking" items={() => [...(Object.entries(MODES) as [ApprovalMode, string][]).filter(([k]) => k === thread.approvalMode || (!modesOff.includes(k) && (k !== 'full' || fullAccess))).map(([k, label]) => ({
+    label, note: contained && k === 'full' ? 'No questions in the container; leaving it asks' : MODE_NOTES[k], on: !own && k === thread.approvalMode, bad: k === 'full',
+    run: () => { if (k !== 'full' || full || contained || localStorage.getItem('full-access-known') === 'yes' || confirm('With full access the agent runs commands and changes files anywhere on this computer without asking and without a sandbox. Something it reads on the web or in a file could lead it astray. Go on?')) { if (k === 'full' && !contained) localStorage.setItem('full-access-known', 'yes'); onPick(k) } },
+  })), ...(profiles.length ? [{ title: 'Your profiles' }, ...profiles.map((p) => ({ label: p.name, own: true, note: `${MODES[p.mode]}; ${NETS[p.net].toLowerCase()}`, on: p === own, run: () => onPick(p.mode, p.id) }))] : [])]}>{full ? <LockOpen /> : <Lock />}{own ? <span translate="no">{own.name}</span> : MODES[thread.approvalMode]}<ChevronDown /></MenuButton>
+}

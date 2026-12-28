@@ -1,0 +1,130 @@
+<div align="center">
+
+<img src="build/icon.svg" alt="" width="112">
+
+# Zeroth
+
+### A desktop agent for the models on your own computer
+
+Zeroth gives a local model a project to work in, a browser, an Android phone and a terminal. You watch what it does, step in when you like, and decide what it may touch.
+
+Works with **llama.cpp**, **Ollama**, **[QVAC](https://github.com/tetherto/qvac)** and any server with the OpenAI interface.
+
+[Install](#install) · [First steps](#first-steps) · [What it does](#what-it-does) · [Safety](#safety) · [Docs](#docs) · [Build it](#build-it-yourself)
+
+<img src="docs/media/agent.gif" alt="An agent writes a focus timer, tries it in the built-in browser, finds that a second task replaces the first and fixes that. Then it opens the page on an Android phone, adds a task there and starts the timer" width="100%">
+
+<sub>Recorded in the app. The model's replies are scripted to keep it short; everything on the screen really happens.</sub>
+
+</div>
+
+## Install
+
+Get the newest version from **[Releases](https://github.com/jkcdarunday/zeroth/releases/latest)**.
+
+| System | File | Then |
+|---|---|---|
+| **Windows** 10, 11 (x64) | `zeroth-…-setup.exe` | Windows warns about an unknown publisher: **More info → Run anyway** |
+| **macOS** 12 or newer | `zeroth-…-arm64.dmg` for Apple silicon, `zeroth-….dmg` for Intel | Drag it to Applications. If macOS blocks it: **System Settings → Privacy & Security → Open Anyway** |
+| **Debian, Ubuntu** | `zeroth_…_amd64.deb` or `_arm64.deb` | `sudo apt install ./zeroth_*.deb` |
+| **Fedora, openSUSE** | `zeroth-….x86_64.rpm` or `.aarch64.rpm` | `sudo dnf install ./zeroth-*.rpm` |
+| **Arch** | `zeroth-….pacman` | `sudo pacman -U zeroth-*.pacman` |
+| **Other Linux** | `zeroth-….AppImage` | `chmod +x` it and run it. Commands of the agent need `bubblewrap`, `socat` and `ripgrep` |
+
+The packages are not signed yet, hence the warnings. `SHA256SUMS` in each release lets you check a download. Zeroth looks for new versions once a day and asks before it fetches one; Settings → General turns that off.
+
+## First steps
+
+1. **Have a model.** Zeroth finds a running [llama-server](https://github.com/ggml-org/llama.cpp), [Ollama](https://ollama.com), LM Studio, vLLM or similar by itself. If you have none, it can fetch llama.cpp and a model that fits your computer: **Models** in the side bar.
+   With [QVAC](https://qvac.tether.io), models run inside Zeroth, without a server: **Settings → Model providers → Provider extensions**, install it (about 750 MB), then pick a model on the Models page.
+2. **Open a folder** as a project, or just start a chat.
+3. **Ask for something**, for example:
+   - "Find out why the tests fail, and fix it."
+   - "Make a page that converts recipes to grams, and try it in the browser."
+   - "Compare three hosting offers and write what you find to `hosting.md`."
+
+A model that is good at calling tools makes the biggest difference. **Try it out**, in the menu of a model on the Models page, tests yours for tool calls, edits, pictures and speed. Vision helps with the browser and the phone.
+
+## What it does
+
+### Uses a browser while you watch
+
+The browser sits beside the chat, with a cursor that shows where the agent is. Take over at any time, sign in yourself, or mark a spot on the page and say what should change. It has tabs, zoom, passwords and developer tools.
+
+### Uses an Android phone
+
+<img src="docs/media/phone.gif" alt="An agent opens the settings of an Android phone and turns on dark theme" width="100%">
+
+A phone from Google's emulator, set up from the side panel, for you and the agent. It installs apps, taps, types and reads the screen. Before it uses an app for the first time it needs a yes, from you or from **Approve for me**. So far this has been tried on Linux.
+
+### Works on your code
+
+| | |
+|---|---|
+| **Goals** | `/goal` keeps it working until something is true, such as "all tests pass" |
+| **Changes** | See each change, comment on lines, undo parts, commit, open pull requests |
+| **Worktrees** | Several threads work on the same project without getting in each other's way |
+| **Containers** | Give a project its own Docker or Podman container, also from its `devcontainer.json` |
+| **Terminals** | Yours and the agent's, side by side |
+| **Other computers** | Projects over SSH, and your threads from your phone |
+| **Editors** | Extensions for VS Code and JetBrains IDEs, and one for Chrome |
+
+### Made for local models
+
+- **Little room is enough:** a short list of tools for small contexts, and long threads are summed up in time.
+- **Forgiving edits:** wrong indentation, quotes or line endings from a small model do not break them, and a model that goes round in circles is stopped.
+- **Quick answers:** what was said is never rewritten, so the server can reuse what it has read.
+- **Models in one place:** see what is in memory, load, unload, download and tune each one. Zeroth can also run llama-server or your own build of Ollama.
+- **Nothing sent elsewhere:** there is no account, and no usage data goes anywhere.
+
+### And also
+
+Plugins, skills and [MCP](https://modelcontextprotocol.io) servers · web search through your own SearXNG · control of the desktop · schedules · agents that hand work to each other · voice · notes and memories · a status line you design.
+
+## Safety
+
+- **On Linux and macOS** commands run in a sandbox (`bubblewrap`, Seatbelt): they can change the project and nothing else, and have no network, until you allow more.
+- **On Windows** the sandbox is weaker and off until you turn it on. It only holds back writing outside the project, not reading or the network. Let it ask first there, or work in WSL.
+- **Approve for me** is on at first: what goes beyond the project is judged by your model in a request of its own, which sees only your words and the action. Unless it clearly says yes, you are asked, and always for `sudo`, `git push`, uploads and anything that names keys or passwords.
+- Per thread you can also choose to only read, ask every time, ask for everything beyond the project, or full access. **Settings → General** sets what new threads start with, and a project can have its own.
+- Web pages, repositories and MCP servers count as strangers. A project's hooks and servers run only after you trust it.
+
+**No sandbox is perfect, and models make mistakes.** Keep your work in Git, and read what it asks before you allow it. Please report security problems [in private](https://github.com/jkcdarunday/zeroth/security/advisories/new).
+
+## In a terminal
+
+`0th` and `zeroth` are the same command. It comes with the Linux packages, the Windows installer and Homebrew. After installing the `.dmg`, add it once: `sudo ln -s /Applications/zeroth.app/Contents/Resources/bin/0th /usr/local/bin/`. The AppImage takes the same words.
+
+```sh
+0th run "make the tests pass" --goal     # work without a window
+0th review main                          # review the changes since a branch
+git diff | 0th run -p read-only -        # read the task from a pipe
+0th --help
+```
+
+## Docs
+
+- [Extensions for other model servers](docs/EXTENSIONS.md)
+- [Plugins](docs/PLUGINS.md)
+- [Zeroth in CI](docs/CI.md)
+- [Calling it from other programs](docs/PROGRAMS.md)
+- [Making a release](docs/RELEASING.md)
+- [What changed](CHANGELOG.md)
+- [Contributing](CONTRIBUTING.md) and [security](SECURITY.md)
+
+## Build it yourself
+
+You need Node 24, and on Linux also Python 3 and a C++ compiler.
+
+```sh
+npm ci && npx install-electron
+npm run build && npx electron .     # run it
+npm run check                       # types, tests, build
+npx electron-builder --linux        # or --win, --mac, each on its own system
+```
+
+[Making a release](docs/RELEASING.md) names the helper programs that packages carry. [AGENTS.md](AGENTS.md) explains how the code is laid out, for people and agents.
+
+## Licence
+
+[Apache-2.0](LICENSE). What you contribute comes under the same licence. The name and logo of Zeroth are not part of it.

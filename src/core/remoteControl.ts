@@ -1,0 +1,237 @@
+import { NAME } from '../shared/brand'
+import { createHash, randomBytes, randomUUID } from 'node:crypto'
+import { readFile, readdir } from 'node:fs/promises'
+import { type IncomingMessage, type Server, type ServerResponse, createServer } from 'node:http'
+import { createServer as createSecure } from 'node:https'
+import { networkInterfaces } from 'node:os'
+import path from 'node:path'
+import type { Api, AppState } from '../shared/api'
+import type { Device, DeviceRight, EngineEvent, ScheduledTask, Settings } from '../shared/types'
+import { ownCertificate } from './certificate'
+
+/** What a paired device may ask for: follow the work, talk to the agent, answer it. Nothing that changes
+ *  settings, runs commands directly or writes files, so that a lost phone cannot widen its own rights. */
+const ALLOWED = ['dots', 'pages', 'readPage', 'createPage', 'writePage', 'changePage', 'pageVersions', 'pageVersion', 'addPagePicture', 'pagePicture', 'askPage', 'stopPageAsk', 'getState', 'getThread', 'projectInfo', 'createThread', 'updateThread', 'sideChat', 'rewind', 'retry', 'transcript', 'setArchived', 'fork', 'editMessage', 'unqueue', 'arrangeQueue', 'goalLimits', 'keepFile', 'search', 'send', 'approvePlan', 'aside', 'getSkills', 'listRoles', 'setRole',
+  'findFiles', 'readFile', 'listDir', 'threadFolders', 'terminalReplay', 'getChanges', 'stop', 'hurry', 'resolveApproval', 'listModels', 'listPulls', 'viewPull', 'projectPack', 'browserShot', 'recordings',
+  'recordingFrame', 'taskTimes', 'connectHost', 'takeLink', 'transcribe', 'speak', 'language'] as const satisfies (keyof Api)[]
+/** What the user can open to devices as well. */
+const RIGHTS: Record<DeviceRight, (keyof Api)[]> = {
+  files: ['saveFile', 'editLine', 'fileVersions', 'fileVersion', 'buildTex', 'searchText', 'listFolders', 'deleteThread', 'handOff', 'placesFor', 'moveThread'],
+  terminals: ['terminalStart', 'terminalWrite', 'terminalResize', 'terminalClose', 'runCommand'],
+  browser: ['browserNavigate', 'browserTabs', 'browserTouch'],
+  schedules: ['changeTasks', 'runTask', 'testTask', 'nextTimes'],
+  git: ['gitAction', 'suggestCommitMessage', 'suggestPullRequest', 'submitReview', 'pullReply', 'pullReady', 'mergePull', 'pullThread'],
+}
+const NAMES: Record<DeviceRight, string> = { files: 'Files and folders', terminals: 'Terminals', browser: 'The browser', schedules: 'Scheduled tasks', git: 'Commits and pull requests' }
+/** Shows notifications, which phones allow only to such a script. */
+const WORKER = `self.addEventListener('install', () => self.skipWaiting()); self.addEventListener('activate', (e) => e.waitUntil(clients.claim()))
+self.addEventListener('notificationclick', (e) => { e.notification.close(); e.waitUntil(clients.matchAll({ type: 'window' }).then((all) => { const c = all[0]; if (!c) return clients.openWindow('/'); c.postMessage({ open: e.notification.data }); return c.focus() })) })`
+const MANIFEST = JSON.stringify({ name: NAME, short_name: NAME, start_url: '/', display: 'standalone', background_color: '#141414', theme_color: '#141414', icons: [{ src: '/icon.png', sizes: '512x512', type: 'image/png' }] })
+const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.ttf': 'font/ttf' }
+const MAX_BODY = 40_000_000
+const CODE_LIFE = 5 * 60_000
+const hashOf = (s: string) => createHash('sha256').update(s).digest('hex')
+
+/** Settings without keys, programs and paired devices. */
+export function withoutSecrets(s: Settings): Settings {
+  return { ...s, providers: s.providers.map((p) => ({ ...p, options: {}, request: undefined })), mcpServers: [], hooks: [], channels: [], commandEnv: { ...s.commandEnv, set: {} }, browser: { ...s.browser, passwordTools: [] }, trusted: {}, plugins: {}, devices: [], imageServer: { ...s.imageServer, url: '' }, speechServer: { ...s.speechServer, url: s.speechServer.url && 'set' } }
+}
+
+/** An event as devices may see it. */
+export const forDevice = (e: EngineEvent): EngineEvent | undefined =>
+  e.type === 'link' || e.type === 'open-thread' || e.type === 'browser-activity' || e.type === 'attach' ? undefined : e.type === 'settings' ? { ...e, settings: withoutSecrets(e.settings) } : e
+
+export const localAddresses = () => Object.values(networkInterfaces()).flatMap((n) => n ?? []).filter((n) => n.family === 'IPv4' && !n.internal).map((n) => n.address)
+
+export interface RemoteControlOptions {
+  /** Folder with the built user interface. */
+  files: string
+  /** Where the certificate is kept. */
+  data?: string
+  icon?: string
+  settings(): Settings
+  call(method: keyof Api, args: unknown[]): Promise<unknown>
+  /** Folders a new thread may start in. */
+  projects(): string[]
+  setDevices(d: Device[]): Promise<void>
+}
+
+/** The user interface for a phone or another computer. Off unless switched on. */
+export class RemoteControl {
+  private server?: Server
+  private at = ''
+  private print = ''
+  private code?: { hash: string; until: number }
+  private watching = new Map<ServerResponse, string>()
+  private authority?: string
+  private beat?: ReturnType<typeof setInterval>
+  error?: string
+
+  constructor(private o: RemoteControlOptions) {}
+  get running() { return !!this.server?.listening }
+  /** A certificate of our own is unknown to devices until they are told to trust it. */
+  get ownAuthority() { return !!this.authority }
+
+  /** Follows the settings. */
+  async apply() {
+    const { on, address, port, https, cert, key } = this.o.settings().remoteControl
+    const at = on ? `${https ? 'https' : 'http'}://${address}:${port}` : '', print = `${at} ${cert} ${key}`
+    const known = new Set(this.o.settings().devices.map((d) => d.id))
+    for (const [res, id] of this.watching) if (!known.has(id)) res.destroy()
+    if (print === this.print) return
+    await this.stop()
+    this.print = print
+    this.error = undefined
+    if (!on) return
+    const answer = (req: IncomingMessage, res: ServerResponse) => { void this.handle(req, res).catch(() => { if (!res.headersSent) res.writeHead(500); res.end() }) }
+    this.authority = undefined
+    let server: Server
+    try {
+      if (!https) server = createServer(answer)
+      else if (cert && key) server = createSecure({ cert: await readFile(cert), key: await readFile(key) }, answer)
+      else {
+        const own = await ownCertificate(path.join(this.o.data ?? '.', 'https'), [address, ...localAddresses()])
+        this.authority = own.authority
+        server = createSecure(own, answer)
+      }
+    } catch (e) { this.error = `The certificate cannot be used: ${(e as Error).message}`; return }
+    await new Promise<void>((ok) => {
+      server.once('error', (e: NodeJS.ErrnoException) => {
+        this.error = e.code === 'EADDRINUSE' ? `Port ${port} is in use by another program.` : e.code === 'EADDRNOTAVAIL' ? `This computer does not have the address ${address} right now.` : e.message
+        ok()
+      })
+      server.listen(port, address, () => { this.server = server; this.at = at; ok() })
+    })
+    this.beat = setInterval(() => { for (const res of this.watching.keys()) res.write(':\n\n') }, 25_000)
+  }
+
+  async stop() {
+    clearInterval(this.beat)
+    this.at = this.print = ''
+    const s = this.server
+    this.server = undefined
+    if (!s) return
+    const closed = new Promise((r) => s.close(r))
+    s.closeAllConnections()
+    this.watching.clear()
+    await closed
+  }
+
+  /** A link that lets one device in, once and for a few minutes. */
+  pair(): { url: string; until: number } {
+    if (!this.server) throw new Error(this.error ?? 'Remote control is switched off.')
+    const code = randomBytes(16).toString('base64url')
+    this.code = { hash: hashOf(code), until: Date.now() + CODE_LIFE }
+    // After the #, so that it is never part of a request or a log.
+    return { url: `${this.at}/#${code}`, until: this.code.until }
+  }
+
+  emit(all: EngineEvent) {
+    const e = this.watching.size ? forDevice(all) : undefined
+    if (!e || e.type === 'editors') return
+    const text = `data: ${JSON.stringify(e)}\n\n`
+    for (const res of this.watching.keys()) {
+      // A phone that went to sleep catches up when it connects again.
+      if (res.writableLength > 8_000_000) res.destroy()
+      else res.write(text)
+    }
+  }
+
+  private device(req: IncomingMessage): Device | undefined {
+    // A browser never sends such a key by itself, so other pages cannot use it.
+    const token = /^Bearer ([\w-]+)$/.exec(req.headers.authorization ?? '')?.[1] ?? /(?:^|;\s*)zeroth=([\w-]+)/.exec(req.headers.cookie ?? '')?.[1]
+    const hash = token && hashOf(token)
+    return hash ? this.o.settings().devices.find((d) => d.hash === hash) : undefined
+  }
+
+  private async handle(req: IncomingMessage, res: ServerResponse) {
+    const url = new URL(req.url ?? '/', 'http://x')
+    res.setHeader('x-content-type-options', 'nosniff')
+    res.setHeader('x-frame-options', 'DENY')
+    res.setHeader('referrer-policy', 'no-referrer')
+    const json = (status: number, body: unknown) => { res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(body)) }
+    if (req.method === 'POST') {
+      // Other websites open in the same browser must not be able to use the cookie.
+      const own = /^chrome-extension:\/\/[a-p]{32}$/.test(req.headers.origin ?? '') && (url.pathname === '/pair' || !!req.headers.authorization)
+      if (!own && req.headers.origin !== `http://${req.headers.host}` && req.headers.origin !== `https://${req.headers.host}`) return json(403, { ok: false, error: 'Not allowed' })
+      if (url.pathname === '/pair') return this.letIn(await body(req), req, res, json)
+      if (url.pathname !== '/api') return json(404, {})
+      if (!this.device(req)) return json(401, { ok: false, error: 'This device is not paired.' })
+      const { method, args } = JSON.parse(await body(req)) as { method: string; args: unknown[] }
+      try { return json(200, { ok: true, value: (await this.run(method, args)) ?? null }) } catch (e) { return json(200, { ok: false, error: (e as Error).message }) }
+    }
+    if (req.method !== 'GET') return json(405, {})
+    if (url.pathname === '/events') {
+      const device = this.device(req)
+      if (!device) return json(401, {})
+      res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', 'x-accel-buffering': 'no' })
+      res.write(':\n\n')
+      this.watching.set(res, device.id)
+      res.on('close', () => this.watching.delete(res))
+      res.on('error', () => {})
+      return
+    }
+    const plain = (type: string, data: string | Buffer) => { res.writeHead(200, { 'content-type': type, 'cache-control': 'no-cache' }); res.end(data) }
+    if (url.pathname === '/worker.js') return plain('text/javascript', WORKER)
+    if (url.pathname === '/app.webmanifest') return plain('application/manifest+json', MANIFEST)
+    if (url.pathname === '/icon.png' && this.o.icon) return plain('image/png', await readFile(this.o.icon))
+    if (url.pathname === '/zeroth.crt' && this.authority) return plain('application/x-x509-ca-cert', this.authority)
+    const name = url.pathname === '/' ? 'index.html' : url.pathname.slice(1)
+    // Compared with what is there, so no path can lead out of the folder.
+    const all = (await readdir(this.o.files, { recursive: true })).map((f) => f.split(path.sep).join('/'))
+    const type = TYPES[path.extname(name)]
+    if (!all.includes(name) || !type) return json(404, {})
+    const data = await readFile(path.join(this.o.files, name))
+    res.writeHead(200, { 'content-type': type, 'cache-control': name === 'index.html' ? 'no-store' : 'public, max-age=31536000, immutable' })
+    res.end(name === 'index.html' ? data.toString().replace('<title>', '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" /><link rel="manifest" href="/app.webmanifest" crossorigin="use-credentials" /><link rel="apple-touch-icon" href="/icon.png" /><title>') : data)
+  }
+
+  private async letIn(raw: string, req: IncomingMessage, res: ServerResponse, json: (s: number, b: unknown) => void) {
+    const { code } = JSON.parse(raw) as { code?: string }
+    const mine = this.code
+    if (!mine || Date.now() > mine.until || hashOf(String(code)) !== mine.hash) return json(403, { ok: false, error: 'That link was used already or is too old. Make a new one in Settings, Connections.' })
+    this.code = undefined
+    const token = randomBytes(32).toString('base64url'), extension = req.headers.origin?.startsWith('chrome-extension:')
+    await this.o.setDevices([...this.o.settings().devices, { id: randomUUID(), name: `${extension ? 'Extension in ' : ''}${nameOf(req.headers['user-agent'] ?? '')}`, hash: hashOf(token), added: Date.now() }])
+    if (extension) return json(200, { ok: true, key: token })
+    res.setHeader('set-cookie', `zeroth=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=31536000${req.headers.origin?.startsWith('https:') ? '; Secure' : ''}`)
+    json(200, { ok: true })
+  }
+
+  /** `folders` are open in the user's editor, so threads may start there too. */
+  async run(method: string, args: unknown[], folders: string[] = []): Promise<unknown> {
+    if (!Array.isArray(args)) throw new Error('Not allowed')
+    const { may } = this.o.settings().remoteControl
+    if (!(ALLOWED as readonly string[]).includes(method) && !may.some((r) => (RIGHTS[r] as string[] | undefined)?.includes(method))) {
+      const right = (Object.keys(RIGHTS) as DeviceRight[]).find((r) => (RIGHTS[r] as string[]).includes(method))
+      throw new Error(right ? `${NAMES[right]} are not open to other devices. That can be changed on the computer, in Settings, Connections.` : 'This works only on the computer itself.')
+    }
+    const full = (t?: ScheduledTask) => t?.approvalMode === 'full'
+    if (method === 'testTask' && full(args[0] as ScheduledTask)) throw new Error('Full access can be given only on the computer itself.')
+    if (method === 'changeTasks' && (args[0] as ScheduledTask[]).some((t) => full(t) && !this.o.settings().tasks.some((x) => x.id === t.id && x.approvalMode === t.approvalMode && x.prompt === t.prompt))) throw new Error('Full access can be given only on the computer itself.')
+    if (method === 'takeLink') return undefined
+    if (method === 'createThread' && args[0] !== '' && !may.includes('files') && ![...this.o.projects(), ...folders].includes(args[0] as string)) throw new Error('From here, new threads can start only in folders used before.')
+    if (method === 'updateThread' && (args[1] as { approvalMode?: string })?.approvalMode === 'full') throw new Error('Full access can be given only on the computer itself.')
+    if (method === 'updateThread' && ('profile' in (args[1] as object) || 'grants' in (args[1] as object))) throw new Error('Profiles can be chosen only on the computer itself.')
+    if (this.o.settings().lockdown && !method.startsWith('get')) throw new Error('This computer is in lockdown.')
+    const value = await this.o.call(method as keyof Api, args)
+    return method === 'getState' ? { ...(value as AppState), editors: [], settings: withoutSecrets((value as AppState).settings), extensions: [], extensionsDir: '', dataDir: '' } : value
+  }
+}
+
+function nameOf(agent: string): string {
+  const system = /iPhone|iPad|Android|Windows|Macintosh|Linux/.exec(agent)?.[0]?.replace('Macintosh', 'Mac') ?? 'Unknown device'
+  const browser = /Firefox|Edg|SamsungBrowser|Chrome|Safari/.exec(agent)?.[0]?.replace('Edg', 'Edge').replace('SamsungBrowser', 'Samsung Internet')
+  return browser ? `${system}, ${browser}` : system
+}
+
+async function body(req: IncomingMessage): Promise<string> {
+  const parts: Buffer[] = []
+  let size = 0
+  for await (const p of req) {
+    size += (p as Buffer).length
+    if (size > MAX_BODY) throw new Error('too large')
+    parts.push(p as Buffer)
+  }
+  return Buffer.concat(parts).toString('utf8')
+}

@@ -1,0 +1,11 @@
+name: Something does not work
+description: Tell us what happened
+body:
+  - type: textarea
+    attributes: { label: What happened, description: What you did, what you expected, and what you saw. A picture helps. }
+    validations: { required: true }
+  - type: input
+    attributes: { label: Version and system, placeholder: 'Zeroth 0.0.1, Fedora 43 with KDE on Wayland' }
+    validations: { required: true }
+  - type: input
+    attributes: { label: Model and server, placeholder: 'qwen4-35b with llama-server' }

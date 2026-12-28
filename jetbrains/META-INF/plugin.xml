@@ -1,0 +1,22 @@
+<idea-plugin>
+  <id>io.github.jkcdarunday.zeroth.jetbrains</id>
+  <name>Zeroth</name>
+  <vendor>Zeroth</vendor>
+  <version>0.0.1</version>
+  <description>Your Zeroth threads in the editor, and what you look at in the editor for the agent. Needs the Zeroth app on the same computer.</description>
+  <idea-version since-build="243"/>
+  <depends>com.intellij.modules.platform</depends>
+  <extensions defaultExtensionNs="com.intellij">
+    <toolWindow id="zeroth" anchor="right" icon="/icons/zeroth.svg" factoryClass="zeroth.Panel"/>
+    <notificationGroup id="zeroth" displayType="BALLOON"/>
+  </extensions>
+  <actions>
+    <action id="zeroth.AddSelection" class="zeroth.Actions$AddSelection" text="Add to the Zeroth Message" description="Adds the selected lines, or the whole file, to the message in Zeroth">
+      <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+      <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
+      <keyboard-shortcut keymap="$default" first-keystroke="ctrl alt shift PERIOD"/>
+    </action>
+    <action id="zeroth.NewThread" class="zeroth.Actions$NewThread" text="New Zeroth Thread" description="Starts a thread in the folder of this project"/>
+    <action id="zeroth.OpenInApp" class="zeroth.Actions$OpenInApp" text="Show the Thread in the Zeroth App"/>
+  </actions>
+</idea-plugin>
