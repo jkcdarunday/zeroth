@@ -91,6 +91,9 @@ export class Phone {
   }
   get wants() { return this.state.wants }
   get on() { return this.state.phase === 'on' }
+  /** It has started, and gets its options before anybody may use it. */
+  private settling = false
+  private get answers() { return this.on || this.settling }
   get available() { return !!this.kit }
 
   async setUp() {
@@ -135,7 +138,7 @@ export class Phone {
   /** The line to the phone can drop, for example when its network is switched, and is then taken up again. */
   private async adb(args: string[], ms = 20_000, signal?: AbortSignal): Promise<string> {
     try { return await this.adbOnce(args, ms, signal) } catch (e) {
-      if (!this.on || signal?.aborted || !/device '[^']*' not found|device offline|no devices/.test((e as Error).message)) throw e
+      if (!this.answers || signal?.aborted || !/device '[^']*' not found|device offline|no devices/.test((e as Error).message)) throw e
       await this.connect(); await this.adbOnce(['wait-for-device'], 10_000, signal)
       return this.adbOnce(args, ms, signal)
     }
@@ -195,15 +198,17 @@ export class Phone {
     await this.shell('settings put secure show_ime_with_hard_keyboard 0; settings put system screen_off_timeout 1800000; svc power stayon true; input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard').catch(() => {})
     await this.clock()
     await this.connectHelper()
-    this.set({ phase: 'on' })
-    await this.changed().catch(() => {}); this.busy()
+    this.settling = true
+    await this.changed().catch(() => {}).finally(() => { this.settling = false })
+    if (!machine.running) throw new Error('Android ended while it was starting.')
+    this.set({ phase: 'on' }); this.busy()
   }
   /** Brings what can be changed while it runs. */
   async changed() {
     const s = this.d.settings(), was = this.applied
     if (this.on || this.state.phase === 'starting') { const outdated = firm(s) !== this.began; if (outdated !== !!this.state.outdated) this.set({ outdated }) }
     else return void (await this.look().then(() => this.set({})))
-    if (!this.on) return
+    if (!this.answers) return
     this.applied = { ...s }; this.busy()
     const differs = (k: keyof AndroidSettings, usual: unknown) => (k in was ? was[k] !== s[k] : s[k] !== usual)
     const at = placeOf(s.location), failed: string[] = []
@@ -225,7 +230,9 @@ export class Phone {
       if (off !== is) await this.shell(`cmd connectivity airplane-mode ${off ? 'enable' : 'disable'}`)
     })
     await bring('Animations', was.animations !== s.animations, () => this.shell(['window_animation_scale', 'transition_animation_scale', 'animator_duration_scale'].map((k) => `settings put global ${k} ${s.animations ? 1 : 0}`).join('; ')))
-    await bring('Language', differs('language', '') && /^[a-z]{2,3}(-[\w-]+)?$/i.test(s.language), async () => { await this.shell('appops set com.android.shell WRITE_SETTINGS allow').catch(() => {}); await this.ask('language', { tag: s.language }); this.names.clear() })
+    await bring('Language', differs('language', '') && /^[a-z]{2,3}(-[\w-]+)?$/i.test(s.language), async () => { await this.shell('appops set com.android.shell WRITE_SETTINGS allow').catch(() => {}); await this.ask('language', { tag: s.language }); this.names.clear()
+      // Android writes it down a moment later.
+      for (let i = 0; i < 20 && (await this.shell('getprop persist.sys.locale')).trim() !== s.language; i++) await nap(150) })
     this.set({ error: failed.length ? `Not everything could be set. ${failed.join(' ')}` : undefined })
   }
   /** A terminal inside it, as a command for this computer. */
@@ -342,7 +349,7 @@ export class Phone {
   private dropHelper() { this.helper?.child.kill(); this.helper = undefined }
   /** One request to the helper inside Android. */
   async ask<T = Answer>(what: string, q: object = {}, signal?: AbortSignal): Promise<T> {
-    if (!this.on) throw new Error('Android is not running.')
+    if (!this.answers) throw new Error('Android is not running.')
     this.busy()
     if (!this.helper) await this.connectHelper()
     const h = this.helper!, id = ++h.n

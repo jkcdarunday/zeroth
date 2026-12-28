@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto'
-import { createReadStream, createWriteStream, existsSync } from 'node:fs'
+import { createReadStream, createWriteStream, existsSync, readFileSync, readdirSync } from 'node:fs'
 import { mkdir, rename, rm } from 'node:fs/promises'
 import path from 'node:path'
 import { Readable, Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
+import { ID } from '../shared/brand'
 import type { UpdateInfo } from '../shared/types'
 
 type Kind = 'appimage' | 'deb' | 'rpm' | 'pacman' | 'exe' | 'zip'
@@ -14,6 +15,18 @@ export const newer = (a: string, b: string) => { const n = (v: string) => v.spli
 /** The kind of package this copy was most likely installed from. */
 export const packageKind = (platform = process.platform, env = process.env, has = existsSync): Kind =>
   platform === 'win32' ? 'exe' : platform === 'darwin' ? 'zip' : env.APPIMAGE ? 'appimage' : has('/etc/arch-release') ? 'pacman' : has('/etc/debian_version') ? 'deb' : has('/etc/redhat-release') || has('/etc/SUSE-brand') ? 'rpm' : 'appimage'
+
+/** The command that updates this copy, when the system knows our repository and does that with everything else. `root` is for tests. */
+export function updatedBy(program = process.execPath, env = process.env, root = '/'): string | undefined {
+  // An AppImage and a copy unpacked by hand stay as they are, whatever is installed next to them.
+  if (process.platform !== 'linux' || env.APPIMAGE || !program.startsWith('/opt/')) return undefined
+  const read = (f: string) => { try { return readFileSync(path.join(root, f), 'utf8') } catch { return '' } }
+  const all = (dir: string) => { try { return readdirSync(path.join(root, dir)).map((f) => read(path.join(dir, f))).join('\n') } catch { return '' } }
+  const section = new RegExp(`^\\s*\\[${ID}\\]`, 'm')
+  if (section.test(read('etc/pacman.conf'))) return 'sudo pacman -Syu'
+  if (new RegExp(`^[^#\\n]*/${ID}/releases/download/packages`, 'm').test(all('etc/apt/sources.list.d'))) return `sudo apt update && sudo apt install ${ID}`
+  if (section.test(all('etc/yum.repos.d'))) return `sudo dnf upgrade ${ID}`
+}
 
 /** Looks for a newer version at an address the user gave. It downloads and checks, and never installs by itself. */
 export class Updates {
@@ -38,9 +51,9 @@ export class Updates {
     const file = this.mine(), is = newer(l.version, this.o.version)
     return { current: this.o.version, version: is ? l.version : undefined, notes: is ? String(l.notes ?? '').slice(0, 20_000) : undefined, size: is ? file?.size : undefined, available: is && !!file }
   }
-  /** Once a day, and only when an address is set. */
+  /** Once a day, and only when an address is set and the system does not see to it. */
   start() {
-    const look = () => { if (this.o.url().trim()) void this.check().then((i) => { if (i.version && i.version !== this.told) { this.told = i.version; this.o.found(i) } }, () => {}) }
+    const look = () => { if (this.o.url().trim() && !updatedBy()) void this.check().then((i) => { if (i.version && i.version !== this.told) { this.told = i.version; this.o.found(i) } }, () => {}) }
     setTimeout(look, 60_000).unref()
     setInterval(look, 86_400_000).unref()
   }

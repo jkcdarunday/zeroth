@@ -2218,6 +2218,7 @@
  "They are encrypted with the keyring of this computer. The agent can ask to sign in with one, but never sees it.",
  "They are saved in git first and come back when you open their thread. Files that git ignores are not kept.",
  "They change files in the project only, without asking each time, and run in PowerShell. They can still read your other files and use the network, which the sandbox on Linux and macOS holds back too. Project folders get an entry in their list of rights.",
+ "They come with the updates of your system, or with",
  "They reach the project and nothing else here. What is installed in the container stays.",
  "They reach the project and nothing else here. What is installed is gone after each command.",
  "They run outside the sandbox, with the same access to this computer as you have. If they change, you are asked again.",

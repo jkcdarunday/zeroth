@@ -14,9 +14,11 @@ import { SOUNDS, play } from './sounds'
 const EDITORS: Record<string, string> = { '': 'None', 'code -g {file}:{line}': 'VS Code', 'codium -g {file}:{line}': 'VSCodium', 'cursor -g {file}:{line}': 'Cursor', 'zed {file}:{line}': 'Zed', 'subl {file}:{line}': 'Sublime Text', 'idea --line {line} {file}': 'IntelliJ IDEA' }
 
 function Updates({ url, onUrl }: { url: string; onUrl(v: string): void }) {
-  const [info, setInfo] = useState<UpdateInfo>(), [said, setSaid] = useState<string>(), [busy, setBusy] = useState(false)
+  const [info, setInfo] = useState<UpdateInfo>(), [said, setSaid] = useState<string>(), [busy, setBusy] = useState(false), [system, setSystem] = useState<string>()
+  useEffect(() => { void api.updatedBy().then(setSystem, () => {}) }, [])
   useEffect(() => bridge.onEvent((e) => { if (e.type === 'update') setInfo(e.info); else if (e.type === 'update-progress') setSaid(`${Math.round(e.done / 1e6)} MB so far`) }), [])
   const act = (job: () => Promise<string | undefined>) => { setBusy(true); setSaid(undefined); void job().then(setSaid, (e: Error) => setSaid(e.message)).finally(() => setBusy(false)) }
+  if (system) return <Row label="New versions" note={<>They come with the updates of your system, or with <code translate="no">{system}</code></>} />
   return <>
     <Row label="New versions" note="Where the packages of Zeroth are published. Looked at once a day; empty means never."><Text value={url} placeholder="https://…" onChange={(v) => onUrl(v.trim())} />
       <button type="button" disabled={busy || !url} onClick={() => act(async () => { const i = await api.checkUpdate(); setInfo(i); return i.version ? undefined : `${i.current} is the newest.` })}>Look now</button></Row>

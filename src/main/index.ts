@@ -40,7 +40,7 @@ import { Chrome } from './chrome'
 import { offerDevices } from './devices'
 import { computerTools, frontWindow } from './computer'
 import { ComputerHistory, historyFile } from './computerHistory'
-import { Updates } from './updates'
+import { Updates, updatedBy } from './updates'
 import { Windows } from './windows'
 import { openDesktop } from './desktop'
 import { printPage } from './print'
@@ -419,6 +419,7 @@ async function main() {
       await writeFile(filePath, await printPage(html))
     },
     checkUpdate: () => updates.check(),
+    updatedBy: async () => updatedBy(),
     getUpdate: async () => {
       const file = await updates.download((done) => emit({ type: 'update-progress', done }))
       // Packages that no program opens by itself are shown where they lie.

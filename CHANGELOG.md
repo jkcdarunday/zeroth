@@ -9,9 +9,10 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 - Models: servers that do not run are listed quietly at the end, and "Get models" offers QVAC when there is no server.
 - Models with a small context are told of web search and the browser at once. The smallest ones used to say that they have none.
 - During the first start nothing leads away from it: the sidebar and tabs come afterwards, and the Models page leads back.
+- Fixed: the Android phone could be used a moment before its language, network and other options were set.
 - Fixed: a model that was just fetched for QVAC was forgotten when a setting changed afterwards.
 - QVAC no longer lists a small model before it is downloaded.
-- Repositories for pacman, apt and dnf, so that Linux installs and updates Zeroth like everything else.
+- Repositories for pacman, apt and dnf, so that Linux installs and updates Zeroth like everything else. Zeroth then no longer looks for new versions itself.
 
 ## 0.0.1 (2026-12-28)
 

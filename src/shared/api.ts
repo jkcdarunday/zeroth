@@ -238,6 +238,8 @@ export interface Api {
   savePdf(html: string, name: string): Promise<void>
   licences(): Promise<string>
   checkUpdate(): Promise<UpdateInfo>
+  /** The command by which the system updates Zeroth, when it does. */
+  updatedBy(): Promise<string | undefined>
   /** Downloads the newer version and opens the package; the system installs it. */
   getUpdate(): Promise<void>
   /** Has the model describe how the user writes, from messages they sent. */
