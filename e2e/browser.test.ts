@@ -134,7 +134,7 @@ it('lets the user take over, hand back, and comment on an element', async () => 
 
 it('does not click by an old picture after the page was resized or scrolled', async () => {
   a = await launch(model.settings())
-  const { page } = a, click = [{ tool: 'browser_click', args: { x: 60, y: 40 } }], look = [{ tool: 'browser_screenshot', args: {} }]
+  const { page } = a, click = [{ tool: 'browser_click', args: { x: 60, y: 40 } }], look = [{ tool: 'browser_screenshot', args: { save: 'shots/page' } }]
   const size = (by: number) => a.app.evaluate(({ BrowserWindow }, by) => { const w = BrowserWindow.getAllWindows()[0]!, [x, y] = w.getSize(); if (w.isMaximized()) w.unmaximize(); w.setSize(x! + by, y! + by) }, by)
   await newThread(page)
   model.script = [
@@ -147,4 +147,5 @@ it('does not click by an old picture after the page was resized or scrolled', as
   await waitIdle(page)
   const all = results()
   expect(all[1]).toContain('Take a screenshot'); expect(all[3]).not.toContain('Nothing was clicked'); expect(all[5]).toContain('changed its size since the last screenshot'); expect(all[7]).not.toContain('Nothing was clicked'); expect(all[9]).toContain('was scrolled since')
+  const [, width, height] = /^Saved as shots\/page\.png \((\d+)x(\d+)\)/.exec(all[2])!; expect(Number(width)).toBeGreaterThan(300); expect(Number(height)).toBeGreaterThan(300); expect(readFileSync(path.join(a.workspace, 'shots/page.png')).subarray(1, 4).toString()).toBe('PNG')
 })

@@ -1,6 +1,7 @@
 import type { AndroidHand } from '../../shared/android'
 import { type Shown, type Sight, fit, hint, partOf, shareOf } from '../sight'
 import { locate } from '../tools/paths'
+import { SAVE, toSave } from '../tools/savePicture'
 import { authorizeWrite, readable } from '../tools/workspace'
 import { mkdir } from 'node:fs/promises'
 import path from 'node:path'
@@ -150,8 +151,13 @@ export function androidTools(phone: Phone, sight: () => Sight, shell: boolean, w
     {
       name: 'android_look',
       description: 'See what is on the screen of the phone: text, and what can be tapped with numbers like [12]. With picture you get a picture too, for games, maps and anything that the list leaves out.',
-      parameters: { type: 'object', properties: { picture: { type: 'boolean' } } },
-      async run(args, ctx) { await begin(ctx); await ready(ctx, 'See what it shows'); before = ''; return show(ctx, '', args.picture === true) },
+      parameters: { type: 'object', properties: { picture: { type: 'boolean' }, save: SAVE } },
+      async run(args, ctx) {
+        const save = await toSave(ctx, args, 'the phone')
+        await begin(ctx); await ready(ctx, 'See what it shows'); before = ''
+        const seen = await show(ctx, '', args.picture === true)
+        return save ? { ...seen, text: await save(Buffer.from((await phone.ask<{ base64: string }>('shot', {}, ctx.signal)).base64, 'base64')) + seen.text } : seen
+      },
     },
     {
       name: 'android_tap',

@@ -51,7 +51,7 @@ same address inside the container.
   - `providers/` extension registry and loader, per-server request queue; `hub.ts` (Hugging Face), `fetchFile.ts`, `program.ts` (programs we start)
   - `circles.ts` stops models that repeat themselves; `findServers.ts` model servers on this computer; `trial.ts` tries a model out
   - `models.ts` the Models page, `llamaCpp.ts` fetches llama.cpp, `memory.ts` what the computer has
-  - `tools/` workspace and agent tools, path checks, sandbox; `light.ts` short list for small contexts (a new tool belongs in a group there), `match.ts` tolerant edits
+  - `tools/` workspace and agent tools, path checks, sandbox; `light.ts` short list for small contexts (a new tool belongs in a group there), `match.ts` tolerant edits, `named.ts` what `@browser` and the like mean, `savePicture.ts` pictures into files
   - `git.ts`, `worktrees.ts`, `rules.ts`, `reviewer.ts` (approve for me), `hooks.ts`
   - `move.ts` threads to another computer; `editorLink.ts` editors; `catalogue.ts` lists of plugins; `pdf.ts`; `windows.ts` finding programs there
   - `containers.ts` lasting containers of projects, with Podman or Docker; `containerPorts.ts` their servers on localhost; `devcontainer.ts` what files of the project say about them

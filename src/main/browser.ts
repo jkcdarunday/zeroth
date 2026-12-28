@@ -528,7 +528,7 @@ export class AgentBrowser {
     return (await this.cdp<{ data: string }>('Page.captureScreenshot', { format: 'png', clip: { x: v.pageX * zoom, y: v.pageY * zoom, width: w * zoom, height: h * zoom, scale: 1 / zoom } })).data
   }
   /** `sight` is that of the agent; without it the picture is for the user, and clicks do not refer to it. */
-  async screenshot(sight?: Sight): Promise<{ image: ImageData; shown: Shown }> {
+  async screenshot(sight?: Sight): Promise<{ image: ImageData; shown: Shown; /** As it was taken, in PNG. */ full: Buffer }> {
     await this.page('overlay(false)').catch(() => {})
     try {
       let page = await this.size(), data = await this.capture(page.w, page.h)
@@ -537,8 +537,8 @@ export class AgentBrowser {
       if (moved(page, after)) { page = after; data = await this.capture(page.w, page.h) }
       const shown = fit(page.w, page.h, sight ?? { points: 'pixel', ...USUAL })
       if (sight) this.shown = { ...shown, page }
-      const image = framed(nativeImage.createFromBuffer(Buffer.from(data, 'base64')), shown)
-      return { image: { mime: 'image/jpeg', base64: image.toJPEG(85).toString('base64'), ...partOf(shown) }, shown }
+      const full = Buffer.from(data, 'base64'), image = framed(nativeImage.createFromBuffer(full), shown)
+      return { image: { mime: 'image/jpeg', base64: image.toJPEG(85).toString('base64'), ...partOf(shown) }, shown, full }
     } finally {
       if (this.cursorOn) await this.page('overlay(true)').catch(() => {})
     }

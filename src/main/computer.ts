@@ -2,6 +2,7 @@ import { desktopCapturer, nativeImage, screen } from 'electron'
 import { type Tool, type ToolContext, type ToolResult, optNum, str } from '../core/tools/types'
 import type { ImageData } from '../shared/types'
 import { locate } from '../core/tools/paths'
+import { SAVE, toSave } from '../core/tools/savePicture'
 import { type Shown, type Sight, fit, hint, partOf, shareOf } from '../core/sight'
 import { framed } from './framed'
 import { programs } from './programs'
@@ -78,7 +79,7 @@ export function computerTools(desk: Desktop, sight: () => Sight, watch: Watcher,
   /** Seen up close instead of the whole screen. */
   let closeUp: string | undefined
 
-  const look = async (note: string): Promise<ToolResult> => {
+  const look = async (note: string, save?: (png: Buffer) => Promise<string>): Promise<ToolResult> => {
     const all = await desk.windows(), near = all.find((w) => w.id === closeUp), alone = near && behind(near)
     const taken = alone ? { image: nativeImage.createFromBuffer(await alone.picture(near)), of: near, main: near } : await takePicture(desk)
     let { image } = taken
@@ -90,7 +91,7 @@ export function computerTools(desk: Desktop, sight: () => Sight, watch: Watcher,
     // A picture can have more dots than the desktop counts, on a screen with small ones.
     const dots = image.getSize().width / taken.of.width
     if (of.width !== taken.of.width || of.height !== taken.of.height) image = image.crop({ x: Math.round((of.x - taken.of.x) * dots), y: Math.round((of.y - taken.of.y) * dots), width: Math.round(of.width * dots), height: Math.round(of.height * dots) })
-    const size = image.getSize()
+    const size = image.getSize(), saved = save ? await save(image.toPNG()) : ''
     const s = sight()
     shown = { ...fit(size.width, size.height, s), of, windows: all }
     // The user sees it without the frame that some models need.
@@ -100,7 +101,7 @@ export function computerTools(desk: Desktop, sight: () => Sight, watch: Watcher,
     const told = `${closeUp ? 'The picture shows only one window. ' : ''}${hint(shown, s)}`
     const at = last && { x: (last.x - of.x) / of.width, y: (last.y - of.y) / of.height }
     watch.seen({ mime: 'image/jpeg', base64: plain.toJPEG(70).toString('base64') }, near ? `${near.app}: ${near.title}` : current ? `${current.app}: ${current.title}` : '', at && at.x >= 0 && at.x <= 1 && at.y >= 0 && at.y <= 1 ? at : undefined)
-    return { text: `${note}${told}\nWindows, topmost first:\n${list.join('\n') || '(none)'}`, images: [{ mime: 'image/png', base64: image.toPNG().toString('base64'), ...partOf(shown) }] }
+    return { text: `${saved}${note}${told}\nWindows, topmost first:\n${list.join('\n') || '(none)'}`, images: [{ mime: 'image/png', base64: image.toPNG().toString('base64'), ...partOf(shown) }] }
   }
   const point = (args: Record<string, unknown>, kx = 'x', ky = 'y') => {
     const x = optNum(args, kx), y = optNum(args, ky)
@@ -188,12 +189,13 @@ export function computerTools(desk: Desktop, sight: () => Sight, watch: Watcher,
     {
       name: 'screen_view',
       description: 'See the user\'s screen and the list of open windows. For desktop programs only: use the browser tools for websites and the shell for commands. With window, you see just that one, larger, until the next screen_view.' + (desk.behind ? ' It need not be in front, and stays where it is while you use it, so that the user can go on working. Look at a window this way before you use it.' : ''),
-      parameters: { type: 'object', properties: { window: { type: 'string', description: 'Its id from the list' } } },
+      parameters: { type: 'object', properties: { window: { type: 'string', description: 'Its id from the list' }, save: SAVE } },
       async run(args, ctx) {
+        const save = await toSave(ctx, args, 'your desktop')
         if (!ctx.remembered('app screen')) await ctx.approve('See your desktop', 'Everything on the screen, including other windows', { origin: 'app screen' })
         closeUp = args.window === undefined ? undefined : windowId(args)
         if (closeUp) { const w = await find(closeUp); await allow(ctx, w); if (behind(w)) current = w; else await front(w) }
-        return look('')
+        return look('', save)
       },
     },
     {

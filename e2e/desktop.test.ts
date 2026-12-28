@@ -32,7 +32,7 @@ it('uses a program on the desktop, but neither terminals nor itself', async () =
   const at = (x: number, y: number) => ({ x: x * 0.8, y: y * 0.8 })
   let clicked = ''
   model.script = [
-    [{ tool: 'screen_view', args: {} }],
+    [{ tool: 'screen_view', args: { save: 'desk.png' } }],
     [{ tool: 'screen_click', args: at(1200, 350) }],
     () => { clicked = said(); return [{ tool: 'screen_type', args: { text: 'Hëllo from "zeroth"', key: 'Return' } }] },
     [{ tool: 'screen_type', args: { key: 'super+r' } }],
@@ -48,6 +48,7 @@ it('uses a program on the desktop, but neither terminals nor itself', async () =
   expect(clicked).toMatch(/Done\..*1280x800/s)
   expect(clicked).toMatch(/zeroth.*\(off limits\)/)
   expect(await field.inputValue()).toBe('Hëllo from "zeroth"\n')
+  expect(JSON.stringify(model.requests.at(-1).messages)).toContain('Saved as desk.png (1600x1000)')
   expect(said()).toContain('belongs to the desktop')
   snap('desktop-used')
 

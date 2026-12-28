@@ -2,6 +2,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { type Sight, hint } from '../core/sight'
 import type { BrowserSettings } from '../shared/types'
 import { clip } from '../core/tools/types'
+import { SAVE, toSave } from '../core/tools/savePicture'
 import { askSite } from '../core/tools/web'
 import type { BrowserData } from './browserData'
 import { type Tool, type ToolContext, type ToolResult, optNum, str } from '../core/tools/types'
@@ -118,12 +119,12 @@ export function browserTools(getTabs: () => BrowserTabs, sight: () => Sight, dat
     {
       name: 'browser_screenshot',
       description: 'See the visible part of the page as an image.',
-      parameters: { type: 'object', properties: {} },
-      async run(_args, ctx) {
+      parameters: { type: 'object', properties: { save: SAVE } },
+      async run(args, ctx) {
         const b = await ready(ctx)
         await authorize(ctx, b)
-        const s = sight(), { image, shown } = await b.screenshot(s)
-        return { text: `Screenshot of ${b.url}. For browser_click: ${hint(shown, s)}`, images: [image] }
+        const save = await toSave(ctx, args, b.url), s = sight(), { image, shown, full } = await b.screenshot(s)
+        return { text: `${save ? await save(full) : ''}Screenshot of ${b.url}. For browser_click: ${hint(shown, s)}`, images: [image] }
       },
     },
     {

@@ -366,7 +366,7 @@ function summarize(c: ToolCall): string {
     case 'browser_open': return `Opened ${a.url}`
     case 'browser_click': return a.ref !== undefined ? `Clicked [${a.ref}]` : `Clicked at ${a.x}, ${a.y}`
     case 'browser_type': return `Typed "${a.text}"`
-    case 'browser_screenshot': return 'Took a screenshot'
+    case 'browser_screenshot': return `Took a screenshot${a.save ? `, saved as ${a.save}` : ''}`
     case 'browser_key': return `Pressed ${a.key}`
     case 'browser_scroll': return `Scrolled ${a.direction}`
     case 'browser_select': return `Selected "${a.option}"`
@@ -387,10 +387,10 @@ function summarize(c: ToolCall): string {
     case 'browser_devtools': return `Developer tools: ${a.method ?? a.events}`
     case 'browser_profile': return 'Measured the speed of the page'
     case 'browser_upload': return `Uploaded ${a.path}`
-    case 'screen_view': return 'Looked at the desktop'
+    case 'screen_view': return `Looked at the desktop${a.save ? `, saved as ${a.save}` : ''}`
     case 'android_open': return a.link ? `Opened ${a.link} on Android` : a.app ? `Opened ${a.app} on Android` : 'Listed the apps on Android'
     case 'android_shell': return `Ran on Android: ${a.command}`
-    case 'android_look': return 'Looked at Android'
+    case 'android_look': return `Looked at Android${a.save ? `, saved as ${a.save}` : ''}`
     case 'android_tap': return a.ref === undefined ? `Tapped Android at ${a.x}, ${a.y}` : `Tapped [${a.ref}] on Android`
     case 'android_type': return `Typed "${a.text}" on Android`
     case 'android_swipe': return `Swiped ${a.direction} on Android`
