@@ -39,7 +39,8 @@ export class Store {
     const text = await readFile(file, 'utf8').catch((e: NodeJS.ErrnoException) => { if (e.code === 'ENOENT') return undefined; throw e })
     if (text === undefined) return defaults
     try {
-      const { sites, ...kept } = JSON.parse(text) as Partial<Settings> & { sites?: { allow: string[]; block: string[] } }
+      // `background` was off unless somebody found it, and every file has it. `keepRunning` starts anew.
+      const { sites, background: _, ...kept } = JSON.parse(text) as Partial<Settings> & { background?: boolean; sites?: { allow: string[]; block: string[] } }
       const settings = unsealed(withDefaults(kept, defaults), this.vault)
       this.unknown = unknownSettings(kept)
       // Until December 2026 there was one list of allowed and one of blocked sites.

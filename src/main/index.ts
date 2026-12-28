@@ -252,7 +252,7 @@ async function main() {
   let locked = false
   powerMonitor.on('lock-screen', () => { locked = true }); powerMonitor.on('unlock-screen', () => { locked = false })
   const updates = new Updates({ version: app.getVersion(), folder: path.join(data, 'updates'), url: () => engine.settings.updates.url, found: (info) => { emit({ type: 'update', info }); if (Notification.isSupported()) new Notification({ title: `Zeroth ${info.version} is there`, body: 'It is in the settings, under General.' }).show() } })
-  const android = openAndroid({ choose: async (system) => { await host.api.saveSettings({ ...engine.settings, android: { ...engine.settings.android, system } }); emit({ type: 'settings', settings: engine.settings }) }, data, sight: (id) => engine.sight(id, 'square'), settings: () => engine.settings, emit, title: (id) => engine.listThreads().find((t) => t.id === id)?.title, frame: (f) => { if (!window.isDestroyed()) window.webContents.send('android', f) } })
+  const android = openAndroid({ seen: () => !window.isDestroyed() && window.isVisible(), choose: async (system) => { await host.api.saveSettings({ ...engine.settings, android: { ...engine.settings.android, system } }); emit({ type: 'settings', settings: engine.settings }) }, data, sight: (id) => engine.sight(id, 'square'), settings: () => engine.settings, emit, title: (id) => engine.listThreads().find((t) => t.id === id)?.title, frame: (f) => { if (!window.isDestroyed()) window.webContents.send('android', f) } })
   const history = new ComputerHistory(historyFile(data), { settings: () => engine.settings.history, desktop: desk, idle: () => (locked ? Infinity : powerMonitor.getSystemIdleTime()),
     picture: async () => { const { image } = await frontWindow(desk as Exclude<typeof desk, string>), all = nativeImage.createFromBuffer(Buffer.from(image.base64, 'base64')); return (all.getSize().width > 1100 ? all.resize({ width: 1100, quality: 'good' }) : all).toJPEG(55) },
     ask: (system, prompt, images) => engine.ask(undefined, system, prompt, { images }) })
@@ -590,6 +590,7 @@ async function main() {
   windows = new Windows({
     main: window, talk: () => emit({ type: 'talk' }), settings: () => engine.settings, threads: () => engine.listThreads(), busy: () => busy, openThread: (id) => emit({ type: 'open-thread', threadId: id }), newThread: () => emit({ type: 'new-thread' }), history: () => (engine.settings.history.on ? { paused: history.paused, toggle: () => { history.paused = !history.paused; windows!.menu() } } : undefined),
     shot: () => void shotOfFront(false).catch((e: Error) => { window.show(); dialog.showErrorBox('The window could not be captured', e.message) }), quit: () => app.quit(),
+    told: () => { engine.setSettings({ ...engine.settings, trayTold: true }); emit({ type: 'settings', settings: engine.settings }); void host.api.saveSettings(engine.settings) },
     keepQuick: (quickAt) => { engine.setSettings({ ...engine.settings, quickAt }); emit({ type: 'settings', settings: engine.settings }) },
   })
   // Pages in the built-in browser go the same way as the app.

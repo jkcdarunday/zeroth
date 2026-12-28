@@ -1,9 +1,10 @@
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
+import { Bus, Variant } from '../src/main/dbus'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { Page } from 'playwright-core'
-import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, expect, it, onTestFinished } from 'vitest'
 import { FakeModel } from './fake-model'
 import { type App, launch, newThread, send, snap, startDisplay, stopDisplay, waitIdle, openPane } from './harness'
 
@@ -49,14 +50,31 @@ it('shows a thread in a window of its own, and chats from the small one', async 
   await expect.poll(() => a.app.windows().length).toBe(2)
 })
 
-it('stays when the window is closed, if it should', async () => {
-  a = await launch({ ...model.settings(), background: true })
+it('stays when the window is closed, where the desktop shows a tray', async () => {
+  const bus = spawn('dbus-daemon', ['--session', '--nofork', '--print-address=1']), address = await new Promise<string>((ok) => bus.stdout.once('data', (d) => ok(String(d).trim())))
+  // Stands for the desktop, which says that it shows icons.
+  const tray = await Bus.open(address)
+const send = (tray as any).send.bind(tray)
+  ;(tray as any).send = (type: number, flags: number, fields: unknown, sig: string, args: unknown[]) => (type === 2 ? send(type, flags, fields, 'v', [new Variant('b', true)]) : send(type, flags, fields, sig, args))
+  await tray.call('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus', 'RequestName', 'su', ['org.kde.StatusNotifierWatcher', 0])
+  const before = process.env.DBUS_SESSION_BUS_ADDRESS
+  process.env.DBUS_SESSION_BUS_ADDRESS = address
+  onTestFinished(() => { if (before === undefined) delete process.env.DBUS_SESSION_BUS_ADDRESS; else process.env.DBUS_SESSION_BUS_ADDRESS = before; tray.close(); bus.kill() })
+  a = await launch({ ...model.settings(), background: false })
   await newThread(a.page)
   const shown = () => a.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map((w) => w.isVisible()))
   await a.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.close())
   await expect.poll(shown).toEqual([false])
   await call('showMain')
   await expect.poll(shown).toEqual([true])
+  expect(await call('getState')).toMatchObject({ value: { settings: { keepRunning: true, trayTold: true } } })
+})
+
+it('quits when the window is closed and there is no tray', async () => {
+  a = await launch(model.settings())
+  const gone = new Promise((r) => a.app.process().once('exit', r))
+  await a.app.evaluate(({ BrowserWindow }) => { setTimeout(() => BrowserWindow.getAllWindows()[0]!.close(), 50) })
+  await gone
 })
 
 it('suggests messages, keeps notes, and helps with branches', async () => {

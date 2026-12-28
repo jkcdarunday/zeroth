@@ -2490,7 +2490,7 @@
  "When the agent waits for your approval",
  "When the agent wants to know something",
  "When the model server sends nothing for so long",
- "When the window is closed, so that tasks and schedules go on",
+ "When the window is closed, so that tasks and schedules go on. Without this, closing the window quits.",
  "When you do it yourself",
  "When you merge one from here",
  "Where",

@@ -550,8 +550,10 @@ export interface Settings {
   style: { tone: string; warmth: '' | 'more' | 'less'; enthusiasm: '' | 'more' | 'less'; emoji: '' | 'more' | 'less'; lists: '' | 'more' | 'less'; /** A description of the user's own way of writing. */ writing: string; useWriting: boolean }
   /** Reads replies out in a spoken conversation. Without an address the system's own voices are used. */
   voiceServer: { url: string; model?: string; voice?: string }
-  /** Keeps running, with an icon in the tray, when the window is closed. */
-  background: boolean
+  /** Shows an icon in the tray, and keeps running when the window is closed. */
+  keepRunning: boolean
+  /** The user was told where the window went. */
+  trayTold: boolean
   /** Everything, or without what is only for work on code. */
   layout: 'full' | 'simple'
   /** Notes of which windows the user had in front. Off unless switched on. */

@@ -10,12 +10,12 @@ import type { Tool } from '../core/tools/types'
 import type { AndroidFrame } from '../shared/android'
 import type { EngineEvent, Settings } from '../shared/types'
 
-interface Deps { choose(system: string): Promise<void>; data: string; settings(): Settings; emit(e: EngineEvent): void; frame(f: AndroidFrame): void; title(threadId: string): string | undefined; sight(threadId: string): Sight }
+interface Deps { /** Whether the window is open. */ seen(): boolean; choose(system: string): Promise<void>; data: string; settings(): Settings; emit(e: EngineEvent): void; frame(f: AndroidFrame): void; title(threadId: string): string | undefined; sight(threadId: string): Sight }
 
 /** Connects the phone with the window and the threads. */
 export function openAndroid(d: Deps) {
   const phone = new Phone({
-    folder: path.join(d.data, 'android'), settings: () => d.settings().android, choose: d.choose,
+    folder: path.join(d.data, 'android'), settings: () => d.settings().android, choose: d.choose, seen: d.seen,
     // Saving what is open takes longer than the usual patience.
     run: (file, args, env) => runProgram(path.join(d.data, 'running'), file, args, env, 20_000),
     parts: async () => ({ helper: await readFile(helper), video: await readFile(film) }),

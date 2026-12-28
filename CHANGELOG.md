@@ -10,7 +10,8 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 - Pictures of the phone, the browser and the desktop appear in the chat without the grey area that only the model needs.
 - The agent can save what it sees as a picture file: the phone, a page in the browser, the desktop or one window.
 - "Approve for me" no longer decides about commands that use the phone in Zeroth with `adb`, which would go around the apps you allowed: the agent is pointed to its phone tools, and then you are asked. It is also pointed there when `adb` would find no phone at all.
-- QVAC frees the memory of its model after 15 minutes without a request, so that games and other programs can have it. Its settings have the time.
+- Zeroth has an icon in the tray, and closing the window leaves it running there, so tasks and schedules go on. It says so the first time. Settings, General has a switch for it, and where the desktop shows no such icons, closing the window quits as before.
+- QVAC frees the memory of its model after 15 minutes without a request, so that games and other programs can have it. Its settings have the time. The phone also rests while the window is hidden.
 - An installed QVAC is renewed along with Zeroth.
 - When a `llama-server` is started again with another model, Zeroth notices when you come back to its window or open the list of models, and shows the one that really answers.
 - After an update, a chat that goes on is told that its notes about missing or broken tools may be outdated.

@@ -1,8 +1,9 @@
 import { NAME } from '../shared/brand'
 import { offerMenu } from './textMenu'
 import path from 'node:path'
-import { BrowserWindow, Menu, Tray, globalShortcut, nativeImage, screen, shell } from 'electron'
+import { BrowserWindow, Menu, Notification, Tray, globalShortcut, nativeImage, screen, shell } from 'electron'
 import icon from '../../build/tray.png?asset'
+import { trayThere } from './trayThere'
 import type { Settings, ThreadMeta } from '../shared/types'
 
 const HERE = import.meta.dirname
@@ -22,6 +23,8 @@ export interface WindowDeps {
   history(): { paused: boolean; toggle(): void } | undefined
   quit(): void
   keepQuick(at: { x: number; y: number }): void
+  /** The user has been told where the window went. */
+  told(): void
 }
 
 /** The windows besides the main one: threads of their own, the quick chat, and the tray icon. */
@@ -34,9 +37,9 @@ export class Windows {
   constructor(private deps: WindowDeps) {
     // Closing hides the window when Zeroth goes on in the background.
     deps.main.on('close', (e) => {
-      if (this.leaving || !deps.settings().background) return
+      if (this.leaving || !deps.settings().keepRunning) return
       e.preventDefault()
-      deps.main.hide()
+      void trayThere().then((there) => { if (!there) deps.quit(); else if (!this.leaving) this.hideMain() })
     })
     deps.main.on('closed', () => { for (const w of this.all()) w.destroy(); this.tray?.destroy() })
   }
@@ -84,6 +87,14 @@ export class Windows {
     }
     if (c.hide) { if (w === this.quick) w.hide(); else w.close() }
   }
+  private hideMain() {
+    this.deps.main.hide()
+    if (this.deps.settings().trayTold || !Notification.isSupported()) return
+    this.deps.told()
+    const note = new Notification({ title: `${NAME} is still running`, body: 'Its icon is in the tray, where you can also quit. Settings, General has a switch for this.' })
+    note.on('click', () => this.showMain())
+    note.show()
+  }
   showMain(id?: string) {
     this.deps.main.show()
     this.deps.main.focus()
@@ -102,11 +113,11 @@ export class Windows {
       try { ok = globalShortcut.register(name, run) } catch {}
       if (ok) this.keys.push(name); else taken.push(key)
     }
-    if (s.background && !this.tray) {
+    if (s.keepRunning && !this.tray) {
       this.tray = new Tray(nativeImage.createFromPath(icon).resize({ width: process.platform === 'darwin' ? 18 : 22, quality: 'best' }))
       this.tray.setToolTip(NAME)
       this.tray.on('click', () => this.showMain())
-    } else if (!s.background) { this.tray?.destroy(); this.tray = undefined }
+    } else if (!s.keepRunning) { this.tray?.destroy(); this.tray = undefined }
     if (s.pet && !this.quick) this.toggleQuick()
     // Otherwise Chromium fetches its word lists from Google without being asked.
     this.deps.main.webContents.session.setSpellCheckerEnabled(!!s.appearance.spell)

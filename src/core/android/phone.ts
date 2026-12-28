@@ -23,6 +23,7 @@ interface Deps {
   /** The two programs that run inside Android. */ parts(): Promise<{ helper: Uint8Array; video: Uint8Array }>
   tell(s: AndroidState): void
   settings(): AndroidSettings
+  /** Whether anybody can look at it. In a hidden window the picture goes on, but nobody watches. */ seen?(): boolean
   /** Changes the version of Android in the settings. */ choose(system: string): Promise<void>
 }
 type Answer = Record<string, unknown> & { id?: number; error?: string }
@@ -331,7 +332,7 @@ export class Phone {
   busy() {
     clearTimeout(this.rest)
     const minutes = this.d.settings().idle
-    if (minutes > 0) { this.rest = setTimeout(() => { if (this.watching) this.busy(); else if (this.on) void this.stop() }, minutes * 60_000); this.rest.unref() }
+    if (minutes > 0) { this.rest = setTimeout(() => { if (this.watching && this.d.seen?.() !== false) this.busy(); else if (this.on) void this.stop() }, minutes * 60_000); this.rest.unref() }
   }
 
   private async connectHelper() {
