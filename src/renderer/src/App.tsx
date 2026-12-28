@@ -182,8 +182,8 @@ export function App() {
 
   /** Back to the thread from the library, the scheduled tasks and so on. */
   const leave = () => { setPlace(undefined); setPulls(false); setScheduled(false); setShelf(false) }
-  const openThread = useCallback(async (id: string, moving = false) => {
-    leave()
+  /** Puts a thread into the window, and leaves alone what is open over it: for what the app does by itself. */
+  const showThread = useCallback(async (id: string, moving = false) => {
     current.current = id
     const { thread: t, status, terminals: open } = await api.getThread(id)
     if (current.current !== id) return
@@ -200,6 +200,8 @@ export function App() {
     setError(undefined)
     if (t.unread) void api.updateThread(id, { unread: false })
   }, [setPanel])
+  /** Goes to a thread, away from the library and the like: for what the user does. */
+  const openThread = useCallback((id: string, moving = false) => { leave(); return showThread(id, moving) }, [showThread])
 
   useEffect(() => {
     api.getState().then((s) => {
@@ -210,7 +212,7 @@ export function App() {
       const there = new Set(s.threads.map((t) => t.id)), last = saved('last', '')
       const first = s.threads.find((t) => t.id === last) ?? s.threads.find((t) => !t.archived && !t.parentId && !t.empty)
       if (!s.hosts.length) setOpenTabs((x) => x.filter((id) => there.has(id)))
-      if (first && !isRemote && s.settings.startScreen !== 'new') openThread(first.id).catch(fail)
+      if (first && !isRemote && s.settings.startScreen !== 'new') showThread(first.id).catch(fail)
       else if (!isRemote) onStart.current(s)
     }, fail)
     // Computers are connected before this window is there.
@@ -263,7 +265,7 @@ export function App() {
         case 'confetti': if (mine && document.documentElement.dataset.motion !== 'on') setParty((n) => n + 1); break
         case 'appshot': if (composer.current) composer.current.attach(e.image, ''); else fail(new Error('Open a thread first, then send the window again.')); setNotice(`Added a picture of ${e.title}.`); break
         case 'link': onLink.current(e.link); break
-        case 'resync': api.getState().then((s) => { setState(s); setApprovals(s.approvals); loadModels(s.settings); setError(undefined); if (current.current) return openThread(current.current) }).catch(fail); break
+        case 'resync': api.getState().then((s) => { setState(s); setApprovals(s.approvals); loadModels(s.settings); setError(undefined); if (current.current) return showThread(current.current) }).catch(fail); break
         case 'hosts': setState((s) => s && { ...s, hosts: e.hosts }); break
         case 'models': window.dispatchEvent(new Event(LOOK_AGAIN)); break
         case 'model-changed': if (current.current && e.threads.includes(current.current)) setNotice(`The server now runs ${e.model}, so this thread uses it.`); break
@@ -272,9 +274,9 @@ export function App() {
         case 'open-thread': openThread(e.threadId).catch(fail); break
       }
     })
-  }, [fail, loadModels, openThread, setPanel])
+  }, [fail, loadModels, openThread, showThread, setPanel])
 
-  const create = async (project: string, opts: NewThreadOptions = {}, from?: Thread) => {
+  const create = async (project: string, opts: NewThreadOptions = {}, from?: Thread, open = openThread) => {
     try {
       const t = await api.createThread(project, opts)
       if (from) {
@@ -283,7 +285,7 @@ export function App() {
         if (!state?.settings.projects[project]?.model) await api.updateThread(t.id, { model: from.model, effort: from.effort })
       }
       setState(await api.getState())
-      await openThread(t.id)
+      await open(t.id)
       const text = prefill.current
       prefill.current = undefined
       if (text) setTimeout(() => composer.current?.insert(text), 0)
@@ -314,7 +316,7 @@ export function App() {
     for (const x of idle) void api.deleteThread(x.id).catch(() => {})
   }
   const onStart = useRef((_?: AppState) => {})
-  onStart.current = (first) => void (first ? create(first.settings.recentWorkspaces.find((p) => !hostName(p)) ?? '') : start())
+  onStart.current = (first) => void (first ? create(first.settings.recentWorkspaces.find((p) => !hostName(p)) ?? '', {}, undefined, showThread) : start())
 
   const pending = (thread && comments[thread.id]) ?? []
   const send = async (text: string, images: Parameters<typeof api.send>[2], queue?: boolean, files?: TextFile[]) => {

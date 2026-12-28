@@ -21,6 +21,7 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 - Fixed: in a narrow chat the buttons below the message box ran into each other while the agent worked.
 - Fixed: the list for `@` closed by itself when it was opened right after starting a thread.
 - Buttons next to a main button have the same round shape as that one.
+- Fixed: a page such as Security or Sites, opened right after the start, closed by itself when the first chat was ready.
 - Fixed: on scaled Linux screens the texts of buttons, tabs and the sidebar sat a little too high.
 
 ## 0.0.2 (2026-12-28)
