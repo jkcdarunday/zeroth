@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Trial, TrialStep } from '../../shared/models'
 import type { CoordinateSpace, ModelRef } from '../../shared/types'
 import { api, bridge } from './api'
+import { Button } from './Button'
 import { Row, Sheet } from './SettingsParts'
 
 export const VERDICT: Record<NonNullable<Trial['verdict']>, string> = { good: 'Good for agent work', fair: 'Works, with some mistakes', weak: 'Weak at changing files', chat: 'Only for chatting' }
@@ -30,9 +31,9 @@ export function TrialSheet({ of, onPoints, onClose }: { of: ModelRef; /** Keeps 
   }, [])
   const over = !!problem || (trial && !trial.running), bad = problem ?? trial?.error, speed = (n: number) => `${n < 10 ? n.toFixed(1) : Math.round(n).toLocaleString('en')} tokens per second`
   return (
-    <Sheet title="Try it out" note={<span translate="no">{of.model}</span>} onClose={onClose} actions={over && <button type="button" onClick={start}>Try again</button>}>
+    <Sheet title="Try it out" note={<span translate="no">{of.model}</span>} onClose={onClose} actions={over && <Button type="button" onClick={start}>Try again</Button>}>
       <p className="trial-hint">{over || trial ? 'A made-up task, so nothing on this computer is touched.' : 'A model that is not in memory is loaded first, which can take a while.'}</p>
-      {(trial?.steps ?? []).map((s) => <Row key={s.id} className="trial-step" label={<>{MARK[s.state]}<span>{NAME[s.id][0]}</span></>} note={s.why ? WHY[s.why] : NAME[s.id][1]}>{s.why === 'tries' && !!s.n && <span className="state">{`Try ${s.n}`}</span>}{onPoints && (s.why === 'grid' || s.why === 'pixels' || s.why === 'beside') && <button type="button" onClick={() => void Promise.resolve(onPoints('square')).then(() => setTimeout(start, 300))}>Use square pictures</button>}</Row>)}
+      {(trial?.steps ?? []).map((s) => <Row key={s.id} className="trial-step" label={<>{MARK[s.state]}<span>{NAME[s.id][0]}</span></>} note={s.why ? WHY[s.why] : NAME[s.id][1]}>{s.why === 'tries' && !!s.n && <span className="state">{`Try ${s.n}`}</span>}{onPoints && (s.why === 'grid' || s.why === 'pixels' || s.why === 'beside') && <Button type="button" onClick={() => void Promise.resolve(onPoints('square')).then(() => setTimeout(start, 300))}>Use square pictures</Button>}</Row>)}
       {trial?.speed !== undefined && <Row label="Writes" note={trial.speed < 8 ? 'Slow for agent work, which takes many steps' : undefined}><span className="state">{speed(trial.speed)}</span></Row>}
       {trial?.reading !== undefined && <Row label="Reads" note={trial.reading < 150 ? 'Slow: long files and pages will take a while' : undefined}><span className="state">{speed(trial.reading)}</span></Row>}
       {bad && <p className="warning" role="alert">{bad}</p>}

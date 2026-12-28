@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { AppState } from '../../shared/api'
 import type { StorageInfo } from '../../shared/types'
 import { api } from './api'
+import { Button } from './Button'
 import { Num, type PageProps, Pick, Row, Section, Sheet, Switch, FolderPick, size } from './SettingsParts'
 import type { Page } from './settingsIndex'
 
@@ -19,11 +20,11 @@ export function Archive({ state, onOpen }: { state: AppState; onOpen(id: string)
   return (
     <>
       <div className="row"><input type="search" className="grow" aria-label="Search archived threads" placeholder="Search" value={query} onChange={(e) => setQuery(e.target.value)} />
-        <button type="button" className="danger" disabled={!shown.length} onClick={() => { if (confirm(`Delete ${shown.length} thread${shown.length === 1 ? '' : 's'}? This cannot be undone.`)) for (const t of shown) void act(t.id, api.deleteThread(t.id)) }}>Delete all</button></div>
+        <Button type="button" kind="danger" disabled={!shown.length} onClick={() => { if (confirm(`Delete ${shown.length} thread${shown.length === 1 ? '' : 's'}? This cannot be undone.`)) for (const t of shown) void act(t.id, api.deleteThread(t.id)) }}>Delete all</Button></div>
       {!list.length && <small className="nothing">No thread is archived.</small>}
       {groups.map((g) => <Section key={g} title={<span translate={g ? 'no' : undefined}>{g ? nameOf(g) : 'Chats without a project'}</span>}>
-        {shown.filter((t) => (t.loose ? '' : t.project) === g).map((t) => <Row key={t.id} label={<button className="plain" translate="no" onClick={() => onOpen(t.id)}>{t.title}</button>} note={new Date(t.updatedAt).toLocaleDateString()}>
-          <button type="button" className="icon" aria-label={`Delete ${t.title}`} onClick={() => { if (confirm(`Delete "${t.title}"? This cannot be undone.`)) void act(t.id, api.deleteThread(t.id)) }}><Trash2 /></button><button type="button" onClick={() => void act(t.id, api.setArchived(t.id, false))}>Unarchive</button></Row>)}</Section>)}
+        {shown.filter((t) => (t.loose ? '' : t.project) === g).map((t) => <Row key={t.id} label={<Button kind="plain" translate="no" onClick={() => onOpen(t.id)}>{t.title}</Button>} note={new Date(t.updatedAt).toLocaleDateString()}>
+          <button type="button" className="icon" aria-label={`Delete ${t.title}`} onClick={() => { if (confirm(`Delete "${t.title}"? This cannot be undone.`)) void act(t.id, api.deleteThread(t.id)) }}><Trash2 /></button><Button type="button" onClick={() => void act(t.id, api.setArchived(t.id, false))}>Unarchive</Button></Row>)}</Section>)}
       {problem && <small className="bad">{problem}</small>}
     </>
   )
@@ -39,9 +40,9 @@ export function Storage({ state, onPage }: { state: AppState; onPage(p: Page): v
   return (
     <>
       <Section title="This computer">
-        <Row label="Separate copies" note={info ? `${info.copies.length} on disk now` : 'Looking…'}><button type="button" onClick={() => onPage('worktrees')}>Manage</button></Row>
-        <Row label="Archived threads" note={`${archived} put away`}><button type="button" onClick={() => onPage('archive')}>Manage</button></Row>
-        <Row label="Clean up old threads" note="Look through them first, then delete them with their subagents"><button type="button" onClick={() => setCleaning(true)}>Review</button></Row>
+        <Row label="Separate copies" note={info ? `${info.copies.length} on disk now` : 'Looking…'}><Button type="button" onClick={() => onPage('worktrees')}>Manage</Button></Row>
+        <Row label="Archived threads" note={`${archived} put away`}><Button type="button" onClick={() => onPage('archive')}>Manage</Button></Row>
+        <Row label="Clean up old threads" note="Look through them first, then delete them with their subagents"><Button type="button" onClick={() => setCleaning(true)}>Review</Button></Row>
       </Section>
       <Section title={info ? `${size(info.total)} used by Zeroth` : 'Adding up…'} actions={<button type="button" className="icon" aria-label="Add up again" onClick={load}><RefreshCw /></button>}>
         {info && <>
@@ -49,7 +50,7 @@ export function Storage({ state, onPage }: { state: AppState; onPage(p: Page): v
           <div className="used-names">{KINDS.map(([k, name, colour]) => <span key={k}><i style={{ background: colour }} />{name}<small>{size(info.kinds[k])}</small></span>)}</div>
         </>}
       </Section>
-      {info && <Section title="By folder">{info.folders.map((f) => <Row key={f.path} label={f.name} note={<span translate="no">{f.path}</span>}><small>{size(f.size)}</small>{f.path === state.dataDir && <button type="button" onClick={() => void api.showData('data').catch((e: Error) => setProblem(e.message))}>Browse</button>}</Row>)}</Section>}
+      {info && <Section title="By folder">{info.folders.map((f) => <Row key={f.path} label={f.name} note={<span translate="no">{f.path}</span>}><small>{size(f.size)}</small>{f.path === state.dataDir && <Button type="button" onClick={() => void api.showData('data').catch((e: Error) => setProblem(e.message))}>Browse</Button>}</Row>)}</Section>}
       {problem && <small className="bad">{problem}</small>}
       {cleaning && <Clean state={state} info={info} onClose={() => { setCleaning(false); load() }} />}
     </>
@@ -72,7 +73,7 @@ function Clean({ state, info, onClose }: { state: AppState; info?: StorageInfo; 
     setBusy(false)
   }
   return (
-    <Sheet title="Clean up old threads" note="Pinned threads are left out. Deleting cannot be undone." onClose={onClose} actions={<button type="button" className="danger" disabled={busy || !picked.length} onClick={() => void clean()}>{busy ? 'Deleting…' : `Delete ${picked.length}`}</button>}>
+    <Sheet title="Clean up old threads" note="Pinned threads are left out. Deleting cannot be undone." onClose={onClose} actions={<Button type="button" kind="danger" disabled={busy || !picked.length} onClick={() => void clean()}>{busy ? 'Deleting…' : `Delete ${picked.length}`}</Button>}>
       <Row label="Not used for"><Pick value={days} options={[[30, 'A month'], [90, 'Three months'], [180, 'Half a year'], [365, 'A year']]} onChange={(v) => setDays(v)} /></Row>
       {!old.length && <small className="nothing">There are none.</small>}
       {old.map((t) => { const n = family(t.id).length - 1; return <label key={t.id} className="check"><input type="checkbox" checked={!off.includes(t.id)} onChange={(e) => setOff(e.target.checked ? off.filter((x) => x !== t.id) : [...off, t.id])} /><span translate="no">{t.title}<small>{[t.loose ? 'Chat' : nameOf(t.project), new Date(t.updatedAt).toLocaleDateString(), size(bytes(t.id)), n && `${n} subagent${n > 1 ? 's' : ''}`].filter(Boolean).join(', ')}</small></span></label> })}
@@ -98,7 +99,7 @@ export function Copies({ draft, set, onOpen }: PageProps & { onOpen(id: string):
       </Section>
       <Section title="Copies on this computer" actions={<button type="button" className="icon" aria-label="Look again" onClick={load}><RefreshCw /></button>}>
         {!info ? <small className="nothing">Looking…</small> : !info.copies.length && <small className="nothing">None yet.</small>}
-        {info?.copies.map((x) => <Row key={x.threadId} label={<button className="plain" translate="no" onClick={() => onOpen(x.threadId)}>{x.title}</button>} note={<span translate="no">{x.path}</span>}><small>{size(x.size)}</small><button type="button" disabled={x.busy} title={x.busy ? 'An agent is working there' : undefined} onClick={() => park(x.threadId, x.title)}>Put away</button></Row>)}
+        {info?.copies.map((x) => <Row key={x.threadId} label={<Button kind="plain" translate="no" onClick={() => onOpen(x.threadId)}>{x.title}</Button>} note={<span translate="no">{x.path}</span>}><small>{size(x.size)}</small><Button type="button" disabled={x.busy} title={x.busy ? 'An agent is working there' : undefined} onClick={() => park(x.threadId, x.title)}>Put away</Button></Row>)}
       </Section>
       {problem && <small className="bad">{problem}</small>}
     </>

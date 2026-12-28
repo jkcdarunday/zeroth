@@ -1,6 +1,7 @@
-import { Check, ChevronRight, Search } from 'lucide-react'
+import { Check, ChevronDown, ChevronRight, Search } from 'lucide-react'
 import { type KeyboardEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
+import { Button } from './Button'
 
 export interface MenuItem {
   label: string; icon?: ReactNode; note?: string; /** A shortcut that works everywhere. */ keys?: string; /** A letter that picks it while the menu is open. */ letter?: string
@@ -90,7 +91,7 @@ function SubMenu({ entry, onClose, onBack }: { entry: MenuItem; onClose(): void;
 }
 
 /** A button that opens a menu. */
-export function MenuButton({ items, label, search, above, className, title, onOpen, children }: { items: () => MenuEntry[]; label: string; onOpen?(): void; search?: string; above?: boolean; className?: string; title?: string; children: ReactNode }) {
+export function MenuButton({ items, label, search, above, className, title, onOpen, icon, arrow, children }: { items: () => MenuEntry[]; icon?: ReactNode; arrow?: boolean; label: string; onOpen?(): void; search?: string; above?: boolean; className?: string; title?: string; children?: ReactNode }) {
   const [open, setOpen] = useState(false), button = useRef<HTMLButtonElement>(null)
-  return <><button ref={button} type="button" className={`${className ?? ''} ${open ? 'pressed' : ''}`} aria-label={label} title={title} aria-haspopup="menu" aria-expanded={open} onClick={(e) => { e.stopPropagation(); if (!open) onOpen?.(); setOpen(!open) }}>{children}</button>{open && <Menu items={items()} at={button.current!} label={label} search={search} above={above} onClose={() => setOpen(false)} />}</>
+  return <><Button ref={button} icon={icon} end={arrow && <ChevronDown />} type="button" className={`${className ?? ''} ${open ? 'pressed' : ''}`} aria-label={label} title={title} aria-haspopup="menu" aria-expanded={open} onClick={(e) => { e.stopPropagation(); if (!open) onOpen?.(); setOpen(!open) }}>{children}</Button>{open && <Menu items={items()} at={button.current!} label={label} search={search} above={above} onClose={() => setOpen(false)} />}</>
 }

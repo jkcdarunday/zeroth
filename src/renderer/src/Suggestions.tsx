@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { History, X } from 'lucide-react'
 import type { Suggestion, Thread } from '../../shared/types'
 import { api } from './api'
+import { Button } from './Button'
 
 /** Where things stand, for somebody who comes back to a thread. */
 export function Recap({ thread: t }: { thread: Thread }) {
@@ -14,7 +15,7 @@ export function Recap({ thread: t }: { thread: Thread }) {
 export function Suggestions({ id, onText, onOpen }: { id: string; onText(text: string): void; onOpen(id: string): void }) {
   const [list, setList] = useState<Suggestion[]>([])
   useEffect(() => { let live = true; api.suggestions(id).then((l) => { if (live) setList(l) }, () => {}); return () => { live = false } }, [id])
-  return list.length ? <div className="suggestions" aria-label="Suggestions">{list.map((s) => <button key={s.label} onClick={() => (s.threadId ? onOpen(s.threadId) : onText(s.text))}>{s.label}</button>)}</div> : null
+  return list.length ? <div className="suggestions" aria-label="Suggestions">{list.map((s) => <Button key={s.label} onClick={() => (s.threadId ? onOpen(s.threadId) : onText(s.text))}>{s.label}</Button>)}</div> : null
 }
 
 /** What the user might say next, in the model's opinion. The request reuses what the server has already read. */
@@ -34,5 +35,5 @@ export function FollowUps({ id, onText }: { id: string; onText(text: string): vo
     window.addEventListener('keydown', take, true)
     return () => window.removeEventListener('keydown', take, true)
   }, [list])
-  return list.length ? <div className="suggestions next" aria-label="Suggested messages">{list.map((s) => <button key={s} onClick={() => { onText(s); setList([]) }}>{s}</button>)}</div> : null
+  return list.length ? <div className="suggestions next" aria-label="Suggested messages">{list.map((s) => <Button key={s} onClick={() => { onText(s); setList([]) }}>{s}</Button>)}</div> : null
 }

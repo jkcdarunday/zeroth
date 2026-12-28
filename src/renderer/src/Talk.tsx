@@ -2,6 +2,7 @@ import { AudioLines, Mic, MicOff } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { ApprovalRequest, ImageData, RunStatus, Settings, ThreadMeta } from '../../shared/types'
 import { api } from './api'
+import { Button } from './Button'
 import { hear, say } from './voice'
 
 const SAYS = { hear: 'Listening', read: 'Writing it down', work: 'Working, and listening', say: 'Speaking', wait: 'Needs you', mute: 'Microphone off' }
@@ -132,9 +133,9 @@ export function Talk({ threadId, threads, statuses, approvals, settings, onThrea
     <div className="talk-bar" role="region" aria-label="Spoken conversation">
       <span className="hearing" role="status"><i style={{ transform: `scale(${stage === 'hear' ? 0.6 + level : 1})` }} className={stage} />{SAYS[stage]}</span>
       <span className="captions" translate="no" title={title}>{settings.voice.captions && (caption.it ?? caption.you ?? title)}</span>
-      {stage === 'say' && <button onClick={() => speech.current?.abort()}>Skip</button>}
+      {stage === 'say' && <Button onClick={() => speech.current?.abort()}>Skip</Button>}
       <button className="icon" aria-label={muted ? 'Microphone on' : 'Microphone off'} aria-pressed={muted} onClick={() => { if (!muted) listening.current?.abort(); setMuted(!muted) }}>{muted ? <MicOff /> : <Mic />}</button>
-      <button className="recording" onClick={onEnd}>End</button>
+      <Button className="recording" onClick={onEnd}>End</Button>
     </div>
   )
 }

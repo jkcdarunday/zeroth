@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import type { TextHit } from '../../shared/api'
 import type { ThreadMeta } from '../../shared/types'
 import { api } from './api'
+import { Button } from './Button'
 
 export interface Command { label: string; hint?: string; keys?: string; icon?: ReactNode; /** Offered before anything is typed. */ quick?: boolean; run(): void }
 export type Filter = 'all' | 'threads' | 'actions' | 'files' | 'text'
@@ -78,7 +79,7 @@ export function Palette({ commands, threads, placeOf, threadId, recent, first = 
           </button></div>)}
           {!rows.length && <p className="none">{filter === 'text' && !words ? 'Type what to look for in the files.' : words ? 'Nothing found.' : 'Nothing here yet.'}</p>}
         </div>
-        <footer role="tablist" aria-label="What to search">{names.map((f) => <button key={f} role="tab" aria-selected={f === filter} className={f === filter ? 'on' : ''} onClick={() => { setFilter(f); setIndex(0); document.querySelector<HTMLInputElement>('.palette input')?.focus() }}>{FILTERS[f]}</button>)}</footer>
+        <footer role="tablist" aria-label="What to search">{names.map((f) => <Button key={f} role="tab" aria-selected={f === filter} className={f === filter ? 'on' : ''} onClick={() => { setFilter(f); setIndex(0); document.querySelector<HTMLInputElement>('.palette input')?.focus() }}>{FILTERS[f]}</Button>)}</footer>
       </div>
     </div>
   )

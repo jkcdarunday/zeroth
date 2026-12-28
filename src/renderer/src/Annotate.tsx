@@ -1,5 +1,6 @@
 import { type PointerEvent, useEffect, useRef, useState } from 'react'
 import type { ImageData } from '../../shared/types'
+import { Button } from './Button'
 
 type Box = { x: number; y: number; w: number; h: number }
 
@@ -55,9 +56,9 @@ export function Annotate({ image, onDone, onClose }: { image: ImageData; onDone(
         <canvas ref={canvas} aria-label="Picture" onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); start.current = at(e); setBoxes((b) => [...b, { ...start.current!, w: 0, h: 0 }]) }} onPointerMove={(e) => drag(e, false)} onPointerUp={(e) => drag(e, true)} />
         <form className="row" onSubmit={(e) => { e.preventDefault(); if (text.trim()) done() }}>
           <input className="grow" aria-label="Comment on the picture" autoFocus placeholder="Draw a box around something and say what you want" value={text} onChange={(e) => setText(e.target.value)} />
-          {boxes.length > 0 && <button type="button" onClick={() => setBoxes(boxes.slice(0, -1))}>Remove box</button>}
-          <button type="button" onClick={onClose}>Cancel</button>
-          <button className="primary" disabled={!text.trim() || !ready}>Add to message</button>
+          {boxes.length > 0 && <Button type="button" onClick={() => setBoxes(boxes.slice(0, -1))}>Remove box</Button>}
+          <Button type="button" onClick={onClose}>Cancel</Button>
+          <Button kind="primary" disabled={!text.trim() || !ready}>Add to message</Button>
         </form>
       </div>
     </div>

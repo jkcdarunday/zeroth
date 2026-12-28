@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Settings } from '../../shared/types'
 import { api } from './api'
+import { Button } from './Button'
 import { hear } from './voice'
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
@@ -42,7 +43,7 @@ export function MeetingNotes({ settings, onOpen, onEnd, onError }: { settings: S
     <div className="talk-bar" role="region" aria-label="Meeting notes">
       <span className="hearing" role="status"><i className="hear" style={{ transform: `scale(${0.6 + level})` }} />{busy ? 'Writing the notes' : `Taking notes, ${clock(since)}`}</span>
       <span className="captions" translate="no">{last}</span>
-      <button className="recording" disabled={busy} onClick={finish}>{busy ? 'One moment' : 'Finish'}</button>
+      <Button className="recording" disabled={busy} onClick={finish}>{busy ? 'One moment' : 'Finish'}</Button>
     </div>
   )
 }

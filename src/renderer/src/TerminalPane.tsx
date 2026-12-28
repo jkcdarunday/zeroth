@@ -6,6 +6,7 @@ import '@xterm/xterm/css/xterm.css'
 import { useEffect, useRef, useState } from 'react'
 import type { TerminalInfo } from '../../shared/types'
 import { api, bridge } from './api'
+import { Button } from './Button'
 
 /** One terminal, of the user or of the agent. */
 export function TerminalPane({ info, onQuote, onError }: { info: TerminalInfo; onQuote?(name: string, text: string): void; onError(e: unknown): void }) {
@@ -62,7 +63,7 @@ function Screen({ info, onQuote, onError }: { info: TerminalInfo; onQuote?(name:
   const look = { decorations: { matchOverviewRuler: '#888', activeMatchColorOverviewRuler: '#f90', matchBackground: '#66551e', activeMatchBackground: '#b8720a' } }
   return <><div className="bar term-bar">
     {finding === undefined ? <span className="grow">{info.command && <code>{info.command.slice(0, 80)}</code>}</span> : <input className="grow" autoFocus aria-label="Find in the terminal" placeholder="Find in the terminal" value={finding} onChange={(e) => { setFinding(e.target.value); shown.current?.search.findPrevious(e.target.value, { ...look, incremental: true }) }} onKeyDown={(e) => { if (e.key === 'Enter') shown.current?.search[e.shiftKey ? 'findNext' : 'findPrevious'](finding, look); if (e.key === 'Escape') { e.stopPropagation(); shown.current?.search.clearDecorations(); setFinding(undefined); shown.current?.term.focus() } }} />}
-    {chosen && onQuote && <button onClick={() => onQuote(`Terminal: ${info.name}`, chosen)}>Add to the message</button>}
+    {chosen && onQuote && <Button onClick={() => onQuote(`Terminal: ${info.name}`, chosen)}>Add to the message</Button>}
     <button className="icon" aria-label="Find in the terminal" title="Find (Ctrl+Shift+F)" onClick={() => setFinding(finding === undefined ? '' : undefined)}><Search /></button>
     <button className="icon" aria-label="Smaller text" title="Smaller text" onClick={() => scale(-1)}><AArrowDown /></button><button className="icon" aria-label="Larger text" title="Larger text" onClick={() => scale(1)}><AArrowUp /></button>
   </div><div className="term" ref={box} /></>

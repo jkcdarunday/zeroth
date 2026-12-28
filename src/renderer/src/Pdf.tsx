@@ -1,5 +1,6 @@
 import { ArrowDown, ArrowUp, PanelLeft, ZoomIn, ZoomOut } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { Button } from './Button'
 import { type PdfDoc, drawPage, openPdf, pageText } from './pdf'
 
 /** Draws a page once it comes near, and lets go of it when it is far away. */
@@ -56,7 +57,7 @@ export function Pdf({ data }: { data: Uint8Array }) {
       <div className="bar">
         <button className={`icon ${thumbs ? 'pressed' : ''}`} aria-label="Small pages" title="Small pages" aria-pressed={thumbs} onClick={() => { setThumbs(!thumbs); localStorage.setItem('pdf-pages', thumbs ? 'off' : 'on') }}><PanelLeft /></button>
         <input className="number" aria-label="Page" value={at} onFocus={(e) => e.target.select()} onChange={(e) => { const n = Number(e.target.value); if (n) go(n) }} /><small>of {doc.count}</small>
-        <button className="icon" aria-label="Smaller" onClick={() => setZoom((z) => Math.max(0.5, z / 1.25))}><ZoomOut /></button><button className="flat" title="Fit the width" onClick={() => setZoom(1)}>{Math.round(zoom * 100)}%</button><button className="icon" aria-label="Larger" onClick={() => setZoom((z) => Math.min(4, z * 1.25))}><ZoomIn /></button>
+        <button className="icon" aria-label="Smaller" onClick={() => setZoom((z) => Math.max(0.5, z / 1.25))}><ZoomOut /></button><Button className="flat" title="Fit the width" onClick={() => setZoom(1)}>{Math.round(zoom * 100)}%</Button><button className="icon" aria-label="Larger" onClick={() => setZoom((z) => Math.min(4, z * 1.25))}><ZoomIn /></button>
         <span className="grow" /><input type="search" aria-label="Find in the PDF" placeholder="Find" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') next(e.shiftKey ? -1 : 1) }} />
         {word.length > 1 && <><small>{hits.length ? `on ${hits.length} page${hits.length > 1 ? 's' : ''}` : 'Nothing found'}</small><button className="icon" aria-label="Previous page with it" onClick={() => next(-1)}><ArrowUp /></button><button className="icon" aria-label="Next page with it" onClick={() => next(1)}><ArrowDown /></button></>}
       </div>

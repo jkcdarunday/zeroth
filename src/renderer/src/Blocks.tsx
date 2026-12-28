@@ -1,6 +1,7 @@
 import { Copy, Download, Maximize2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { api } from './api'
+import { Button } from './Button'
 import { copyPicture, savePicture, view } from './Viewer'
 
 let count = 0
@@ -24,7 +25,7 @@ export function Diagram({ text }: { text: string }) {
   }, [text])
   return (
     <figure className="block">
-      <figcaption><span className="grow">Diagram{problem && ' (cannot be drawn)'}</span>{image && <><button className="icon" aria-label="Look at it closely" title="Look at it closely" onClick={() => view([{ src: image.src, name: 'Diagram' }])}><Maximize2 /></button><button className="icon" aria-label="Copy as a picture" title="Copy as a picture" onClick={() => void copyPicture(image.src)}><Copy /></button><button className="icon" aria-label="Save the drawing" title="Save" onClick={() => void savePicture({ src: image.src, name: 'diagram' })}><Download /></button></>}{!problem && <button onClick={() => setSource(!source)}>{source ? 'Drawing' : 'Source'}</button>}</figcaption>
+      <figcaption><span className="grow">Diagram{problem && ' (cannot be drawn)'}</span>{image && <><button className="icon" aria-label="Look at it closely" title="Look at it closely" onClick={() => view([{ src: image.src, name: 'Diagram' }])}><Maximize2 /></button><button className="icon" aria-label="Copy as a picture" title="Copy as a picture" onClick={() => void copyPicture(image.src)}><Copy /></button><button className="icon" aria-label="Save the drawing" title="Save" onClick={() => void savePicture({ src: image.src, name: 'diagram' })}><Download /></button></>}{!problem && <Button onClick={() => setSource(!source)}>{source ? 'Drawing' : 'Source'}</Button>}</figcaption>
       {problem || source ? <pre title={problem}><code>{text}</code></pre> : image && <div className="drawing"><img src={image.src} width={image.width} alt="Diagram" onClick={() => view([{ src: image.src, name: 'Diagram' }])} /></div>}
     </figure>
   )
@@ -63,7 +64,7 @@ export function PageBlock({ html, open }: { html: string; open?: boolean }) {
   const [shown, setShown] = useState(!!open)
   return (
     <figure className={`block ${open && shown ? 'live' : ''}`}>
-      <figcaption><span className="grow">{open ? 'Interactive' : 'Page'}</span><button onClick={() => setShown(!shown)}>{shown ? 'Source' : 'Show page'}</button></figcaption>
+      <figcaption><span className="grow">{open ? 'Interactive' : 'Page'}</span><Button onClick={() => setShown(!shown)}>{shown ? 'Source' : 'Show page'}</Button></figcaption>
       {shown ? <PageFrame html={html} fit={open} /> : <pre><code>{html}</code></pre>}
     </figure>
   )

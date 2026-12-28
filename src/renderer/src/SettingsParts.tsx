@@ -1,5 +1,6 @@
 import { type ReactNode, createContext, use, useEffect, useId, useRef, useState } from 'react'
 import type { Settings } from '../../shared/types'
+import { Button } from './Button'
 import { comboOf } from './shortcuts'
 
 export interface PageProps { draft: Settings; /** Applies at once. */ set(patch: Partial<Settings>): void }
@@ -36,7 +37,7 @@ export function Pick<T extends string | number>({ value, options, onChange, labe
 /** A few choices side by side. */
 export function Segments<T extends string>({ value, options, onChange }: { value: T; options: [T, string][]; onChange(v: T): void }) {
   const { id } = useRow()
-  return <div className="segments" role="radiogroup" id={id} aria-labelledby={id}>{options.map(([v, name]) => <button type="button" key={v} role="radio" aria-checked={v === value} className={v === value ? 'on' : ''} onClick={() => onChange(v)}>{name}</button>)}</div>
+  return <div className="segments" role="radiogroup" id={id} aria-labelledby={id}>{options.map(([v, name]) => <Button type="button" key={v} role="radio" aria-checked={v === value} className={v === value ? 'on' : ''} onClick={() => onChange(v)}>{name}</Button>)}</div>
 }
 /** Takes effect when the user is done with it: on Enter, or when the field is left. */
 export function Text({ value, placeholder, onChange, lines, label, secret, choices }: { value: string; choices?: { value: string; label: string }[]; placeholder?: string; onChange(v: string): void; lines?: number; label?: string; secret?: boolean }) {
@@ -70,7 +71,7 @@ export function GlobalKeys({ value, onChange }: { value: string; onChange(v: str
 }
 /** A folder to choose, or the usual one. */
 export function FolderPick({ value, usual, onPick, onChange }: { value: string; usual: string; onPick(): Promise<string | undefined>; onChange(v: string): void }) {
-  return <><code className="path" title={value}>{value || usual}</code>{value && <button type="button" onClick={() => onChange('')}>Reset</button>}<button type="button" onClick={() => void onPick().then((f) => { if (f) onChange(f) })}>Change</button></>
+  return <><code className="path" title={value}>{value || usual}</code>{value && <Button type="button" onClick={() => onChange('')}>Reset</Button>}<Button type="button" onClick={() => void onPick().then((f) => { if (f) onChange(f) })}>Change</Button></>
 }
 
 /** A window over the settings, for things with a list of their own. */
@@ -82,7 +83,7 @@ export function Sheet({ title, note, wide, onClose, children, actions }: { title
       <div ref={box} tabIndex={-1} className={`dialog sheet ${wide ? 'wide' : ''}`} role="dialog" aria-label={title}>
         <header><h1>{title}</h1>{note && <small>{note}</small>}</header>
         <div className="sheet-body">{children}</div>
-        <footer>{actions}<button type="button" onClick={onClose}>Close</button></footer>
+        <footer>{actions}<Button type="button" onClick={onClose}>Close</Button></footer>
       </div>
     </div>
   )

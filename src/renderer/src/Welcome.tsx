@@ -4,6 +4,7 @@ import type { ExtensionInfo, ImportItem, Settings, ShippedExtension } from '../.
 import { Mark } from './Mark'
 import type { ModelsByProvider } from './App'
 import { api } from './api'
+import { Button } from './Button'
 import { AddByAddress, FoundServers } from './FoundServers'
 import { manageModels } from './Pickers'
 import { Coming, RunHere } from './RunHere'
@@ -46,17 +47,17 @@ export function Welcome({ settings, models, extensions, shipped, away, onSave, o
         <div className="own-servers" role="group" aria-label="Your own servers">
           {servers.map((p) => <div key={p.id} className="row"><Check className="good" /><span className="grow"><strong translate="no">{p.name}</strong><small>{`${models[p.id]!.models.length} model${models[p.id]!.models.length > 1 ? 's' : ''}`}</small></span></div>)}
           <FoundServers key={looks} plain {...{ models, extensions }} providers={settings.providers} onSave={(providers) => void onSave({ providers }).then(onReload, onError)} onReload={onReload} />
-          <p><span>Do you run a model server yourself?</span> <button className="link" onClick={() => { onReload(); setLooks(looks + 1) }}>Look again</button> <button className="link" aria-expanded={typing} onClick={() => setTyping(!typing)}>Enter its address</button></p>
+          <p><span>Do you run a model server yourself?</span> <Button kind="link" onClick={() => { onReload(); setLooks(looks + 1) }}>Look again</Button> <Button kind="link" aria-expanded={typing} onClick={() => setTyping(!typing)}>Enter its address</Button></p>
           {typing && <AddByAddress {...{ extensions }} providers={settings.providers} onSave={(providers) => void onSave({ providers }).then(() => { setTyping(false); onReload() }, onError)} />}</div>
       </>}
       {at === 'Your setup' && <><h1>Bring your setup along</h1><p>Instructions, skills, agents, projects, notes and threads of other agents on this computer are copied. Nothing there is changed.</p>
-        {!items ? <small>Looking…</small> : !sources.length ? <small>{said || 'Nothing of Claude Code, Codex or Cursor was found on this computer.'}</small> : <div className="found-servers">{sources.map((s) => <div key={s} className="row"><span className="grow"><strong>{s}</strong><small>{calm.filter((i) => i.source === s).length} things</small></span><button disabled={busy} onClick={() => void bring(s)}>Bring over</button></div>)}{said && <small role="status">{said}</small>}</div>}</>}
+        {!items ? <small>Looking…</small> : !sources.length ? <small>{said || 'Nothing of Claude Code, Codex or Cursor was found on this computer.'}</small> : <div className="found-servers">{sources.map((s) => <div key={s} className="row"><span className="grow"><strong>{s}</strong><small>{calm.filter((i) => i.source === s).length} things</small></span><Button disabled={busy} onClick={() => void bring(s)}>Bring over</Button></div>)}{said && <small role="status">{said}</small>}</div>}</>}
       {at === 'First task' && <><h1>What shall we start with?</h1>
         <div className="welcome-cards list">{TASKS[settings.layout].map(([name, text]) => <button key={name} onClick={() => done(() => onFolder(text))}><strong>{name}</strong><small>{text}</small></button>)}</div>
-        <div className="row"><button onClick={() => done(() => onFolder())}>Open a folder</button><button onClick={() => done(() => onChat())}>Just chat</button></div></>}
+        <div className="row"><Button onClick={() => done(() => onFolder())}>Open a folder</Button><Button onClick={() => done(() => onChat())}>Just chat</Button></div></>}
       </div>
       {place > 1 && <Coming settings={settings} onChoose={() => setAt('Your models')} />}
-      <footer className="row"><button className="flat" onClick={() => done()}>Skip</button><span className="grow" />{place > 0 && <button onClick={() => setAt(steps[place - 1]!)}>Back</button>}{place < steps.length - 1 && <button className="primary" onClick={() => setAt(steps[place + 1]!)}>Continue</button>}</footer>
+      <footer className="row"><Button className="flat" onClick={() => done()}>Skip</Button><span className="grow" />{place > 0 && <Button onClick={() => setAt(steps[place - 1]!)}>Back</Button>}{place < steps.length - 1 && <Button kind="primary" onClick={() => setAt(steps[place + 1]!)}>Continue</Button>}</footer>
     </div>
   )
 }

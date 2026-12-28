@@ -51,19 +51,19 @@ export function ModelPicker({ thread, models, onPick }: { thread: Thread; models
       ...(isRemote || inEditor ? [] : ['-' as const, ...(all.length && !servers.some((s) => s.kind === 'qvac') ? [{ label: 'Run models with QVAC', note: 'Inside Zeroth, without a server', icon: <Box />, run: () => manageModels() }] : []), { label: 'Manage models', icon: <Box />, run: () => manageModels() }]),
     ]
   }
-  return <MenuButton className="flat model" label="Model" onOpen={() => window.dispatchEvent(new Event(LOOK_AGAIN))} title={thread.model?.model ?? 'Pick a model'} search={all.length > 6 ? 'Find a model' : undefined} items={items}><span translate="no">{thread.model ? chosen?.info.name ?? short(thread.model.model) : 'Pick a model'}</span><ChevronDown /></MenuButton>
+  return <MenuButton arrow className="flat model" label="Model" onOpen={() => window.dispatchEvent(new Event(LOOK_AGAIN))} title={thread.model?.model ?? 'Pick a model'} search={all.length > 6 ? 'Find a model' : undefined} items={items}><span translate="no">{thread.model ? chosen?.info.name ?? short(thread.model.model) : 'Pick a model'}</span></MenuButton>
 }
 
 export function EffortPicker({ thread, onPick }: { thread: Thread; onPick(e: ReasoningEffort): void }) {
   const { efforts } = useContext(LookContext)
-  return <MenuButton className="flat effort code-only" label="Reasoning effort" title="How much the model thinks" items={() => (Object.entries(EFFORTS) as [ReasoningEffort, string][]).filter(([k]) => efforts.includes(k) || k === thread.effort).map(([k, label]) => ({ label, on: k === thread.effort, run: () => onPick(k) }))}><span>{EFFORTS[thread.effort]}</span><ChevronDown /></MenuButton>
+  return <MenuButton arrow className="flat effort code-only" label="Reasoning effort" title="How much the model thinks" items={() => (Object.entries(EFFORTS) as [ReasoningEffort, string][]).filter(([k]) => efforts.includes(k) || k === thread.effort).map(([k, label]) => ({ label, on: k === thread.effort, run: () => onPick(k) }))}><span>{EFFORTS[thread.effort]}</span></MenuButton>
 }
 
 export function ModePicker({ thread, onPick }: { thread: Thread; onPick(m: ApprovalMode, profile?: string): void }) {
   const { fullAccess, modesOff, profiles, lockdown, contained } = useContext(LookContext), own = profiles.find((p) => p.id === thread.profile), full = thread.approvalMode === 'full'
   if (lockdown) return <span className="flat permission locked" title="Lockdown is on in the settings: the agent only reads"><Lock />Lockdown</span>
-  return <MenuButton className={`flat permission ${full ? 'danger' : ''}`} label="Permissions" title="What the agent may do without asking" items={() => [...(Object.entries(MODES) as [ApprovalMode, string][]).filter(([k]) => k === thread.approvalMode || (!modesOff.includes(k) && (k !== 'full' || fullAccess))).map(([k, label]) => ({
+  return <MenuButton icon={full ? <LockOpen /> : <Lock />} arrow className={`flat permission ${full ? 'danger' : ''}`} label="Permissions" title="What the agent may do without asking" items={() => [...(Object.entries(MODES) as [ApprovalMode, string][]).filter(([k]) => k === thread.approvalMode || (!modesOff.includes(k) && (k !== 'full' || fullAccess))).map(([k, label]) => ({
     label, note: contained && k === 'full' ? 'No questions in the container; leaving it asks' : MODE_NOTES[k], on: !own && k === thread.approvalMode, bad: k === 'full',
     run: () => { if (k !== 'full' || full || contained || localStorage.getItem('full-access-known') === 'yes' || confirm('With full access the agent runs commands and changes files anywhere on this computer without asking and without a sandbox. Something it reads on the web or in a file could lead it astray. Go on?')) { if (k === 'full' && !contained) localStorage.setItem('full-access-known', 'yes'); onPick(k) } },
-  })), ...(profiles.length ? [{ title: 'Your profiles' }, ...profiles.map((p) => ({ label: p.name, own: true, note: `${MODES[p.mode]}; ${NETS[p.net].toLowerCase()}`, on: p === own, run: () => onPick(p.mode, p.id) }))] : [])]}>{full ? <LockOpen /> : <Lock />}{own ? <span translate="no">{own.name}</span> : <span>{MODES[thread.approvalMode]}</span>}<ChevronDown /></MenuButton>
+  })), ...(profiles.length ? [{ title: 'Your profiles' }, ...profiles.map((p) => ({ label: p.name, own: true, note: `${MODES[p.mode]}; ${NETS[p.net].toLowerCase()}`, on: p === own, run: () => onPick(p.mode, p.id) }))] : [])]}>{own ? <span translate="no">{own.name}</span> : <span>{MODES[thread.approvalMode]}</span>}</MenuButton>
 }

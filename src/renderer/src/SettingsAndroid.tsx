@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { type AndroidSettings, type AndroidState, type AndroidSystem, SCREENS } from '../../shared/android'
 import { Num, type PageProps, Pick, Row, Section, Switch, Text } from './SettingsParts'
 import { api, bridge } from './api'
+import { Button } from './Button'
 
 const LANGUAGES = [['en-US', 'English'], ['de-DE', 'Deutsch'], ['fr-FR', 'Français'], ['es-ES', 'Español'], ['pt-BR', 'Português'], ['ja-JP', '日本語'], ['ko-KR', '한국어'], ['zh-CN', '简体中文'], ['ar-EG', 'العربية'], ['hi-IN', 'हिन्दी']].map(([value, label]) => ({ value: value!, label: label! }))
 const gb = (n: number) => `${(n / 1e9).toFixed(1)} GB`
@@ -25,7 +26,7 @@ export function AndroidPage({ draft, set }: PageProps) {
     <>
       {state?.problem && <div className="warning"><p>{state.problem.text}</p></div>}
       {problem && <div className="warning" role="alert"><p>{problem}</p></div>}
-      {state?.outdated && up && <div className="notice"><span>Some of what you changed needs a new start of the phone. What is on it stays.</span><button type="button" disabled={busy} onClick={again}>{busy ? 'Starting…' : 'Start it again'}</button></div>}
+      {state?.outdated && up && <div className="notice"><span>Some of what you changed needs a new start of the phone. What is on it stays.</span><Button type="button" disabled={busy} onClick={again}>{busy ? 'Starting…' : 'Start it again'}</Button></div>}
       <Section title="The agent">
         <Row label="Let the agent use the phone" note="It asks before it uses an app for the first time in a thread, and before it installs one"><Switch on={!!a.on} disabled={!state?.ready} onChange={(on) => put({ on })} /></Row>
         <Row label="Shell of the phone" note="For testing apps. A shell reaches every app on the phone, so it asks for that separately in each thread."><Switch on={a.shell} onChange={(shell) => put({ shell })} /></Row>
@@ -56,8 +57,8 @@ export function AndroidPage({ draft, set }: PageProps) {
         <Row below label="More arguments for the emulator" note="As in a terminal, such as -http-proxy or -dns-server"><Text value={a.args} placeholder="-dns-server 9.9.9.9" onChange={(args) => put({ args })} /></Row>
       </Section>
       {state?.ready && <Section title="Remove"><Row label="Reset or remove" note={state.kit!.own ? state.kit!.image : 'The Android SDK that it uses was here before and stays'}>
-        <button type="button" onClick={() => remove('phone', 'Delete everything on this phone, and begin with a new one?')}>Reset the phone</button>
-        {state.kit!.own && <><button type="button" onClick={() => remove('system', 'Delete this version of Android and its phone?')}>Remove this version</button><button type="button" onClick={() => remove('all', 'Delete all phones, and everything that was fetched from Google?')}>Remove Android</button></>}
+        <Button type="button" onClick={() => remove('phone', 'Delete everything on this phone, and begin with a new one?')}>Reset the phone</Button>
+        {state.kit!.own && <><Button type="button" onClick={() => remove('system', 'Delete this version of Android and its phone?')}>Remove this version</Button><Button type="button" onClick={() => remove('all', 'Delete all phones, and everything that was fetched from Google?')}>Remove Android</Button></>}
       </Row></Section>}
     </>
   )

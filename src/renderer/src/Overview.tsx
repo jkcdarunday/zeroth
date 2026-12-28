@@ -4,6 +4,7 @@ import type { Changes } from '../../shared/api'
 import type { ScheduledTask, TerminalInfo, Thread, ThreadMeta } from '../../shared/types'
 import { GoalTime } from './StatusLine'
 import { api } from './api'
+import { Button } from './Button'
 import type { PaneKind } from './panel'
 import { folderName } from './places'
 
@@ -34,7 +35,7 @@ export function Overview({ thread, running: busy, children, terminals, tasks, on
       {thread.goal && section('Goal', [<p key="goal"><Target /><span>{thread.goal.condition} <small>({{ active: 'working on it', paused: 'paused', met: 'met', exhausted: 'stopped' }[thread.goal.status]}) <GoalTime goal={thread.goal} /></small></span></p>])}
       {thread.planDoc && section('Plan', [row('plan', <ListChecks />, 'Read the plan', thread.planDoc.status === 'waiting' ? 'waiting for you' : 'approved', () => onShow('plan'), thread.planDoc.status === 'waiting' ? 'waiting' : '')])}
       {section(`Steps, ${done} of ${thread.plan.length} done`, thread.plan.map((s, i) => <p key={i} className={`step ${s.status}`}><span>{{ completed: '✓', in_progress: '›', pending: '·' }[s.status]}</span>{s.step}</p>))}
-      {thread.role && section('Works as', [<p key="role"><Bot /><span className="grow" translate="no">{thread.role}</span><button className="plain" disabled={busy} onClick={() => void api.setRole(thread.id)}>End</button></p>])}
+      {thread.role && section('Works as', [<p key="role"><Bot /><span className="grow" translate="no">{thread.role}</span><Button kind="plain" disabled={busy} onClick={() => void api.setRole(thread.id)}>End</Button></p>])}
       {section('Subagents', [...agents.map(({ meta, running }) => <div key={meta.id} className="two">{row(meta.id, <Bot />, meta.title, running ? 'working' : 'finished', () => onThread(meta.id), running ? 'running' : '')}{running && <button className="icon" aria-label={`Stop ${meta.title}`} title="Stop" onClick={() => void api.stop(meta.id)}><Square /></button>}</div>), ...(thread.board?.length ? [row('board', <Megaphone />, 'Board', `${thread.board.length} notes`, () => onShow('board'))] : [])])}
       {section('Side chats', sides.map(({ meta, running }) => row(meta.id, <MessageCircle />, meta.title, '', () => onShow('side', meta.id), running ? 'running' : '')))}
       {section('Terminals', terminals.map((t) => row(t.id, <SquareTerminal />, t.name, t.exitCode === undefined ? 'running' : `ended (${t.exitCode})`, () => onShow('terminal', t.id), t.exitCode === undefined ? 'live' : '')))}

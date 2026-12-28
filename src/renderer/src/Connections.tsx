@@ -4,6 +4,7 @@ import { renderSVG } from 'uqr'
 import type { HostInfo, RemoteInfo } from '../../shared/api'
 import type { DeviceRight, Settings } from '../../shared/types'
 import { api } from './api'
+import { Button } from './Button'
 import { Channels } from './Channels'
 import { Num, type PageProps, Pick, Row, Section, Switch, Text } from './SettingsParts'
 
@@ -26,18 +27,18 @@ export function Connections({ draft, set, saved, hosts }: PageProps & { saved: S
   const add = () => { const n = name.trim(); if (n && !draft.sshHosts.includes(n)) set({ sshHosts: [...draft.sshHosts, n] }); setName(''); setAdding(false) }
   return (
     <>
-      <Section title="Projects on other computers" note={<>The agent works there, over SSH, while the models stay on your servers. It needs Node.js 22 or newer there. Work goes on when the connection is lost, and waits when it needs a model. Linux inside Windows (WSL) is added the same way, as <code>wsl:Ubuntu</code>.</>} actions={<button type="button" onClick={() => setAdding(!adding)}>Add</button>}>
+      <Section title="Projects on other computers" note={<>The agent works there, over SSH, while the models stay on your servers. It needs Node.js 22 or newer there. Work goes on when the connection is lost, and waits when it needs a model. Linux inside Windows (WSL) is added the same way, as <code>wsl:Ubuntu</code>.</>} actions={<Button type="button" onClick={() => setAdding(!adding)}>Add</Button>}>
         {adding && <form className="row" onSubmit={(e) => { e.preventDefault(); add() }}>
           <input autoFocus className="grow" aria-label="SSH name" list="ssh-aliases" placeholder="Name from your SSH configuration, user@host or wsl:name" value={name} onChange={(e) => setName(e.target.value)} />
           <datalist id="ssh-aliases">{aliases.filter((a) => !draft.sshHosts.includes(a)).map((a) => <option key={a} value={a} />)}</datalist>
-          <button className="primary">Add computer</button></form>}
+          <Button kind="primary">Add computer</Button></form>}
         {!draft.sshHosts.length && <small className="nothing">None yet.</small>}
         {draft.sshHosts.map((h) => {
           const now = hosts.find((x) => x.name === h)
           return <Row key={h} label={<span translate="no">{h}</span>} bad={!!now?.error} note={now?.error}>
             <span className={`state ${now?.status === 'on' ? 'on' : now?.error ? 'off' : ''}`}>{now?.status === 'on' ? `Connected${now.sandbox ? '' : ', without a sandbox for commands'}` : now?.status === 'connecting' ? 'Connecting…' : 'Not connected'}</span>
-            {now && now.status !== 'connecting' && <button type="button" onClick={() => (now.status === 'on' ? api.disconnectHost(h) : api.connectHost(h)).catch(() => {})}>{now.status === 'on' ? 'Disconnect' : 'Connect'}</button>}
-            {!h.startsWith('wsl:') && <button type="button" title={`Copies “ssh ${h}”`} onClick={() => void navigator.clipboard.writeText(`ssh ${h}`)}>Copy command</button>}
+            {now && now.status !== 'connecting' && <Button type="button" onClick={() => (now.status === 'on' ? api.disconnectHost(h) : api.connectHost(h)).catch(() => {})}>{now.status === 'on' ? 'Disconnect' : 'Connect'}</Button>}
+            {!h.startsWith('wsl:') && <Button type="button" title={`Copies “ssh ${h}”`} onClick={() => void navigator.clipboard.writeText(`ssh ${h}`)}>Copy command</Button>}
             <button type="button" className="icon" aria-label={`Remove ${h}`} onClick={() => set({ sshHosts: draft.sshHosts.filter((x) => x !== h) })}><Trash2 /></button></Row>
         })}
         {hosts.filter((h) => h.status === 'on' && !h.name.startsWith('wsl:')).map((h) => <Ports key={h.name} host={h} />)}
@@ -54,11 +55,11 @@ export function Connections({ draft, set, saved, hosts }: PageProps & { saved: S
           {info?.error && <p className="bad">{info.error}</p>}
           {info?.running && (link
             ? <div className="pair"><div className="qr" role="img" aria-label="Pairing code" dangerouslySetInnerHTML={{ __html: renderSVG(link.url) }} /><div><p>Scan this with the device, or open the link there. It works once, for five minutes.</p><code>{link.url}</code></div></div>
-            : <Row label="Another device" note="Shows a code to scan"><button type="button" onClick={() => api.pairDevice().then(setLink, fail)}>Pair a device</button></Row>)}
+            : <Row label="Another device" note="Shows a code to scan"><Button type="button" onClick={() => api.pairDevice().then(setLink, fail)}>Pair a device</Button></Row>)}
         </>}
       </Section>
       {rc.on && <Section title="What devices may do" note="Beside following threads and talking to agents. Settings and full access stay on this computer.">{RIGHTS.map(([k, label, note]) => <Row key={k} label={label} note={note}><Switch on={rc.may.includes(k)} onChange={(on) => set({ remoteControl: { ...rc, may: on ? [...rc.may, k] : rc.may.filter((x) => x !== k) } })} /></Row>)}</Section>}
-      {!!saved.devices.length && <Section title="Paired devices">{saved.devices.map((d) => <Row key={d.id} label={<span translate="no">{d.name}</span>} note={`Paired ${new Date(d.added).toLocaleDateString()}`}><button type="button" onClick={() => api.removeDevice(d.id).catch(fail)}>Remove</button></Row>)}</Section>}
+      {!!saved.devices.length && <Section title="Paired devices">{saved.devices.map((d) => <Row key={d.id} label={<span translate="no">{d.name}</span>} note={`Paired ${new Date(d.added).toLocaleDateString()}`}><Button type="button" onClick={() => api.removeDevice(d.id).catch(fail)}>Remove</Button></Row>)}</Section>}
       <Channels draft={draft} set={set} />
       {problem && <p className="bad">{problem}</p>}
     </>
@@ -69,6 +70,6 @@ export function Connections({ draft, set, saved, hosts }: PageProps & { saved: S
 function Ports({ host }: { host: HostInfo }) {
   const [port, setPort] = useState(''), [problem, setProblem] = useState<string>()
   return <Row label={`Ports of ${host.name}`} bad={!!problem} note={problem ?? 'A server there opens here as localhost. Links to localhost in its threads do this by themselves.'}>
-    {(host.ports ?? []).map((p) => <button type="button" key={p.port} title="Close it" onClick={() => void api.closePort(host.name, p.port)}>{p.port === p.local ? p.port : `${p.port} → ${p.local}`} ×</button>)}
+    {(host.ports ?? []).map((p) => <Button type="button" key={p.port} title="Close it" onClick={() => void api.closePort(host.name, p.port)}>{p.port === p.local ? p.port : `${p.port} → ${p.local}`} ×</Button>)}
     <input aria-label={`Port of ${host.name}`} inputMode="numeric" placeholder="8000" value={port} onChange={(e) => setPort(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && port) { e.preventDefault(); setProblem(undefined); api.forwardPort(host.name, Number(port)).then(() => setPort(''), (x: Error) => setProblem(x.message)) } }} /></Row>
 }

@@ -4,6 +4,7 @@ import { SEVERITIES, type ScanRequest, type SecurityFinding, type SecurityFormat
 import type { ScheduledTask } from '../../shared/types'
 import { Place } from './Place'
 import { api, bridge } from './api'
+import { Button } from './Button'
 import { MenuButton } from './Menu'
 import { folderName, hostName, isFull } from './places'
 import { Markdown } from './Timeline'
@@ -32,11 +33,11 @@ export function Security({ projects, onOpen, onTask, onClose }: { projects: stri
     <Place label="Security" className="pulls security" onClose={onClose}>
         <div className="list">
           <select aria-label="Project" value={project} onChange={(e) => setProject(e.target.value)}>{projects.map((p) => <option key={p} value={p}>{folderName(p)}{hostName(p) ? ` (${hostName(p)})` : ''}</option>)}</select>
-          <div className="segments" role="tablist">{([['findings', `Findings${all.filter((f) => f.status === 'open').length ? ` ${all.filter((f) => f.status === 'open').length}` : ''}`], ['scans', 'Scans'], ['model', 'Threat model']] as const).map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
-          <button className="primary" disabled={!project} onClick={() => setAsking(!asking)}><ShieldCheck />New scan</button>
+          <div className="segments" role="tablist">{([['findings', `Findings${all.filter((f) => f.status === 'open').length ? ` ${all.filter((f) => f.status === 'open').length}` : ''}`], ['scans', 'Scans'], ['model', 'Threat model']] as const).map(([k, l]) => <Button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</Button>)}</div>
+          <Button icon={<ShieldCheck />} kind="primary" disabled={!project} onClick={() => setAsking(!asking)}>New scan</Button>
           {tab === 'findings' && <>
             <input type="search" aria-label="Find a finding" placeholder="Find" value={query} onChange={(e) => setQuery(e.target.value)} />
-            <div className="chips">{(['open', 'closed', 'all'] as const).map((k) => <button key={k} aria-pressed={show === k} onClick={() => setShow(k)}>{{ open: 'Open', closed: 'Closed', all: 'All' }[k]}</button>)}</div>
+            <div className="chips">{(['open', 'closed', 'all'] as const).map((k) => <Button key={k} aria-pressed={show === k} onClick={() => setShow(k)}>{{ open: 'Open', closed: 'Closed', all: 'All' }[k]}</Button>)}</div>
             {!list.length && <p className="hint">{all.length ? 'Nothing fits.' : 'Nothing found yet. Start a scan, or read in the results of another tool.'}</p>}
             {list.map((f) => <button key={f.id} className={`pull ${f.id === chosen ? 'on' : ''}`} onClick={() => setChosen(f.id)}>
               <span><input type="checkbox" aria-label={`Mark ${f.title}`} checked={marked.includes(f.id)} onClick={(e) => e.stopPropagation()} onChange={(e) => setMarked(e.target.checked ? [...marked, f.id] : marked.filter((x) => x !== f.id))} /> {f.title}</span>
@@ -59,9 +60,9 @@ export function Security({ projects, onOpen, onTask, onClose }: { projects: stri
             <label className="field"><span>Report down to</span><select value={least} onChange={(e) => setLeast(e.target.value as Severity)}>{SEVERITIES.map((s) => <option key={s} value={s}>{s}</option>)}</select></label>
             <label>What the agent should know<textarea rows={3} value={context} onChange={(e) => setContext(e.target.value)} placeholder="Where it runs, who uses it, what you worry about" /></label>
             <small>The agent only reads. It works in a thread that you can follow and stop.</small>
-            <footer><button type="button" onClick={() => setAsking(false)}>Cancel</button><button className="primary">Start</button></footer>
+            <footer><Button type="button" onClick={() => setAsking(false)}>Cancel</Button><Button kind="primary">Start</Button></footer>
           </form>
-          : tab === 'model' ? <div className="scan-form"><textarea aria-label="Threat model" rows={24} value={model ?? state?.threatModel ?? ''} placeholder="The first scan writes one. You can also write it yourself." onChange={(e) => setModel(e.target.value)} />{model !== undefined && model !== state?.threatModel && <footer><button className="primary" onClick={() => { act(api.securityChange(project, { type: 'threat-model', text: model }), 'Saved.'); setModel(undefined) }}>Save</button></footer>}</div>
+          : tab === 'model' ? <div className="scan-form"><textarea aria-label="Threat model" rows={24} value={model ?? state?.threatModel ?? ''} placeholder="The first scan writes one. You can also write it yourself." onChange={(e) => setModel(e.target.value)} />{model !== undefined && model !== state?.threatModel && <footer><Button kind="primary" onClick={() => { act(api.securityChange(project, { type: 'threat-model', text: model }), 'Saved.'); setModel(undefined) }}>Save</Button></footer>}</div>
           : marked.length > 1 ? <Actions n={marked.length} open onCheck={() => act(api.securityWork(project, marked, 'check').then(([t]) => { onOpen(t!.id); onClose() }))} onFix={() => act(api.securityWork(project, marked, 'fix'), `${Math.min(10, marked.length)} threads work on it, each in a copy of its own.`)} onStatus={close} />
           : one ? <article>
             <h1>{one.title}</h1>
@@ -69,8 +70,8 @@ export function Security({ projects, onOpen, onTask, onClose }: { projects: stri
             {one.verdict && <p className={`notice ${one.verdict.is}`}><b>{VERDICT[one.verdict.is]}.</b> {one.verdict.reason}</p>}
             <Markdown text={`${one.description}\n\n${one.evidence ? `### Evidence\n\n${one.evidence}\n\n` : ''}${one.fix ? `### Fix\n\n${one.fix}` : ''}`} />
             <Actions n={1} open={one.status === 'open'} onCheck={() => act(api.securityWork(project, [one.id], 'check').then(([t]) => { onOpen(t!.id); onClose() }))} onFix={() => act(api.securityWork(project, [one.id], 'fix').then(([t]) => { onOpen(t!.id); onClose() }))} onStatus={close}>
-              {one.fixThread && <button onClick={() => { onOpen(one.fixThread!); onClose() }}>Show the fix</button>}
-              {one.issue ? <a href={one.issue}>Its issue</a> : <button onClick={() => { if (window.confirm('Open an issue with this finding in the project’s repository? Everyone who can see the repository can read it.')) act(api.securityIssue(project, one.id), 'The issue is open.') }}>Open an issue</button>}
+              {one.fixThread && <Button onClick={() => { onOpen(one.fixThread!); onClose() }}>Show the fix</Button>}
+              {one.issue ? <a href={one.issue}>Its issue</a> : <Button onClick={() => { if (window.confirm('Open an issue with this finding in the project’s repository? Everyone who can see the repository can read it.')) act(api.securityIssue(project, one.id), 'The issue is open.') }}>Open an issue</Button>}
             </Actions>
           </article> : <p className="hint pick-one">Pick a finding to see it here.</p>}
         </div>
@@ -79,6 +80,6 @@ export function Security({ projects, onOpen, onTask, onClose }: { projects: stri
 }
 function Actions({ n, open, onCheck, onFix, onStatus, children }: { n: number; open: boolean; onCheck(): void; onFix(): void; onStatus(s: SecurityFinding['status']): void; children?: React.ReactNode }) {
   return <div className="row acts">{n > 1 && <b>{n} marked</b>}
-    <button className="primary" onClick={onFix}>Fix in a copy</button><button onClick={onCheck}>Check</button>
-    {open ? <MenuButton label="Close as" items={() => (['fixed', 'false-positive', 'accepted'] as const).map((s) => ({ label: STATUS[s], run: () => onStatus(s) }))}>Close as…</MenuButton> : <button onClick={() => onStatus('open')}>Open again</button>}{children}</div>
+    <Button kind="primary" onClick={onFix}>Fix in a copy</Button><Button onClick={onCheck}>Check</Button>
+    {open ? <MenuButton label="Close as" items={() => (['fixed', 'false-positive', 'accepted'] as const).map((s) => ({ label: STATUS[s], run: () => onStatus(s) }))}>Close as…</MenuButton> : <Button onClick={() => onStatus('open')}>Open again</Button>}{children}</div>
 }

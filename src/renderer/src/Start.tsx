@@ -5,6 +5,7 @@ import type { HostInfo, RepoInfo } from '../../shared/api'
 import type { ContainerChoice, Settings, Thread } from '../../shared/types'
 import { ContainerRows } from './ContainerParts'
 import { api, isRemote } from './api'
+import { Button } from './Button'
 import { MenuButton, type MenuEntry } from './Menu'
 import { hostName, isFull, projectName } from './places'
 import { type Doings, computerChoices, projectChoices } from './threadMenu'
@@ -12,9 +13,9 @@ import { type Doings, computerChoices, projectChoices } from './threadMenu'
 interface Where { thread: Thread; doings: Doings; hosts: HostInfo[]; /** Lets the user name a folder on a computer. */ onOther(host?: string): void; /** Starts there instead, with what was typed. */ onMove(project: string): void }
 
 /** The name of the project in the question at the start, which is also how to choose another. */
-export function ProjectPicker({ thread, doings: d, onOther, onMove, children, className }: Omit<Where, 'hosts'> & { children: ReactNode; className?: string }) {
+export function ProjectPicker({ thread, doings: d, onOther, onMove, icon, children, className }: Omit<Where, 'hosts'> & { icon?: ReactNode; children: ReactNode; className?: string }) {
   const host = hostName(thread.project), items = () => projectChoices(d, thread.loose ? '' : thread.project, host, onMove, () => onOther(host))
-  return <MenuButton className={className} label="Project" title={thread.loose ? 'Choose a project' : thread.project} search={d.projects.length > 6 ? 'Find a project' : undefined} items={items}>{children}</MenuButton>
+  return <MenuButton icon={icon} className={className} label="Project" title={thread.loose ? 'Choose a project' : thread.project} search={d.projects.length > 6 ? 'Find a project' : undefined} items={items}>{children}</MenuButton>
 }
 
 /** Above the message box of a thread that has not begun: which computer, which project, and whether to work in a copy. */
@@ -36,9 +37,9 @@ export function StartStrip({ thread, doings: d, hosts, onOther, onMove }: Where)
   ] : [{ label: thread.loose ? 'A chat without a project has an empty folder of its own' : 'This folder is not a git repository, so there are no separate copies', off: true }]
   return (
     <div className="start-strip" aria-label="Where to work">
-      {on.length > 0 && <MenuButton label="Computer" items={() => computerChoices(on, host, goTo)}>{host ? <Server /> : <Laptop />}<span translate={host ? 'no' : undefined}>{host ?? 'This computer'}</span></MenuButton>}
-      <ProjectPicker thread={thread} doings={d} onOther={onOther} onMove={onMove}>{thread.loose ? <MessageCircle /> : <Folder />}<span translate={thread.loose ? undefined : 'no'}>{thread.loose ? 'No project' : projectName(d.settings, thread.project)}</span></ProjectPicker>
-      <MenuButton label="How to work" title="Work in a separate copy, and more" items={more}>{start.worktree || thread.worktree ? <><GitBranch /><span>{start.base ? `Copy of ${start.base}` : 'Separate copy'}</span></> : <Ellipsis />}</MenuButton>
+      {on.length > 0 && <MenuButton icon={host ? <Server /> : <Laptop />} label="Computer" items={() => computerChoices(on, host, goTo)}><span translate={host ? 'no' : undefined}>{host ?? 'This computer'}</span></MenuButton>}
+      <ProjectPicker icon={thread.loose ? <MessageCircle /> : <Folder />} thread={thread} doings={d} onOther={onOther} onMove={onMove}><span translate={thread.loose ? undefined : 'no'}>{thread.loose ? 'No project' : projectName(d.settings, thread.project)}</span></ProjectPicker>
+      <MenuButton icon={start.worktree || thread.worktree ? <GitBranch /> : <Ellipsis />} label="How to work" title="Work in a separate copy, and more" items={more}>{start.worktree || thread.worktree ? start.base ? `Copy of ${start.base}` : 'Separate copy' : undefined}</MenuButton>
     </div>
   )
 }
@@ -66,12 +67,12 @@ export function FolderPrompt({ host, initial = '', projects, onDone, onClose }: 
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()} onKeyDown={(e) => e.key === 'Escape' && onClose()}>
       <form className="dialog small new-project" role="dialog" aria-label="Add a project" onSubmit={(e) => { e.preventDefault(); if (full && !busy) void add() }}>
         <h1>{host ? `Add a project on ${host}` : 'Add a project'}</h1>
-        <label>Folder<div className="row"><input autoFocus value={path} onChange={(e) => setPath(e.target.value)} placeholder="/path/to/project" />{!host && !isRemote && <button type="button" onClick={async () => { const p = await api.pickFolder(); if (p) setPath(p) }}>Browse…</button>}</div></label>
-        {dirs && (host || isRemote) && <div className="dirs" role="group" aria-label="Folders there">{dirs.up && <button type="button" onClick={() => setPath(`${dirs.up!.replace(/[/\\]$/, '')}/`)}>↑ Up</button>}{dirs.names.filter((n) => n.toLowerCase().startsWith(end)).slice(0, 200).map((n) => <button type="button" key={n} translate="no" onClick={() => setPath(`${dirs.at.replace(/[/\\]$/, '')}/${n}/`)}>{n}</button>)}</div>}
+        <label>Folder<div className="row"><input autoFocus value={path} onChange={(e) => setPath(e.target.value)} placeholder="/path/to/project" />{!host && !isRemote && <Button type="button" onClick={async () => { const p = await api.pickFolder(); if (p) setPath(p) }}>Browse…</Button>}</div></label>
+        {dirs && (host || isRemote) && <div className="dirs" role="group" aria-label="Folders there">{dirs.up && <Button type="button" onClick={() => setPath(`${dirs.up!.replace(/[/\\]$/, '')}/`)}>↑ Up</Button>}{dirs.names.filter((n) => n.toLowerCase().startsWith(end)).slice(0, 200).map((n) => <Button type="button" key={n} translate="no" onClick={() => setPath(`${dirs.at.replace(/[/\\]$/, '')}/${n}/`)}>{n}</Button>)}</div>}
         <p className="hint">{there === false ? 'This folder will be made.' : repo ? `A git repository${repo.branch ? `, on ${repo.branch}` : ''}.` : repo === null ? 'Not a git repository, so changes cannot be reviewed or undone there.' : ' '}</p>
         {!isRemote && <div className="rows"><ContainerRows value={{ ...projects[folder], ...choice }} project={full ? folder : undefined} onChange={(p) => setChoice({ ...choice, ...p })} /></div>}
         {wrong && <p className="warning" role="alert">{wrong}</p>}
-        <footer><span className="grow" /><button type="button" onClick={onClose}>Cancel</button><button className="primary" disabled={!full || busy}>{there === false ? 'Make and open' : 'Open'}</button></footer>
+        <footer><span className="grow" /><Button type="button" onClick={onClose}>Cancel</Button><Button kind="primary" disabled={!full || busy}>{there === false ? 'Make and open' : 'Open'}</Button></footer>
       </form>
     </div>
   )

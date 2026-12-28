@@ -4,6 +4,7 @@ import { parseDiff } from '../../shared/diff'
 import type { Finding, LineTalk, TextFile, PullDetail, PullFilter, PullReview, PullSummary } from '../../shared/types'
 import { Place } from './Place'
 import { api } from './api'
+import { Button } from './Button'
 import { MenuButton } from './Menu'
 import { HunkView, type ReviewComment } from './Review'
 import { folderName } from './places'
@@ -93,23 +94,23 @@ function Pull({ project, number, method, pinned, onPin, onOpen, onClose }: { pin
     <div className="detail">
       <header>
         <div className="grow"><strong>{p?.title ?? 'Loading…'}</strong>{p && <small>#{p.number} by {p.author}, {p.branch} into {p.base}{p.state === 'MERGED' ? ', merged' : p.state === 'CLOSED' ? ', closed' : p.draft ? ', draft' : ''}{p.decision ? `. ${DECISIONS[p.decision] ?? p.decision}` : ''}</small>}</div>
-        <button className="primary" disabled={!p || !!busy} title="Opens the pull request in a separate copy and looks for problems" onClick={() => start('review')}>{busy === 'review' ? 'Starting…' : 'Review with agent'}</button>
-        {p?.state === 'OPEN' && (p.draft ? <button disabled={!!busy} title="Open it for review" onClick={() => act('ready', async () => { await api.pullReady(project, number); await load() })}>Ready for review</button>
-          : <button disabled={!!busy || p.conflicts} title={p.conflicts ? `It has conflicts with ${p.base}` : `Merges into ${p.base} online`} onClick={merge}>{busy === 'merge' ? 'Merging…' : MERGE[method]}</button>)}
-        {p && <MenuButton className="icon" label="More for this pull request" title="More" items={() => [
+        <Button kind="primary" disabled={!p || !!busy} title="Opens the pull request in a separate copy and looks for problems" onClick={() => start('review')}>{busy === 'review' ? 'Starting…' : 'Review with agent'}</Button>
+        {p?.state === 'OPEN' && (p.draft ? <Button disabled={!!busy} title="Open it for review" onClick={() => act('ready', async () => { await api.pullReady(project, number); await load() })}>Ready for review</Button>
+          : <Button disabled={!!busy || p.conflicts} title={p.conflicts ? `It has conflicts with ${p.base}` : `Merges into ${p.base} online`} onClick={merge}>{busy === 'merge' ? 'Merging…' : MERGE[method]}</Button>)}
+        {p && <MenuButton icon={<Ellipsis />} className="icon" label="More for this pull request" title="More" items={() => [
           { label: pinned.includes(p.url) ? 'Unpin' : 'Pin', run: () => onPin(p.url) }, { label: 'Open in the browser', run: () => void window.open(p.url) }, { label: 'Copy the link', run: () => void navigator.clipboard.writeText(p.url) }, '-',
           { label: 'Change title and text', run: () => setEditing({ title: p.title, body: p.body }) }, { label: 'Fix all failed checks', off: !failing, run: () => void start('fix', 'all') }, { label: 'Work through the comments', off: !p.lines.length && !p.talk.some((t) => t.state), run: () => void start('fix', 'comments') },
-        ]}><Ellipsis /></MenuButton>}
+        ]} />}
         <button className="icon" aria-label="Close" title="Close (Esc)" onClick={onClose}><X /></button>
       </header>
-      <div className="filters"><button className={tab === 'summary' ? 'on' : ''} onClick={() => setTab('summary')}>Summary</button><button className={tab === 'changes' ? 'on' : ''} onClick={() => setTab('changes')}>Changes{files.length ? ` ${files.length}` : ''}</button></div>
-      {notice && <div className="notice"><span>{notice}</span><button aria-label="Dismiss" onClick={() => setNotice(undefined)}>×</button></div>}
+      <div className="filters"><Button className={tab === 'summary' ? 'on' : ''} onClick={() => setTab('summary')}>Summary</Button><Button className={tab === 'changes' ? 'on' : ''} onClick={() => setTab('changes')}>Changes{files.length ? ` ${files.length}` : ''}</Button></div>
+      {notice && <div className="notice"><span>{notice}</span><Button aria-label="Dismiss" onClick={() => setNotice(undefined)}>×</Button></div>}
       <div className="changes">
-        {p && editing && <form className="stack" onSubmit={(e) => { e.preventDefault(); if (confirm(`Change the title and text of #${number}? This happens on the site, under your name.`)) void act('edit', async () => { await api.pullEdit(project, number, editing.title, editing.body); setEditing(undefined); await load() }) }}><input autoFocus aria-label="Title" value={editing.title} onChange={(e) => setEditing({ ...editing, title: e.target.value })} /><textarea aria-label="Text" rows={10} value={editing.body} onChange={(e) => setEditing({ ...editing, body: e.target.value })} /><div className="row end"><button type="button" onClick={() => setEditing(undefined)}>Cancel</button><button className="primary" disabled={!editing.title.trim()}>Save</button></div></form>}
+        {p && editing && <form className="stack" onSubmit={(e) => { e.preventDefault(); if (confirm(`Change the title and text of #${number}? This happens on the site, under your name.`)) void act('edit', async () => { await api.pullEdit(project, number, editing.title, editing.body); setEditing(undefined); await load() }) }}><input autoFocus aria-label="Title" value={editing.title} onChange={(e) => setEditing({ ...editing, title: e.target.value })} /><textarea aria-label="Text" rows={10} value={editing.body} onChange={(e) => setEditing({ ...editing, body: e.target.value })} /><div className="row end"><Button type="button" onClick={() => setEditing(undefined)}>Cancel</Button><Button kind="primary" disabled={!editing.title.trim()}>Save</Button></div></form>}
         {p && !editing && tab === 'summary' && (
           <div className="plan-doc">
-            {failing > 1 && <button disabled={!!busy} onClick={() => start('fix', 'all')}>Fix all {failing} failed checks</button>}
-            {p.checks.map((c, i) => <div className="row middle" key={i}><span className={`check-mark ${c.state}`}>{MARK[c.state]}</span><span className="grow">{c.name}</span>{c.state === 'failed' && c.job && <button disabled={!!busy} title="Starts a thread with the log of this check" onClick={() => start(`fix ${i}`, c.job)}>{busy === `fix ${i}` ? 'Starting…' : 'Fix with agent'}</button>}</div>)}
+            {failing > 1 && <Button disabled={!!busy} onClick={() => start('fix', 'all')}>Fix all {failing} failed checks</Button>}
+            {p.checks.map((c, i) => <div className="row middle" key={i}><span className={`check-mark ${c.state}`}>{MARK[c.state]}</span><span className="grow">{c.name}</span>{c.state === 'failed' && c.job && <Button disabled={!!busy} title="Starts a thread with the log of this check" onClick={() => start(`fix ${i}`, c.job)}>{busy === `fix ${i}` ? 'Starting…' : 'Fix with agent'}</Button>}</div>)}
             <Markdown text={p.body || '*No description.*'} />
             {open.length > 0 && <><h3>On lines</h3>{[...new Set(open.map((l) => l.id))].map((id) => <LineThread key={id} talk={open.filter((l) => l.id === id)} where busy={!!busy} onReply={(t) => reply(id, t)} />)}</>}
             {p.talk.map((c, i) => <div className="talk" key={i}><small>{c.author}{c.state === 'APPROVED' ? ' approved' : c.state === 'CHANGES_REQUESTED' ? ' requested changes' : ''}, {new Date(c.at).toLocaleString()}</small><Markdown text={c.text} /></div>)}
@@ -130,10 +131,10 @@ function Pull({ project, number, method, pinned, onPin, onOpen, onClose }: { pin
       {p && (
         <div className="commit">
           <textarea aria-label="Review text" rows={2} placeholder={comments.length ? `Your review, with ${comments.length} line comment${comments.length > 1 ? 's' : ''}` : 'Your review'} value={body} onChange={(e) => setBody(e.target.value)} />
-          <div className="row">{found.length > 0 && <button title="From the review by an agent. You can change or remove each before you post them." onClick={() => { setComments((c) => [...c, ...found.map((f) => ({ id: f.id, file: f.file, line: f.line, code: '', text: f.text, side: 'RIGHT' as const }))]); setFound([]); setTab('changes') }}>Add {found.length} finding{found.length > 1 ? 's' : ''}</button>}<span className="grow" />
-            <button disabled={!!busy || (!body.trim() && !comments.length)} onClick={() => submit('COMMENT', 'Comment')}>Comment</button>
-            <button disabled={!!busy || !body.trim()} onClick={() => submit('REQUEST_CHANGES', 'Request changes')}>Request changes</button>
-            <button className="primary" disabled={!!busy} onClick={() => submit('APPROVE', 'Approve')}>Approve</button>
+          <div className="row">{found.length > 0 && <Button title="From the review by an agent. You can change or remove each before you post them." onClick={() => { setComments((c) => [...c, ...found.map((f) => ({ id: f.id, file: f.file, line: f.line, code: '', text: f.text, side: 'RIGHT' as const }))]); setFound([]); setTab('changes') }}>Add {found.length} finding{found.length > 1 ? 's' : ''}</Button>}<span className="grow" />
+            <Button disabled={!!busy || (!body.trim() && !comments.length)} onClick={() => submit('COMMENT', 'Comment')}>Comment</Button>
+            <Button disabled={!!busy || !body.trim()} onClick={() => submit('REQUEST_CHANGES', 'Request changes')}>Request changes</Button>
+            <Button kind="primary" disabled={!!busy} onClick={() => submit('APPROVE', 'Approve')}>Approve</Button>
           </div>
         </div>
       )}
@@ -145,5 +146,5 @@ function LineThread({ talk, where, busy, onReply }: { talk: LineTalk[]; where?: 
   const [text, setText] = useState('')
   return <div className="talk line-talk">{<small>{where && <code>{talk[0]!.file}:</code>}line {talk[0]!.line}</small>}
     {talk.map((c, i) => <div key={i}><small>{c.author}, {new Date(c.at).toLocaleString()}</small><Markdown text={c.text} /></div>)}
-    <div className="row"><input className="grow" aria-label="Reply" placeholder="Reply" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { onReply(text); setText('') } }} /><button disabled={busy || !text.trim()} onClick={() => { onReply(text); setText('') }}>Reply</button></div></div>
+    <div className="row"><input className="grow" aria-label="Reply" placeholder="Reply" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { onReply(text); setText('') } }} /><Button disabled={busy || !text.trim()} onClick={() => { onReply(text); setText('') }}>Reply</Button></div></div>
 }

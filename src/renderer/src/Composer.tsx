@@ -7,6 +7,7 @@ import type { ModelsByProvider } from './App'
 import type { ReviewComment } from './Review'
 import { officeKind, officeText } from '../../shared/office'
 import { api, bridge, isRemote } from './api'
+import { Button } from './Button'
 import { LOCAL_COMMANDS } from './commands'
 import { LookContext } from './look'
 import { type Around, type Offer, mentionsFor, skillOffers } from './mentions'
@@ -230,16 +231,16 @@ export function Composer({ thread, editor, run, models, maxContext, voice, talk,
         <div className={`goal ${goal.status}`}>
           <div>
             <strong>{{ active: 'Goal', paused: 'Goal paused', met: 'Goal met', exhausted: 'Goal stopped' }[goal.status]}</strong>
-            {editing === undefined ? <button className="plain" title={`${goal.condition}\nClick to change it`} onClick={() => setEditing(goal.condition)}>{goal.condition}</button>
+            {editing === undefined ? <Button kind="plain" title={`${goal.condition}\nClick to change it`} onClick={() => setEditing(goal.condition)}>{goal.condition}</Button>
               : <input aria-label="Goal" autoFocus value={editing} onChange={(e) => setEditing(e.target.value)} onBlur={() => setEditing(undefined)}
                 onKeyDown={(e) => { if (e.key === 'Escape') setEditing(undefined); if (e.key === 'Enter' && editing.trim()) { setEditing(undefined); if (editing.trim() !== goal.condition) onSend(`/goal edit ${editing.trim()}`, []).catch(() => {}) } }} />}
             {goal.status !== 'active' && goal.lastReason && <small title={goal.lastReason}>{goal.lastReason}</small>}
           </div>
           <small className="goal-time" title={goal.since ? 'How long this goal has been active' : 'How long this goal was active'}><GoalTime goal={goal} /></small>
           <Limits goal={goal} onPick={(l) => api.goalLimits(thread.id, l).catch(onError)} />
-          {goal.status === 'active' && <button onClick={() => onSend('/goal pause', []).catch(() => {})}>Pause</button>}
-          {(goal.status === 'paused' || goal.status === 'exhausted') && <button onClick={() => onSend('/goal resume', []).catch(() => {})}>Resume</button>}
-          <button onClick={() => onSend('/goal clear', []).catch(() => {})}>Clear</button>
+          {goal.status === 'active' && <Button onClick={() => onSend('/goal pause', []).catch(() => {})}>Pause</Button>}
+          {(goal.status === 'paused' || goal.status === 'exhausted') && <Button onClick={() => onSend('/goal resume', []).catch(() => {})}>Resume</Button>}
+          <Button onClick={() => onSend('/goal clear', []).catch(() => {})}>Clear</Button>
         </div>
       )}
       {menu.length > 0 && (
@@ -249,7 +250,7 @@ export function Composer({ thread, editor, run, models, maxContext, voice, talk,
         <div className="queued" key={q.id}>
           <CornerDownRight /><span title="The agent reads it when its current step has ended">After this step: {q.text || 'image'}</span>
           <button className="icon" aria-label="Edit waiting message" title="Edit" onClick={() => void back(q.id)}><Pencil /></button>
-          <button className="plain" title="Ends the current step" onClick={() => api.hurry(thread.id).catch(onError)}>Read now</button>
+          <Button kind="plain" title="Ends the current step" onClick={() => api.hurry(thread.id).catch(onError)}>Read now</Button>
           <button className="icon" aria-label="Remove waiting message" title="Remove" onClick={() => api.unqueue(thread.id, q.id).catch(onError)}><X /></button></div>
       ))}
       {thread.queued.map((q, i, all) => (
@@ -259,12 +260,12 @@ export function Composer({ thread, editor, run, models, maxContext, voice, talk,
           {i > 0 && <button className="icon" aria-label="Move up" title="Earlier" onClick={() => { const ids = all.map((x) => x.id); ids.splice(i - 1, 0, ...ids.splice(i, 1)); void api.arrangeQueue(thread.id, ids).catch(onError) }}><ArrowUp /></button>}
           {i < all.length - 1 && <button className="icon" aria-label="Move down" title="Later" onClick={() => { const ids = all.map((x) => x.id); ids.splice(i + 1, 0, ...ids.splice(i, 1)); void api.arrangeQueue(thread.id, ids).catch(onError) }}><ArrowDown /></button>}
           <button className="icon" aria-label="Edit queued message" title="Edit" onClick={() => void back(q.id)}><Pencil /></button>
-          <button className="plain" onClick={() => api.unqueue(thread.id, q.id).then((m) => m && onSend(m.text, m.images ?? [], false, m.files)).catch(onError)}>Send now</button>
+          <Button kind="plain" onClick={() => api.unqueue(thread.id, q.id).then((m) => m && onSend(m.text, m.images ?? [], false, m.files)).catch(onError)}>Send now</Button>
           <button className="icon" aria-label="Remove queued message" title="Remove" onClick={() => api.unqueue(thread.id, q.id).catch(onError)}><X /></button></div>
       ))}
       {comments.length > 0 && (
         <div className="queued" title={comments.map((c) => `${c.file}:${c.line} ${c.text}`).join('\n')}>
-          <span>{comments.length} comment{comments.length > 1 ? 's' : ''} will be sent with your message</span><button aria-label="Discard comments" onClick={onClearComments}>×</button>
+          <span>{comments.length} comment{comments.length > 1 ? 's' : ''} will be sent with your message</span><Button aria-label="Discard comments" onClick={onClearComments}>×</Button>
         </div>
       )}
       {agents && <Menu above at={box.current!} label="Work as an agent" onClose={() => setAgents(undefined)} items={[{ label: 'As usual', on: !thread.role, run: () => void api.setRole(thread.id).catch(onError) }, ...agents.map((r) => ({ label: r.name, own: true, note: [r.description, r.model].filter(Boolean).join(' · '), on: r.name === thread.role, run: () => void api.setRole(thread.id, r.name).catch(onError) }))]} />}
@@ -273,7 +274,7 @@ export function Composer({ thread, editor, run, models, maxContext, voice, talk,
         {images.length > 0 && <div className="attached">{images.map((img, i) => (
           <span key={i} className="pill">{!img.mime.startsWith('image/') ? <span className="media">{img.mime.startsWith('audio/') ? <Mic /> : <Film />}{img.name}</span> : <button title="Look at it closely" onClick={() => view(images.map((x) => pictureOf(x, 'Attachment')), i)}><img src={`data:${img.mime};base64,${img.base64}`} alt="Attachment" /></button>}<button className="icon" aria-label="Remove the picture" title="Remove" onClick={() => setImages(images.filter((_, j) => j !== i))}><X /></button></span>
         ))}</div>}
-        {texts.length > 0 && <div className="attached">{texts.map((f, i) => <span key={i} className="pill"><MenuButton label={f.name} title={f.text.slice(0, 600)} items={() => { const at = /^(.+?)(?::(\d+)(?:-\d+)?)?$/.exec(f.name)!; return [f.source && onSource ? { label: 'Go to where it is from', run: () => onSource(at[1]!, at[2] ? Number(at[2]) : undefined) } : undefined, f.name.startsWith('Pasted text') ? { label: 'Put into the message as text', run: () => { setTexts(texts.filter((_, j) => j !== i)); type(f.text) } } : undefined, { label: 'Copy', run: () => void navigator.clipboard.writeText(f.text) }, { title: `${f.text.length.toLocaleString()} characters` }] }}><FileText />{f.name}</MenuButton><button className="icon" aria-label={`Remove ${f.name}`} title="Remove" onClick={() => setTexts(texts.filter((_, j) => j !== i))}><X /></button></span>)}</div>}
+        {texts.length > 0 && <div className="attached">{texts.map((f, i) => <span key={i} className="pill"><MenuButton icon={<FileText />} label={f.name} title={f.text.slice(0, 600)} items={() => { const at = /^(.+?)(?::(\d+)(?:-\d+)?)?$/.exec(f.name)!; return [f.source && onSource ? { label: 'Go to where it is from', run: () => onSource(at[1]!, at[2] ? Number(at[2]) : undefined) } : undefined, f.name.startsWith('Pasted text') ? { label: 'Put into the message as text', run: () => { setTexts(texts.filter((_, j) => j !== i)); type(f.text) } } : undefined, { label: 'Copy', run: () => void navigator.clipboard.writeText(f.text) }, { title: `${f.text.length.toLocaleString()} characters` }] }}>{f.name}</MenuButton><button className="icon" aria-label={`Remove ${f.name}`} title="Remove" onClick={() => setTexts(texts.filter((_, j) => j !== i))}><X /></button></span>)}</div>}
         {heard && <p className="heard" translate="no">{heard}</p>}
         <div className="typed">{formatted && !!text && <div aria-hidden translate="no">{pieces(text).map((p, i) => (p.kind ? <span key={i} className={p.kind}>{p.text}</span> : p.text))}{'\n'}</div>}
         <textarea ref={input} className={formatted ? 'over' : ''} spellCheck={!!spell} aria-label="Message" value={text} rows={2} autoFocus
@@ -328,17 +329,17 @@ export function Composer({ thread, editor, run, models, maxContext, voice, talk,
             }
           }} /></div>
         <div className="controls">
-          <MenuButton className="icon" label="Add" title="Add files and more" above items={() => [
+          <MenuButton icon={<Plus />} className="icon" label="Add" title="Add files and more" above items={() => [
             { label: 'Attach files', note: 'Pictures, documents, anything', icon: <Paperclip />, run: () => picker.current!.click() },
             { label: 'Mention', note: 'Tools, files, threads, skills, pages, terminals', icon: <AtSign />, run: () => type('@') }, { label: 'Commands', icon: <Slash />, off: !!text.trim(), run: () => type('/') }, !isRemote && { label: 'Run a command yourself', icon: <Terminal />, off: !!text.trim(), run: () => type('!') }, '-',
             { label: 'Plan first', note: 'Nothing changes until you agree', icon: <Lightbulb />, on: !!thread.planning, run: () => void update({ planning: !thread.planning }) },
             { label: 'Set a goal', note: 'Works until it is met', icon: <Target />, run: () => { setText(`/goal ${text.trim()}`); input.current?.focus() } },
             { label: 'Work as an agent', note: thread.role ? `Now: ${thread.role}` : 'With the instructions and limits of an agent file', icon: <Bot />, off: run.status !== 'idle', run: () => void api.listRoles(thread.id).then(setAgents, onError) },
             !!onKeep && { label: 'Keep going', note: 'Goes on while its plan has open steps', icon: <Repeat />, on: !!keep, run: () => onKeep(!keep) },
-          ]}><Plus /></MenuButton>
+          ]} />
           <input ref={picker} type="file" multiple hidden onChange={(e) => { const chosen = [...e.target.files!]; e.target.value = ''; addFiles(chosen).catch(onError) }} />
           <ModePicker thread={thread} onPick={(approvalMode, profile) => void update({ approvalMode, profile })} />
-          {thread.planning && <button title="The agent only plans until you approve. Click to turn this off." className="planning" onClick={() => update({ planning: false })}>Plan first ×</button>}
+          {thread.planning && <Button title="The agent only plans until you approve. Click to turn this off." className="planning" onClick={() => update({ planning: false })}>Plan first ×</Button>}
           {editor && <button className={`context ${share ? 'on' : ''}`} aria-pressed={share} title={share ? (seen ? `Goes along with your message:\n${seen.text.slice(0, 600)}` : `Nothing of this project is open in ${editor.name}`) : `Let the agent know what is open in ${editor.name}`}
             onClick={() => { setShare(!share); localStorage.setItem('editor-context', share ? 'off' : 'on') }}><Code /><span>{editor.context?.selection && share && seen ? linesOf(editor.context.selection) : 'Editor'}</span></button>}
           <span className="grow" />
@@ -346,7 +347,7 @@ export function Composer({ thread, editor, run, models, maxContext, voice, talk,
           <ModelPicker thread={thread} models={models} onPick={(model) => void update({ model })} />
           <EffortPicker thread={thread} onPick={(effort) => void update({ effort })} />
           {voice && !!navigator.mediaDevices && (typeof take === 'object'
-            ? <><button className="recording" onClick={() => speak().catch(onError)}>Listening <Clock since={take.since} /> · Done</button><button onClick={() => { take.take.cancel(); void api.hush(false).catch(() => {}); setTake(undefined); setHeard('') }}>Cancel</button></>
+            ? <><button className="recording" onClick={() => speak().catch(onError)}>Listening <Clock since={take.since} /> · Done</button><Button onClick={() => { take.take.cancel(); void api.hush(false).catch(() => {}); setTake(undefined); setHeard('') }}>Cancel</Button></>
             : <button className="icon" disabled={!!take} aria-label={take ? 'Writing it down' : 'Speak'} title="Speak your message" onClick={() => speak().catch(onError)}>{take ? <LoaderCircle className="spin" /> : <Mic />}</button>)}
           {talk && voice && !!navigator.mediaDevices && !take && <TalkButton onTalk={talk} />}
           {runningOwn && <LoaderCircle className="spin" />}
@@ -371,9 +372,9 @@ function Clock({ since }: { since: number }) {
 function Limits({ goal, onPick }: { goal: Goal; onPick(l: { maxTurns?: number; maxTokens?: number; maxMinutes?: number }): void }) {
   const { maxTurns, maxTokens, maxMinutes } = goal, set = (l: Parameters<typeof onPick>[0]) => onPick({ maxTurns, maxTokens, maxMinutes, ...l })
   const spent = [goal.status === 'active' || goal.turns ? `${goal.turns}/${maxTurns}` : '', maxTokens ? `${Math.round((goal.tokens ?? 0) / 1000)}k/${maxTokens / 1000}k` : '', maxMinutes ? `${Math.floor((goal.ms ?? 0) / 60_000)}/${maxMinutes} min` : ''].filter(Boolean).join(' · ')
-  return <MenuButton className="flat" label="Limits of the goal" title="How long it may work" above items={() => [
+  return <MenuButton icon={<Gauge />} className="flat" label="Limits of the goal" title="How long it may work" above items={() => [
     { title: 'Time it may work' }, ...[undefined, 10, 30, 60, 240, 720].map((m) => ({ label: m ? (m < 60 ? `${m} minutes` : `${m / 60} hour${m > 60 ? 's' : ''}`) : 'No limit', on: m === maxMinutes, run: () => set({ maxMinutes: m }) })),
     { title: 'Tokens it may write' }, ...[undefined, 20_000, 100_000, 500_000].map((n) => ({ label: n ? `${n / 1000}k tokens` : 'No limit', on: n === maxTokens, run: () => set({ maxTokens: n }) })),
     { title: 'Times it goes on by itself' }, ...[10, 25, 50, 200].map((n) => ({ label: String(n), on: n === maxTurns, run: () => set({ maxTurns: n }) })),
-  ]}><Gauge />{spent}</MenuButton>
+  ]}>{spent}</MenuButton>
 }

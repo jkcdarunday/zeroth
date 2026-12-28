@@ -13,6 +13,7 @@ import { folderName } from './places'
 import { type PaneItem, type PaneKind, type Panel, close, itemAt, itemOf, move, reopen, select, show } from './panel'
 import { PlanPane } from './PlanPane'
 import { Board } from './Board'
+import { Button } from './Button'
 import { type AppActions, McpApp } from './McpApp'
 import { TerminalPane } from './TerminalPane'
 import { FarBrowser } from './FarBrowser'
@@ -119,8 +120,8 @@ export function SidePane({ actions, jump, sides, members, panel: all, onPanel, o
 function Watch({ id, view, running, onError }: { id: string; view?: DesktopView; running: boolean; onError(e: unknown): void }) {
   return <div className="watch">
     <div className="bar"><span className="grow" translate="no">{view?.note || 'The whole screen'}</span>
-      {running && !view?.held && <button onClick={() => api.desktopTake(id, true).catch(onError)}>Take over</button>}{running && <button onClick={() => api.stop(id).catch(onError)}>Stop</button>}</div>
-    {view?.held && <div className="notice"><span>You have the desktop. The agent waits.</span><button className="primary" onClick={() => api.desktopTake(id, false).catch(onError)}>Hand back</button></div>}
+      {running && !view?.held && <Button onClick={() => api.desktopTake(id, true).catch(onError)}>Take over</Button>}{running && <Button onClick={() => api.stop(id).catch(onError)}>Stop</Button>}</div>
+    {view?.held && <div className="notice"><span>You have the desktop. The agent waits.</span><Button kind="primary" onClick={() => api.desktopTake(id, false).catch(onError)}>Hand back</Button></div>}
     {view?.image ? <figure><img alt="What the agent saw last" src={`data:${view.image.mime};base64,${view.image.base64}`} />{view.at && <i style={{ left: `${view.at.x * 100}%`, top: `${view.at.y * 100}%` }} />}</figure> : <p className="hint">Here you see what the agent sees of the desktop while it works there.</p>}
   </div>
 }
@@ -153,7 +154,7 @@ function NewTab({ thread, settings, keys, onShow, onVisit, onError }: { thread: 
       }} /></label>
       {words ? <div className="found" role="listbox" aria-label="Found">{rows.map((r, i) => <button key={r.key} role="option" aria-selected={i === index} className={i === index ? 'on' : ''} onPointerEnter={() => setIndex(i)} onClick={r.run}>{r.icon}<span translate="no">{r.text}</span><small>{r.note}</small></button>)}</div> : <>
         <h2>Open</h2>
-        <div className="cards">{[...cards, ...(thread.planDoc || thread.plan.length ? ['plan' as const] : []), ...(thread.board?.length ? ['board' as const] : []), ...(settings.computerUse ? ['desktop' as const] : []), ...(isRemote || inEditor ? [] : ['android' as const])].map((k) => <button key={k} className={codeOnly(k)} title={keys(k) || undefined} onClick={() => onShow(k)}>{ICONS[k]}<span>{KINDS[k]}</span></button>)}</div>
+        <div className="cards">{[...cards, ...(thread.planDoc || thread.plan.length ? ['plan' as const] : []), ...(thread.board?.length ? ['board' as const] : []), ...(settings.computerUse ? ['desktop' as const] : []), ...(isRemote || inEditor ? [] : ['android' as const])].map((k) => <Button icon={ICONS[k]} key={k} className={codeOnly(k)} title={keys(k) || undefined} onClick={() => onShow(k)}>{KINDS[k]}</Button>)}</div>
       </>}
     </div>
   )

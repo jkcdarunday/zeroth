@@ -20,6 +20,7 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 - Fixed: copying a file from the phone without saying where it is brought the whole Download folder, and the chat said "Copied undefined".
 - Fixed: in a narrow chat the buttons below the message box ran into each other while the agent worked.
 - Fixed: the list for `@` closed by itself when it was opened right after starting a thread.
+- Fixed: on scaled Linux screens the texts of buttons, tabs and the sidebar sat a little too high.
 
 ## 0.0.2 (2026-12-28)
 

@@ -3,6 +3,7 @@ import { type ReactNode, useContext, useEffect, useState } from 'react'
 import { ansiParts } from '../../shared/ansi'
 import type { Goal, RunStatus, Settings, StatusInfo, StatusItem, Thread } from '../../shared/types'
 import { api, isRemote } from './api'
+import { Button } from './Button'
 import { LookContext } from './look'
 import { MenuButton, type MenuEntry } from './Menu'
 import { MODES } from './Pickers'
@@ -55,7 +56,7 @@ export function StatusLine({ thread: t, run, window: limit, sample, onChange, on
     // The folder of a chat has only a made-up name.
     project: !t.loose && <span translate="no" title={t.workspace}>{t.workspace.split(/[\\/]/).filter(Boolean).pop()}</span>,
     branch: info.branch && <span translate="no" title={info.branch} className="with-icon"><GitBranch />{info.branch}</span>,
-    changes: !!info.files && (onChanges ? <button type="button" title="Show the changes" onClick={onChanges}>{changes}</button> : <span>{changes}</span>),
+    changes: !!info.files && (onChanges ? <Button type="button" title="Show the changes" onClick={onChanges}>{changes}</Button> : <span>{changes}</span>),
     model: t.model && <span translate="no">{t.model.model}</span>,
     effort: t.effort !== 'default' && <span>{t.effort === 'none' ? 'no thinking' : `${t.effort} reasoning`}</span>,
     mode: <span>{MODES[t.approvalMode]}</span>,
@@ -78,7 +79,7 @@ export function StatusLine({ thread: t, run, window: limit, sample, onChange, on
       {line.command && info.text !== undefined
         ? <div className="own" translate="no">{info.text.split('\n').map((row, i) => <div key={i}>{ansiParts(row).map((p, n) => { const style = { color: p.colour, fontWeight: p.bold ? 600 : undefined, opacity: p.dim ? .65 : undefined }; return p.href ? <a key={n} href={p.href} target="_blank" rel="noreferrer" style={style}>{p.text}</a> : <span key={n} style={style}>{p.text}</span> })}</div>)}</div>
         : <div className="items">{items.map((i) => <span key={i} className="item">{shown[i]}</span>)}</div>}
-      {onChange && <MenuButton className="icon" label="Status line" title="Choose what this line shows" above items={menu}><SlidersHorizontal /></MenuButton>}
+      {onChange && <MenuButton icon={<SlidersHorizontal />} className="icon" label="Status line" title="Choose what this line shows" above items={menu} />}
     </div>
   )
 }

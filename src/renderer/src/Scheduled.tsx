@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import type { ApprovalMode, ModelRef, ScheduledTask, Settings, ThreadMeta } from '../../shared/types'
 import { Place } from './Place'
 import { api } from './api'
+import { Button } from './Button'
 import { EFFORTS, MODES } from './Composer'
 
 const PRESETS: [string, string][] = [['0 * * * *', 'Every hour'], ['0 9 * * *', 'Every day at 9:00'], ['0 9 * * 1-5', 'Weekdays at 9:00'], ['0 9 * * 1', 'Mondays at 9:00'], ['FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=1;BYHOUR=9', 'First workday of the month at 9:00'], ['FREQ=WEEKLY;INTERVAL=2;BYDAY=FR;BYHOUR=16', 'Every second Friday at 16:00']]
@@ -35,7 +36,7 @@ export function Scheduled({ settings, threads, onSave, onOpen, onClose, onError 
   return (
     <Place label="Scheduled tasks" onClose={onClose}>
         <div className="place-head"><h1>{edit ? (settings.tasks.some((t) => t.id === edit.id) ? 'Edit task' : 'New task') : 'Scheduled'}</h1>{!edit && <button className="primary with-icon" onClick={() => setEdit(blank())}><Plus />New task</button>}<button className="icon" aria-label="Close" title="Close (Esc)" onClick={onClose}><X /></button></div>
-        {!edit && <div className="segmented" role="tablist"><button role="tab" aria-selected={page === 'tasks'} onClick={() => setPage('tasks')}>Tasks</button><button role="tab" aria-selected={page === 'runs'} onClick={() => setPage('runs')}>Runs{fresh ? ` (${fresh} new)` : ''}</button></div>}
+        {!edit && <div className="segmented" role="tablist"><Button role="tab" aria-selected={page === 'tasks'} onClick={() => setPage('tasks')}>Tasks</Button><Button role="tab" aria-selected={page === 'runs'} onClick={() => setPage('runs')}>Runs{fresh ? ` (${fresh} new)` : ''}</Button></div>}
         {edit ? (
           <form className="stack" onSubmit={async (e) => {
             e.preventDefault()
@@ -65,30 +66,30 @@ export function Scheduled({ settings, threads, onSave, onOpen, onClose, onError 
             </>}
             <small>Nobody may be around when it runs, so anything that would ask for approval is denied. Add command rules in Settings for what it needs.</small>
             {problem && <small className="bad">{problem}</small>}
-            <div className="row end">{!edit.threadId && <button type="button" disabled={!edit.prompt.trim()} title="Runs it once now, without saving it" onClick={() => api.testTask(edit).then((id) => { onClose(); onOpen(id) }, (e: Error) => setProblem(e.message))}>Try it</button>}<span className="grow" /><button type="button" onClick={() => setEdit(undefined)}>Cancel</button><button className="primary">Save task</button></div>
+            <div className="row end">{!edit.threadId && <Button type="button" disabled={!edit.prompt.trim()} title="Runs it once now, without saving it" onClick={() => api.testTask(edit).then((id) => { onClose(); onOpen(id) }, (e: Error) => setProblem(e.message))}>Try it</Button>}<span className="grow" /><Button type="button" onClick={() => setEdit(undefined)}>Cancel</Button><Button kind="primary">Save task</Button></div>
           </form>
         ) : page === 'runs' ? <>
           {!runs.length && <p className="hint">Nothing has run yet.</p>}
           <div className="runs">{runs.slice(0, 100).map((r) => <button key={r.threadId + r.at} className={r.thread.unread ? 'unread' : ''} onClick={() => { onClose(); onOpen(r.threadId) }}><strong className="grow">{r.task.name}</strong><small translate="no">{r.thread.project.split(/[\\/]/).pop()}</small><time>{when(r.at)}</time></button>)}</div>
-          <footer>{fresh > 0 && <button onClick={() => { for (const r of runs) if (r.thread.unread) void api.updateThread(r.threadId, { unread: false }).catch(onError) }}>Mark all as read</button>}</footer>
+          <footer>{fresh > 0 && <Button onClick={() => { for (const r of runs) if (r.thread.unread) void api.updateThread(r.threadId, { unread: false }).catch(onError) }}>Mark all as read</Button>}</footer>
         </> : (
           <>
             {!settings.tasks.length && <p className="nothing-yet"><CalendarCheck /><strong>Schedule a task</strong>Tasks run on their own while Zeroth is open. You can also type /schedule every 10m … in a thread.</p>}
             {settings.tasks.map((t) => (
               <fieldset key={t.id}>
                 <div className="row middle"><strong className="grow">{t.name}</strong>
-                  <button onClick={() => api.runTask(t.id).then((id) => { onClose(); onOpen(id) }, (e: Error) => setProblem(e.message))}>Run now</button>
-                  <button onClick={() => save(settings.tasks.map((x) => (x.id === t.id ? { ...x, enabled: !x.enabled } : x)))}>{t.enabled ? 'Pause' : 'Resume'}</button>
-                  <button onClick={() => setEdit(t)}>Edit</button>
-                  <button onClick={() => save(settings.tasks.filter((x) => x.id !== t.id))}>Remove</button>
+                  <Button onClick={() => api.runTask(t.id).then((id) => { onClose(); onOpen(id) }, (e: Error) => setProblem(e.message))}>Run now</Button>
+                  <Button onClick={() => save(settings.tasks.map((x) => (x.id === t.id ? { ...x, enabled: !x.enabled } : x)))}>{t.enabled ? 'Pause' : 'Resume'}</Button>
+                  <Button onClick={() => setEdit(t)}>Edit</Button>
+                  <Button onClick={() => save(settings.tasks.filter((x) => x.id !== t.id))}>Remove</Button>
                 </div>
                 <small>
                   {t.event ? `${EVENTS[t.event.kind]}${t.event.of ? ` (${t.event.of})` : ''}` : PRESETS.find(([c]) => c === t.cron)?.[1] ?? t.cron} · {t.threadId ? `continues “${threads.find((x) => x.id === t.threadId)?.title ?? 'a deleted thread'}”` : [t.project, ...(t.projects ?? [])].join(', ')} · {t.enabled ? `next ${when(times[t.id]) ?? 'never'}` : 'paused'}
                 </small>
-                {t.lastRun && <small>Last run {when(t.lastRun)} {(t.lastThreads ?? [t.lastThread]).flatMap((id) => threads.find((x) => x.id === id) ?? []).map((x, _, all) => <button key={x.id} className="link" onClick={() => { onClose(); onOpen(x.id) }}>{all.length > 1 ? x.project.split(/[\\/]/).pop() : 'Open'}</button>)}</small>}
+                {t.lastRun && <small>Last run {when(t.lastRun)} {(t.lastThreads ?? [t.lastThread]).flatMap((id) => threads.find((x) => x.id === id) ?? []).map((x, _, all) => <Button key={x.id} kind="link" onClick={() => { onClose(); onOpen(x.id) }}>{all.length > 1 ? x.project.split(/[\\/]/).pop() : 'Open'}</Button>)}</small>}
               </fieldset>
             ))}
-            <h2>Start from</h2><div className="chips starters">{TEMPLATES.map(([label, t]) => <button key={label} onClick={() => setEdit({ ...blank(), ...t })}>{label}</button>)}</div>
+            <h2>Start from</h2><div className="chips starters">{TEMPLATES.map(([label, t]) => <Button key={label} onClick={() => setEdit({ ...blank(), ...t })}>{label}</Button>)}</div>
             {problem && <p className="bad">{problem}</p>}
           </>
         )}

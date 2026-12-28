@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { BrowserState, ImageData, Thread } from '../../shared/types'
 import { addressOf } from './address'
 import { api } from './api'
+import { Button } from './Button'
 
 /** The page on the computer as a picture, with taps and keys passed on. */
 export function FarBrowser({ thread, state, search, onError }: { thread: Thread; state?: BrowserState; search: string; onError(e: unknown): void }) {
@@ -20,6 +21,6 @@ export function FarBrowser({ thread, state, search, onError }: { thread: Thread;
     {image ? <img alt="The page on the computer" src={`data:${image.mime};base64,${image.base64}`} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); touch({ click: { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height } }) }} /> : <p className="hint">Nothing to see yet. Give an address above.</p>}
     <form className="bar" onSubmit={(e) => { e.preventDefault(); touch(text ? { type: text } : { key: 'Enter' }); setText('') }}>
       <input className="grow" aria-label="Text to type into the page" placeholder="Tap a field above, then type here" value={text} onChange={(e) => setText(e.target.value)} />
-      <button>{text ? 'Type' : 'Enter'}</button><button type="button" className="icon" aria-label="Scroll up" onClick={() => touch({ scroll: -500 })}><ChevronUp /></button><button type="button" className="icon" aria-label="Scroll down" onClick={() => touch({ scroll: 500 })}><ChevronDown /></button></form>
+      <Button>{text ? 'Type' : 'Enter'}</Button><button type="button" className="icon" aria-label="Scroll up" onClick={() => touch({ scroll: -500 })}><ChevronUp /></button><button type="button" className="icon" aria-label="Scroll down" onClick={() => touch({ scroll: 500 })}><ChevronDown /></button></form>
   </div>
 }

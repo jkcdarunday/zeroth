@@ -4,6 +4,7 @@ import type { HostInfo } from '../../shared/api'
 import type { ApprovalRequest, RunStatus, SidebarEntry, ThreadMeta } from '../../shared/types'
 import { Mark } from './Mark'
 import { api, isRemote } from './api'
+import { Button } from './Button'
 import { hasDraft } from './drafts'
 import { type Anchor, Menu, MenuButton, type MenuEntry } from './Menu'
 import { folderName, hostName, projectName } from './places'
@@ -47,7 +48,7 @@ export function Sidebar({ threads: all, second, statuses, approvals, hosts, doin
     <ThreadRow key={t.id} thread={t} active={seen(t.id)} state={stateOf(t)} renaming={renaming === t.id} onRenamed={onRenamed} doings={d} onMenu={(at) => setMenu({ at, label: `Actions for ${t.title}`, items: threadMenu(t, d) })} />
   )
   const some = (key: string, list: ThreadMeta[]) => (
-    <>{(long.includes(key) ? list : list.slice(0, FOLD)).map(row)}{list.length > FOLD && <button className="show-more" onClick={() => setLong((x) => (x.includes(key) ? x.filter((y) => y !== key) : [...x, key]))}>{long.includes(key) ? 'Show less' : `Show ${list.length - FOLD} more`}</button>}</>
+    <>{(long.includes(key) ? list : list.slice(0, FOLD)).map(row)}{list.length > FOLD && <Button className="show-more" onClick={() => setLong((x) => (x.includes(key) ? x.filter((y) => y !== key) : [...x, key]))}>{long.includes(key) ? 'Show less' : `Show ${list.length - FOLD} more`}</Button>}</>
   )
   const grouped = sidebar.group === 'project'
   const pinned = sorted.filter((t) => t.pinned), rest = sorted.filter((t) => !t.pinned)
@@ -69,11 +70,11 @@ export function Sidebar({ threads: all, second, statuses, approvals, hosts, doin
         <button className={`icon ${activity ? 'pressed' : ''}`} aria-pressed={activity} aria-label={needs ? `Activity, ${needs} need you` : 'Activity'} title="Activity: what needs you, first" onClick={() => { localStorage.setItem('activity', String(!activity)); setActivity(!activity) }}><Bell />{needs > 0 && !activity && <i className="dot unread" />}</button>
         <button className="icon" aria-label="Search" title="Search threads, files and commands" onClick={onSearch}><Search /></button></div>
       <div className="places-nav">
-        <button className={`entry ${!here && all.find((t) => t.id === current)?.empty ? 'on' : ''}`} onClick={() => d.start()}><SquarePen />New thread</button>
-        {isRemote && settings.remoteControl.may.includes('schedules') && <button className="entry" onClick={() => onGo('scheduled')}>Scheduled</button>}
+        <Button icon={<SquarePen />} className={`entry ${!here && all.find((t) => t.id === current)?.empty ? 'on' : ''}`} onClick={() => d.start()}>New thread</Button>
+        {isRemote && settings.remoteControl.may.includes('schedules') && <Button className="entry" onClick={() => onGo('scheduled')}>Scheduled</Button>}
         {!isRemote && !customize && <>
-          {entries.map((k) => { const [name, Icon] = ENTRIES[k]; return <button key={k} className={`entry ${k === 'pulls' ? 'code-only' : ''} ${k === here ? 'on' : ''}`} onClick={() => onGo(k)}><Icon />{name}</button> })}
-          <MenuButton className={`entry ${hidden.some((k) => k === here) ? 'on' : ''}`} label="More places" items={() => [...hidden.filter((k) => k !== 'pulls' || settings.layout !== 'simple').map((k) => { const [label, Icon] = ENTRIES[k]; return { label, icon: <Icon />, run: () => onGo(k) } }), '-', { label: 'Customize the sidebar', icon: <SlidersHorizontal />, run: () => setCustomize(true) }]}><LayoutGrid />More</MenuButton>
+          {entries.map((k) => { const [name, Icon] = ENTRIES[k]; return <Button icon={<Icon />} key={k} className={`entry ${k === 'pulls' ? 'code-only' : ''} ${k === here ? 'on' : ''}`} onClick={() => onGo(k)}>{name}</Button> })}
+          <MenuButton icon={<LayoutGrid />} className={`entry ${hidden.some((k) => k === here) ? 'on' : ''}`} label="More places" items={() => [...hidden.filter((k) => k !== 'pulls' || settings.layout !== 'simple').map((k) => { const [label, Icon] = ENTRIES[k]; return { label, icon: <Icon />, run: () => onGo(k) } }), '-', { label: 'Customize the sidebar', icon: <SlidersHorizontal />, run: () => setCustomize(true) }]}>More</MenuButton>
         </>}
         {customize && <Customize order={order} hide={sidebar.hide} onChange={put} onDone={() => setCustomize(false)} />}
       </div>
@@ -81,7 +82,7 @@ export function Sidebar({ threads: all, second, statuses, approvals, hosts, doin
         {activity ? (
           <section>
             <h2><span>Priority</span><span className="grow" />
-              <MenuButton className="icon" label="Which threads" title="Which threads" items={() => [{ label: 'Everything', on: !only, run: () => setOnly(false) }, { label: 'Only what is going on', on: only, run: () => setOnly(true) }]}><ListFilter /></MenuButton>
+              <MenuButton icon={<ListFilter />} className="icon" label="Which threads" title="Which threads" items={() => [{ label: 'Everything', on: !only, run: () => setOnly(false) }, { label: 'Only what is going on', on: only, run: () => setOnly(true) }]} />
               <button className="icon" aria-label="Mark all as read" title="Mark all as read" onClick={() => { for (const t of threads) if (t.unread) void api.updateThread(t.id, { unread: false }).catch(d.fail) }}><MailCheck /></button></h2>
             {urgent.slice(0, 60).map(row)}
             {!urgent.length && <p className="none">{only ? 'Nothing is running or waiting for you.' : 'No threads yet'}</p>}
@@ -90,13 +91,14 @@ export function Sidebar({ threads: all, second, statuses, approvals, hosts, doin
           {dots.length > 0 && <section>{heading('dots', 'Assistants', null)}{!folded.includes('dots') && dots.map((x) => { const t = all.find((y) => y.id === x.threadId), s = t ? stateOf(t) : ''; return <button key={x.id} className={`entry lasting-one ${x.threadId === current ? 'on' : ''}`} onClick={() => d.open(x.threadId)}><Face look={x.look} mood={s === 'running' ? 'work' : s === 'waiting' ? 'ask' : s === 'unread' ? 'done' : 'rest'} /><span className="grow" translate="no">{x.name}</span>{s && <i className={`dot ${s}`} />}</button> })}</section>}
           {pinned.length > 0 && <section>{heading('pinned', 'Pinned', null)}{!folded.includes('pinned') && pinned.map(row)}</section>}
           {grouped && <section>
-            {heading('projects', 'Projects', <><MenuButton className="icon" label="Sort and group" title="Sort and group" items={() => sorting}><ListFilter /></MenuButton>{!isRemote && <button className="icon" aria-label="Add a project" title="Add a project" onClick={d.add}><FolderPlus /></button>}</>)}
+            {heading('projects', 'Projects', <><MenuButton icon={<ListFilter />} className="icon" label="Sort and group" title="Sort and group" items={() => sorting} />{!isRemote && <button className="icon" aria-label="Add a project" title="Add a project" onClick={d.add}><FolderPlus /></button>}</>)}
             {!folded.includes('projects') && (projects.length ? projects.map((p) => {
               const mine = rest.filter((t) => t.project === p && !t.loose), shut = folded.includes(p), name = projectName(settings, p)
               return (
                 <div key={p} className="project">
                   <div className="project-row" onContextMenu={(e) => { e.preventDefault(); setMenu({ at: { x: e.clientX, y: e.clientY }, label: `Actions for ${name}`, items: projectMenu(p, all, d) }) }}>
-                    <button className="open" title={p} aria-expanded={!shut} onClick={() => fold(p)}>{hostName(p) ? <Server /> : shut ? <Folder /> : <FolderOpen />}<span className="title" translate="no">{name}</span>{settings.projects[p]?.pinned && <Pin className="tiny" />}{hostName(p) && <small className="host">{hostName(p)}</small>}</button>
+                    <Button className="open" translate="no" title={p} aria-expanded={!shut} onClick={() => fold(p)} icon={hostName(p) ? <Server /> : shut ? <Folder /> : <FolderOpen />}
+                      end={<>{settings.projects[p]?.pinned && <Pin className="tiny" />}{hostName(p) && <small className="host">{hostName(p)}</small>}</>}>{name}</Button>
                     <button className="icon" aria-label={`Actions for ${name}`} onClick={(e) => setMenu({ at: e.currentTarget, label: `Actions for ${name}`, items: projectMenu(p, all, d) })}><Ellipsis /></button>
                     <button className="icon" aria-label={`New thread in ${name}`} title={`New thread in ${name}`} onClick={() => d.start(p)}><SquarePen /></button>
                   </div>
@@ -106,20 +108,20 @@ export function Sidebar({ threads: all, second, statuses, approvals, hosts, doin
             }) : <p className="none">No projects</p>)}
           </section>}
           <section>
-            {heading('recents', grouped ? 'Chats' : 'Threads', <>{!grouped && <MenuButton className="icon" label="Sort and group" title="Sort and group" items={() => sorting}><ListFilter /></MenuButton>}<button className="icon" title="New chat without a project" aria-label="New chat without a project" onClick={() => d.start('')}><SquarePen /></button></>)}
+            {heading('recents', grouped ? 'Chats' : 'Threads', <>{!grouped && <MenuButton icon={<ListFilter />} className="icon" label="Sort and group" title="Sort and group" items={() => sorting} />}<button className="icon" title="New chat without a project" aria-label="New chat without a project" onClick={() => d.start('')}><SquarePen /></button></>)}
             {!folded.includes('recents') && (recents.length ? some('recents', recents) : <p className="none">{grouped ? 'No chats' : 'No threads'}</p>)}
           </section>
           {hosts.filter((h) => h.status !== 'on').map((h) => (
             <section key={h.name} className="offline">
-              <h2><Server /><span className="grow">{h.name}</span><button onClick={() => void api.connectHost(h.name).catch(() => {})} disabled={h.status === 'connecting'}>{h.status === 'connecting' ? 'Connecting…' : 'Connect'}</button></h2>
+              <h2><Server /><span className="grow">{h.name}</span><Button onClick={() => void api.connectHost(h.name).catch(() => {})} disabled={h.status === 'connecting'}>{h.status === 'connecting' ? 'Connecting…' : 'Connect'}</Button></h2>
               {h.error && <p className="none">{h.error}</p>}
             </section>
           ))}
         </>}
       </nav>
       {noting && !isRemote && <small className="noting" title="Settings, Computer history"><i className="dot running" />Noting which windows you use</small>}
-      {!isRemote && <div className="foot"><button className="entry" onClick={onSettings}><Settings />Settings</button>
-        <MenuButton above className="icon" label="Help and more" title="Help and more" items={() => [{ label: 'What’s new and troubleshooting', icon: <CircleHelp />, run: () => onGo('help') }, { label: 'Quick chat', icon: <PawPrint />, run: () => onGo('quick') }, { label: 'Keyboard shortcuts', icon: <Keyboard />, run: () => onGo('keys') }]}><CircleHelp /></MenuButton></div>}
+      {!isRemote && <div className="foot"><Button icon={<Settings />} className="entry" onClick={onSettings}>Settings</Button>
+        <MenuButton icon={<CircleHelp />} above className="icon" label="Help and more" title="Help and more" items={() => [{ label: 'What’s new and troubleshooting', icon: <CircleHelp />, run: () => onGo('help') }, { label: 'Quick chat', icon: <PawPrint />, run: () => onGo('quick') }, { label: 'Keyboard shortcuts', icon: <Keyboard />, run: () => onGo('keys') }]} /></div>}
       {isRemote && <div className="foot"><NotifyHere onError={d.fail} /></div>}
       {menu && <Menu {...menu} onClose={() => setMenu(undefined)} />}
     </aside>
@@ -130,7 +132,7 @@ export function Sidebar({ threads: all, second, statuses, approvals, hosts, doin
 function NotifyHere({ onError }: { onError(e: unknown): void }) {
   const [on, setOn] = useState(notifies())
   if (!('Notification' in window) || !navigator.serviceWorker) return <small className="hint">Notifications need https, see Settings, Connections on the computer.</small>
-  return <button className="entry" aria-pressed={on} onClick={() => void switchNotifies(!on).then(setOn).catch(onError)}><Bell />{on ? 'Notifications are on' : 'Notify on this device'}</button>
+  return <Button icon={<Bell />} className="entry" aria-pressed={on} onClick={() => void switchNotifies(!on).then(setOn).catch(onError)}>{on ? 'Notifications are on' : 'Notify on this device'}</Button>
 }
 
 /** Which entries stand at the top, and in which order. */
@@ -139,7 +141,7 @@ function Customize({ order, hide, onChange, onDone }: { order: SidebarEntry[]; h
   const move = (k: SidebarEntry, to: number) => { const rest = order.filter((x) => x !== k); rest.splice(to, 0, k); onChange({ order: rest }) }
   return (
     <div className="customize" role="group" aria-label="Customize the sidebar">
-      <header><span className="grow">Customize the sidebar</span><button autoFocus onClick={onDone}>Done</button></header>
+      <header><span className="grow">Customize the sidebar</span><Button autoFocus onClick={onDone}>Done</Button></header>
       {order.map((k, i) => { const [name, Icon] = ENTRIES[k], on = !hide.includes(k); return (
         <div key={k} className="entry" draggable onDragStart={() => { dragged.current = k }} onDragOver={(e) => e.preventDefault()} onDrop={() => { if (dragged.current && dragged.current !== k) move(dragged.current, i) }}>
           <button role="checkbox" aria-checked={on} aria-label={name} className={`round-check ${on ? 'on' : ''}`} onClick={() => onChange({ hide: on ? [...hide, k] : hide.filter((x) => x !== k) })}>{on && <Check />}</button><Icon /><span className="grow">{name}</span>
@@ -159,11 +161,11 @@ function ThreadRow({ thread: t, active, state, renaming, onRenamed, onMenu, doin
           onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { e.currentTarget.value = t.title; e.currentTarget.blur() } }}
           onBlur={(e) => { onRenamed(); const title = e.target.value.trim(); if (title && title !== t.title) go(api.updateThread(t.id, { title })) }} />
       ) : (
-        <button className="open" title={label ? `${t.title}: ${label}` : t.title} onClick={() => d.open(t.id)} onDoubleClick={() => d.rename(t.id)}>
-          {t.temporary && <MessageCircle className="tiny" />}<span className="title" translate="no">{t.title}</span>
-          {t.worktree && <span className="copy" title="Works in its own copy of the project"><GitBranch /></span>}
-          {state ? <span className={`dot ${state}`} /> : <time>{ago(t.updatedAt)}</time>}
-        </button>
+        <Button className="open" translate="no" title={label ? `${t.title}: ${label}` : t.title} onClick={() => d.open(t.id)} onDoubleClick={() => d.rename(t.id)} icon={t.temporary && <MessageCircle className="tiny" />}
+          end={<>
+            {t.worktree && <span className="copy" title="Works in its own copy of the project"><GitBranch /></span>}
+            {state ? <span className={`dot ${state}`} /> : <time>{ago(t.updatedAt)}</time>}
+          </>}>{t.title}</Button>
       )}
       <span className="row-actions">
         <button className="icon" aria-label={`Actions for ${t.title}`} onClick={(e) => onMenu(e.currentTarget)}><Ellipsis /></button>

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import type { MadeThing, Settings } from '../../shared/types'
 import { Place } from './Place'
 import { api } from './api'
+import { Button } from './Button'
 import { fileIcon } from './Files'
 import { folderName, projectName } from './places'
 
@@ -17,7 +18,7 @@ export function Library({ settings, onOpen, onClose, onError }: { settings: Sett
     <Place label="Library" className="library" onClose={onClose}>
         <div className="place-head"><h1>Library</h1><button className="icon" aria-label="Close" title="Close (Esc)" onClick={onClose}><X /></button></div>
         <div className="row"><label className="tree-find grow"><Search /><input autoFocus type="search" aria-label="Search the library" placeholder="Search what agents made" value={query} onChange={(e) => setQuery(e.target.value)} /></label></div>
-        <div className="chips">{Object.keys(KINDS).map((k) => <button key={k} aria-pressed={k === kind} onClick={() => setKind(k)}>{k}</button>)}</div>
+        <div className="chips">{Object.keys(KINDS).map((k) => <Button key={k} aria-pressed={k === kind} onClick={() => setKind(k)}>{k}</Button>)}</div>
         {!all ? <small>Looking…</small> : !list.length && <small className="nothing">{all.length ? 'Nothing fits.' : 'Nothing yet. Documents, tables, pictures and pages that agents make appear here.'}</small>}
         <div className="shelf">{list.map((x) => <button key={`${x.threadId}${x.path}`} title={x.path} onClick={() => { onClose(); onOpen(x.threadId, x.path) }}>
           {KINDS.Pictures!.test(x.path) ? <Thumb of={x} /> : <span className="cover">{fileIcon(x.path)}</span>}

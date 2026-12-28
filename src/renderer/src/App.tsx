@@ -12,6 +12,7 @@ import { inEditor } from './editorBridge'
 import { editorFor } from './editorContext'
 import { addressOf } from './address'
 import { Annotate } from './Annotate'
+import { Button } from './Button'
 import { DOCUMENT, madeIn } from './Made'
 import { type Picture, Viewer } from './Viewer'
 import { Composer, type ComposerHandle, EFFORTS, MODES } from './Composer'
@@ -692,15 +693,15 @@ export function App() {
       {thread ? (
         <main className={`chat ${beginning ? 'fresh' : ''}`} data-status={run.status}>
           <header>
-            {isRemote && <button className="back" onClick={() => { current.current = undefined; setThread(undefined) }}>‹ Threads</button>}
-            {parent && <button onClick={() => void openThread(parent.id).catch(fail)}>‹ Back to {parent.title.slice(0, 30)}</button>}
+            {isRemote && <Button className="back" onClick={() => { current.current = undefined; setThread(undefined) }}>‹ Threads</Button>}
+            {parent && <Button onClick={() => void openThread(parent.id).catch(fail)}>‹ Back to {parent.title.slice(0, 30)}</Button>}
             <div className="heading">
               {renaming === 'head' ? <input autoFocus aria-label="Name of this thread" defaultValue={thread.title} onFocus={(e) => e.target.select()} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { e.currentTarget.value = ''; e.currentTarget.blur() } }} onBlur={(e) => { setRenaming(undefined); const title = e.target.value.trim(); if (title) patch({ title }) }} />
-                : !beginning && meta && <MenuButton className="title-button" label="Actions for this thread" title={`${thread.title}\n${thread.workspace}`} items={() => threadMenu(meta, { ...doings, rename: () => setRenaming('head') })}><strong translate="no">{thread.title}</strong><ChevronDown /></MenuButton>}
+                : !beginning && meta && <MenuButton arrow className="title-button" label="Actions for this thread" title={`${thread.title}\n${thread.workspace}`} items={() => threadMenu(meta, { ...doings, rename: () => setRenaming('head') })}><strong translate="no">{thread.title}</strong></MenuButton>}
               {thread.worktree && <span className="tag"><GitBranch />separate copy</span>}{contained && <ContainerTag thread={thread} image={contained} busy={run.status !== 'idle'} onVisit={visit} onError={fail} onTerminal={(outside) => void api.terminalStart(thread.id, undefined, outside).then((t) => show('terminal', t.id), fail)} onSettings={() => doings.configure(thread.project)} />}{thread.temporary && <span className="tag" title="It is never written to disk, and gone when Zeroth ends">temporary</span>}
             </div>
             <div className="tabs">
-              {actions.map((a) => <button key={a.name} className="action" title={a.command} onClick={() => api.terminalStart(thread.id, a.name).then((t) => show('terminal', t.id), fail)}>{a.name}</button>)}
+              {actions.map((a) => <Button key={a.name} className="action" title={a.command} onClick={() => api.terminalStart(thread.id, a.name).then((t) => show('terminal', t.id), fail)}>{a.name}</Button>)}
               {!beginning && <button className={`icon ${summary ? 'pressed' : ''}`} aria-label="Summary" aria-pressed={summary} title={`Changes, steps, files and more${keysOf('overview', own) ? ` (${keysOf('overview', own)})` : ''}`} onClick={() => setSummary(!summary)}><LayoutList /></button>}
               {!panel.open && <button className="icon" aria-label="Show the side panel" title={`Side panel${keysOf('panel', own) ? ` (${keysOf('panel', own)})` : ''}`} onClick={actionOf.panel}><PanelRight /></button>}
             </div>
@@ -711,9 +712,9 @@ export function App() {
           <Timeline onShowChanges={() => show('changes')} thread={thread} run={run} error={error} subagents={children} actions={appActions} onMark={setMark} onQuote={(q) => composer.current?.quote(q)} onShowPlan={() => show('plan')} onError={fail} onOpenThread={(id) => void openThread(id).catch(fail)} />
           {beginning && !thread.temporary && <Suggestions key={`ideas-${thread.id}`} id={thread.id} onText={(x) => { composer.current?.insert(x) }} onOpen={(id) => void openThread(id).catch(fail)} />}
           <Trust key={thread.project} project={thread.project} check={`${thread.id} ${run.status === 'idle'}`} known={thread.loose || state.settings.trustNew ? 'yes' : state.settings.projects[thread.project]?.trust} onTrust={(trust) => void saveSettings({ projects: { ...state.settings.projects, [thread.project]: { actions: [], ...state.settings.projects[thread.project], trust } } }).catch(fail)} onError={fail} />
-          {notice && <div className="aside"><div><span className="lines">{notice}</span><button aria-label="Dismiss" onClick={() => setNotice(undefined)}>×</button></div></div>}
+          {notice && <div className="aside"><div><span className="lines">{notice}</span><Button aria-label="Dismiss" onClick={() => setNotice(undefined)}>×</Button></div></div>}
           {aside?.thread === thread.id && (
-            <div className="aside"><div><strong>{aside.question}</strong><button aria-label="Dismiss" onClick={() => setAside(undefined)}>×</button></div>{aside.answer ? <Markdown text={aside.answer} /> : <span>Thinking about it…</span>}</div>
+            <div className="aside"><div><strong>{aside.question}</strong><Button aria-label="Dismiss" onClick={() => setAside(undefined)}>×</Button></div>{aside.answer ? <Markdown text={aside.answer} /> : <span>Thinking about it…</span>}</div>
           )}
           <Approvals approvals={approvals.filter((a) => family.has(a.threadId))} current={thread.id} onError={fail} />
           {run.status === 'idle' && <Recap thread={thread} />}
@@ -727,7 +728,7 @@ export function App() {
       ) : (
         <main className="chat empty">
           <h1>What are we working on?</h1>
-          <div className="row"><button className="primary" onClick={() => void start()}><Plus />New thread</button><button onClick={() => void start('')}>Chat without a project</button></div>
+          <div className="row"><Button icon={<Plus />} kind="primary" onClick={() => void start()}>New thread</Button><Button onClick={() => void start('')}>Chat without a project</Button></div>
           {error && <p className="error">{error}</p>}
         </main>
       )}

@@ -4,6 +4,7 @@ import type { AppState } from '../../shared/api'
 import type { Settings as SettingsType } from '../../shared/types'
 import type { ModelsByProvider } from './App'
 import { BrowserSettingsPage, Passwords } from './BrowserSettings'
+import { Button } from './Button'
 import { Connections } from './Connections'
 import { HistoryPage } from './HistoryPage'
 import { ImportPage } from './ImportPage'
@@ -75,7 +76,7 @@ export function Settings({ state, models, threadId, project, page: first, onOpen
   const hits = words ? ALL.map((k) => [k, (FIND[k] ?? []).filter((x) => x.toLowerCase().includes(words))] as const).filter(([k, f]) => f.length || `${PAGES[k][0]} ${PAGES[k][3]}`.toLowerCase().includes(words)) : undefined
   const [title, , , about] = PAGES[entryOf(page)], entry = entryOf(page)
   const props = { draft, set }
-  const link = (k: Page) => { const [name, , Icon] = PAGES[k]; return <button className={entry === k ? 'on' : ''} aria-current={entry === k ? 'page' : undefined} onClick={() => setPage(k)}>{Icon && <Icon />}<span>{name}</span></button> }
+  const link = (k: Page) => { const [name, , Icon] = PAGES[k]; return <Button icon={Icon && <Icon />} className={entry === k ? 'on' : ''} aria-current={entry === k ? 'page' : undefined} onClick={() => setPage(k)}>{name}</Button> }
   return (
     <div ref={frame} tabIndex={-1} className="settings" role="dialog" aria-label="Settings" onKeyDown={(e) => {
       if (e.key !== 'Escape') return
@@ -84,9 +85,9 @@ export function Settings({ state, models, threadId, project, page: first, onOpen
       if (at instanceof HTMLElement && at.matches('input, textarea, select')) { at.blur(); frame.current?.focus() } else onClose()
     }}>
       <nav aria-label="Settings">
-        <button className="back" onClick={onClose}><ArrowLeft /><span>Back to Zeroth</span></button>
+        <Button icon={<ArrowLeft />} className="back" onClick={onClose}>Back to Zeroth</Button>
         <div className="find-setting"><Search /><input type="search" aria-label="Search settings" placeholder="Search settings" value={query} onChange={(e) => setQuery(e.target.value)} /></div>
-        {hits ? hits.map(([k, found]) => <Fragment key={k}>{link(k)}{found.map((f) => <button key={f} className="found" title={f} onClick={() => { setPage(k); setJump({ to: f }) }}>{f}</button>)}</Fragment>)
+        {hits ? hits.map(([k, found]) => <Fragment key={k}>{link(k)}{found.map((f) => <Button key={f} className="found" title={f} onClick={() => { setPage(k); setJump({ to: f }) }}>{f}</Button>)}</Fragment>)
           : GROUPS.map((g) => <Fragment key={g}><h2>{g}</h2>{ALL.filter((k) => PAGES[k][1] === g).map((k) => <Fragment key={k}>{link(k)}</Fragment>)}</Fragment>)}
         {hits && !hits.length && <small>Nothing found.</small>}
       </nav>

@@ -4,6 +4,7 @@ import { type Dot, type DotChange, type DotLook, NEW_LOOK } from '../../shared/d
 import type { ThreadMeta } from '../../shared/types'
 import { Place } from './Place'
 import { api } from './api'
+import { Button } from './Button'
 import type { Mood } from './Pet'
 import { Num, Row, Section, Segments, Switch, Text } from './SettingsParts'
 
@@ -35,10 +36,10 @@ export function Dots({ dots, threads, onOpen, onClose, onError }: { dots: Dot[];
         <div className="list">
           {dots.map((x) => <button key={x.id} className={`pull with-face ${x.id === id ? 'on' : ''}`} onClick={() => setId(x.id)}><Face look={x.look} size={30} /><span translate="no">{x.name}<small>{x.paused ? 'Paused' : x.wakes[0] ? `Wakes ${ago(x.wakes[0].at)}` : 'Awake when you write'}</small></span></button>)}
           <form onSubmit={(e) => { e.preventDefault(); void api.createDot(name || 'Assistant', { ...NEW_LOOK, colour: COLOURS[dots.length % COLOURS.length]! }).then((n) => { setName(''); setId(n.id) }, onError) }}>
-            <input aria-label="Name of a new assistant" placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} /><button className={dots.length ? '' : 'primary'}>New assistant</button></form>
+            <input aria-label="Name of a new assistant" placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} /><Button className={dots.length ? '' : 'primary'}>New assistant</Button></form>
         </div>
         <div className="detail">
-          <header><span className="grow" />{d && <><button className="primary" onClick={() => { onOpen(d.threadId); onClose() }}>Talk to {d.name}</button><button className="icon" aria-label={d.paused ? 'Go on' : 'Pause'} title={d.paused ? 'Let it wake again' : 'It no longer wakes by itself'} onClick={() => set({ paused: !d.paused })}>{d.paused ? <Play /> : <Pause />}</button>
+          <header><span className="grow" />{d && <><Button kind="primary" onClick={() => { onOpen(d.threadId); onClose() }}>Talk to {d.name}</Button><button className="icon" aria-label={d.paused ? 'Go on' : 'Pause'} title={d.paused ? 'Let it wake again' : 'It no longer wakes by itself'} onClick={() => set({ paused: !d.paused })}>{d.paused ? <Play /> : <Pause />}</button>
             <button className="icon" aria-label="Delete" onClick={() => { if (window.confirm(`Delete ${d.name}, with its conversation and notes?`)) void api.removeDot(d.id).catch(onError) }}><Trash2 /></button></>}<button className="icon" aria-label="Close" title="Close (Esc)" onClick={onClose}><X /></button></header>
           {!d ? <div className="empty-dots"><Face look={NEW_LOOK} size={90} /><h1>An assistant that stays</h1><p>It has one long conversation with you, keeps notes, wakes by itself to follow up, and starts and directs threads in your projects. Give it a name to begin.</p></div>
           : <div className="dot-body" key={d.id}>
@@ -54,9 +55,9 @@ export function Dots({ dots, threads, onOpen, onClose, onError }: { dots: Dot[];
             <Section title="When it wakes">
               <Row label="Looks around every" note="Whether something needs attention. 0 for never. It says something only when there is news."><Num min={0} max={10080} unit="minutes" value={d.every} onChange={(every) => set({ every })} /></Row>
               <Row label="Quiet hours" note="Times that it chose itself still count"><Switch on={d.quiet.on} onChange={(on) => set({ quiet: { ...d.quiet, on } })} />{d.quiet.on && <><Num label="From" min={0} max={23} value={d.quiet.from} onChange={(from) => set({ quiet: { ...d.quiet, from } })} /><Num label="To" min={0} max={23} unit="o’clock" value={d.quiet.to} onChange={(to) => set({ quiet: { ...d.quiet, to } })} /></>}</Row>
-              {d.wakes.map((w) => <Row key={w.id} label={ago(w.at)} note={w.why}><button type="button" onClick={() => void api.cancelWake(d.id, w.id).catch(onError)}>Cancel</button></Row>)}</Section>
+              {d.wakes.map((w) => <Row key={w.id} label={ago(w.at)} note={w.why}><Button type="button" onClick={() => void api.cancelWake(d.id, w.id).catch(onError)}>Cancel</Button></Row>)}</Section>
             <Section title="Its notes" note="Written by itself; you can correct them."><Row below label="Notes"><Text lines={8} value={d.notes} onChange={(notes) => set({ notes })} /></Row></Section>
-            <Section title="What it did">{d.activity.length ? d.activity.toReversed().slice(0, 60).map((a, i) => <Row key={i} label={<><b className={a.kind === 'needs' ? 'bad' : ''}>{KIND[a.kind]}</b> {a.text}</>} note={ago(a.at)}>{a.threadId && threads.some((t) => t.id === a.threadId) && <button type="button" onClick={() => { onOpen(a.threadId!); onClose() }}>Open</button>}</Row>) : <small className="nothing">Nothing yet.</small>}</Section>
+            <Section title="What it did">{d.activity.length ? d.activity.toReversed().slice(0, 60).map((a, i) => <Row key={i} label={<><b className={a.kind === 'needs' ? 'bad' : ''}>{KIND[a.kind]}</b> {a.text}</>} note={ago(a.at)}>{a.threadId && threads.some((t) => t.id === a.threadId) && <Button type="button" onClick={() => { onOpen(a.threadId!); onClose() }}>Open</Button>}</Row>) : <small className="nothing">Nothing yet.</small>}</Section>
           </div>}
         </div>
     </Place>

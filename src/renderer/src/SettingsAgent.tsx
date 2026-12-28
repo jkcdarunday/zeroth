@@ -4,6 +4,7 @@ import type { AppState } from '../../shared/api'
 import type { ApprovalMode, HelperTool, Memory, ModelRef, ReasoningEffort, Settings, VoiceTake } from '../../shared/types'
 import type { ModelsByProvider } from './App'
 import { api } from './api'
+import { Button } from './Button'
 import { choosePicture } from './picture'
 import { EFFORTS, MODES } from './Composer'
 import { GlobalKeys, Num, type PageProps, Pick, Row, Section, Sheet, Switch, Text } from './SettingsParts'
@@ -38,7 +39,7 @@ function Recordings({ on }: { on: boolean }) {
       {!takes.length && <small className="nothing">{on ? 'Nothing yet.' : 'Recordings are not kept.'}</small>}
       {takes.map((t) => <Row key={t.id} label={<span translate={t.text ? 'no' : undefined}>{t.text || 'Recording saved'}</span>} note={t.error ? `${when(t.at)}: ${t.error}` : when(t.at)}>
         <button type="button" className="icon" aria-label={playing === t.id ? 'Stop' : 'Play'} onClick={() => void listen(t.id).catch((e: Error) => setProblem(e.message))}>{playing === t.id ? <Square /> : <Play />}</button>
-        {t.text ? <button type="button" className="icon" aria-label="Copy" onClick={() => void navigator.clipboard.writeText(t.text!)}><Copy /></button> : <button type="button" onClick={() => act(api.voiceRetry(t.id))}><RotateCcw />Try again</button>}
+        {t.text ? <button type="button" className="icon" aria-label="Copy" onClick={() => void navigator.clipboard.writeText(t.text!)}><Copy /></button> : <Button icon={<RotateCcw />} type="button" onClick={() => act(api.voiceRetry(t.id))}>Try again</Button>}
         <button type="button" className="icon" aria-label="Delete" onClick={() => act(api.voiceForget(t.id))}><Trash2 /></button></Row>)}
       {problem && <small className="bad">{problem}</small>}
     </>
@@ -81,12 +82,12 @@ export function Voice({ draft, set, onPage }: PageProps & { onPage(p: 'shortcuts
         <Row label="Start a spoken conversation from anywhere" note="Works while another program is in front"><GlobalKeys value={v.hotkey} onChange={(hotkey) => put({ hotkey })} /></Row>
       </Section>
       <Section title="Speaking a message">
-        <Row label="Shortcut for speaking" note={`${SHORTCUTS.dictate[0]}; change it with the other shortcuts`}><button type="button" onClick={() => onPage('shortcuts')}>{combosOf('dictate', draft.shortcuts)[0] ?? 'None'}</button></Row>
+        <Row label="Shortcut for speaking" note={`${SHORTCUTS.dictate[0]}; change it with the other shortcuts`}><Button type="button" onClick={() => onPage('shortcuts')}>{combosOf('dictate', draft.shortcuts)[0] ?? 'None'}</Button></Row>
         <Row label="Show the words while I speak" note="Asks the server again every few seconds"><Switch on={v.live} onChange={(live) => put({ live })} /></Row>
         <Row label="Turn other programs down" note="While you speak. On Linux only."><Switch on={v.lower} onChange={(lower) => put({ lower })} /></Row>
       </Section>
       <Section title="Recent recordings" note="The last 20, on this computer only" actions={<Switch label="Keep recordings" on={v.keep} onChange={(keep) => { put({ keep }); if (!keep) void api.voiceForget('all') }} />}><Recordings key={String(v.keep)} on={v.keep} /></Section>
-      <Section><Row label="Dictionary" note="Names and terms that the speech server should recognise"><button type="button" onClick={() => setWords(true)}>Manage</button></Row></Section>
+      <Section><Row label="Dictionary" note="Names and terms that the speech server should recognise"><Button type="button" onClick={() => setWords(true)}>Manage</Button></Row></Section>
       {words && <Sheet title="Dictionary" note="One word or name per line, spelled the way you want it." onClose={() => setWords(false)}><Text label="Words" lines={10} value={v.words.join('\n')} placeholder={'zeroth\nllama.cpp'} onChange={(t) => put({ words: lines(t) })} /></Sheet>}
     </>
   )
@@ -108,7 +109,7 @@ export function Configuration({ draft, set, state, models }: PageProps & { state
       {!state.sandbox && <div className="warning"><TriangleAlert /><p>There is no sandbox on this system, so every command asks for approval first. On Linux it needs the program bubblewrap.</p></div>}
       <Section title="Where these hold">
         <Row label="Holds for"><Pick value={scope} options={[['', 'All projects'], ...known.map((k): [string, string] => [k, k.split(/[\\/]/).pop()!])]} onChange={(v) => setScope(v)} /></Row>
-        <Row label="Settings file" note={`${state.dataDir}/settings.json. Changes made there are read at the next start.`}><button type="button" onClick={() => void api.showData('settings').catch((e: Error) => setSaid(e.message))}>Open</button></Row>
+        <Row label="Settings file" note={`${state.dataDir}/settings.json. Changes made there are read at the next start.`}><Button type="button" onClick={() => void api.showData('settings').catch((e: Error) => setSaid(e.message))}>Open</Button></Row>
       </Section>
       <Section title="New threads">
         <Row label="Permissions" note="When the agent asks, and what its commands can reach">
@@ -144,11 +145,11 @@ export function Configuration({ draft, set, state, models }: PageProps & { state
         </Section>
         <Section title="Programs for the agent">
           <Row label="Commands find Node.js and Python" note="Those that Zeroth fetched, if your computer has none"><Switch on={draft.helpers} onChange={(helpers) => set({ helpers })} /></Row>
-          <Row label="Check these programs" note={busy === 'check' ? 'Looking…' : said ?? 'Looks for what agents often need'}><button type="button" disabled={!!busy} onClick={() => act('check', check)}>Check</button></Row>
+          <Row label="Check these programs" note={busy === 'check' ? 'Looking…' : said ?? 'Looks for what agents often need'}><Button type="button" disabled={!!busy} onClick={() => act('check', check)}>Check</Button></Row>
           {tools && <table className="site-rules"><tbody>{tools.map((t) => <tr key={t.name}><td>{t.name}</td><td>{t.version ?? (t.path ? 'Does not start' : 'Missing')}</td><td><code title={t.path}>{t.path}</code></td></tr>)}</tbody></table>}
           <Row label="Fetch them" note="Downloads Node.js from nodejs.org and Python from GitHub, about 80 MB, into a folder of their own. Nothing else on this computer changes.">
-            {tools?.some((t) => t.own) && <button type="button" disabled={!!busy} onClick={() => act('remove', async () => { await api.changeHelpers('remove'); await check(); return 'Removed.' })}>Remove</button>}
-            <button type="button" disabled={!!busy} onClick={() => act('install', async () => { await api.changeHelpers('install'); return check() })}>{busy === 'install' ? 'Fetching…' : tools?.some((t) => t.own) ? 'Fetch again' : 'Fetch'}</button></Row>
+            {tools?.some((t) => t.own) && <Button type="button" disabled={!!busy} onClick={() => act('remove', async () => { await api.changeHelpers('remove'); await check(); return 'Removed.' })}>Remove</Button>}
+            <Button type="button" disabled={!!busy} onClick={() => act('install', async () => { await api.changeHelpers('install'); return check() })}>{busy === 'install' ? 'Fetching…' : tools?.some((t) => t.own) ? 'Fetch again' : 'Fetch'}</Button></Row>
         </Section>
       </>}
     </>
@@ -183,8 +184,8 @@ export function Personalization({ draft, set, notes = false }: PageProps & { not
           <Row label="Merge notes that say the same" note="Once a week, when there are more than 20"><Switch on={m.tidy} onChange={(tidy) => put({ tidy })} /></Row>
           <Row label="Model that writes the notes" note="Empty is the one of the thread, whose memory of the conversation is then used again"><ModelText value={m.model} onChange={(model) => put({ model })} providers={draft.providers.map((p) => p.id)} /></Row></>}
         <Row label="Delete notes that no thread was given for" note="0 keeps them"><Num min={0} max={60} unit="months" value={m.forget} onChange={(forget) => put({ forget })} /></Row>
-        <Row label="Notes" note={list.length ? `${list.length} kept` : 'None yet'}><button type="button" onClick={() => setOpen(true)}>Manage</button></Row>
-        <Row label="Delete all notes"><button type="button" className="danger" disabled={!list.length} onClick={() => { if (confirm('Delete all notes?')) change({ clear: true }) }}>Delete</button></Row>
+        <Row label="Notes" note={list.length ? `${list.length} kept` : 'None yet'}><Button type="button" onClick={() => setOpen(true)}>Manage</Button></Row>
+        <Row label="Delete all notes"><Button type="button" kind="danger" disabled={!list.length} onClick={() => { if (confirm('Delete all notes?')) change({ clear: true }) }}>Delete</Button></Row>
       </Section>
       <Section title="Your instructions"><Row below label="Your instructions" note="Added to every thread, next to the AGENTS.md files of the project"><Text lines={8} value={draft.instructions} placeholder="For example: Answer briefly. Use pnpm, never npm." onChange={(instructions) => set({ instructions })} /></Row>
         <Row label="Other names for AGENTS.md" note="Read where a folder has no AGENTS.md"><Text value={draft.instructionNames.join(', ')} placeholder="CLAUDE.md" onChange={(t) => set({ instructionNames: t.split(/[\s,]+/).filter(Boolean) })} /></Row>
@@ -195,20 +196,20 @@ export function Personalization({ draft, set, notes = false }: PageProps & { not
         {more('warmth', 'Warmth', 'How friendly it sounds')}{more('enthusiasm', 'Enthusiasm', 'How excited it sounds')}{more('emoji', 'Emoji', 'How many it uses')}{more('lists', 'Headings and lists', 'Instead of plain paragraphs')}
       </Section>
       <Section title="Writing">
-        <Row label="Write like me" note="For texts that you send or publish. The description comes from messages you wrote here; you can change it."><button type="button" onClick={() => setWriting(true)}>Description</button><Switch on={s.useWriting} onChange={(useWriting) => { style({ useWriting }); if (useWriting && !s.writing) setWriting(true) }} /></Row>
+        <Row label="Write like me" note="For texts that you send or publish. The description comes from messages you wrote here; you can change it."><Button type="button" onClick={() => setWriting(true)}>Description</Button><Switch on={s.useWriting} onChange={(useWriting) => { style({ useWriting }); if (useWriting && !s.writing) setWriting(true) }} /></Row>
       </Section>
-      <Section title="Photos of you" note="For pictures that show you. The agent uses them only when you ask to be in a picture, and they go to your picture server and nowhere else." actions={<button type="button" disabled={draft.photos.length >= 6} onClick={() => choosePicture(1024, (image) => { let n = draft.photos.length + 1; while (draft.photos.some((p) => p.name === `me ${n}`)) n++; set({ photos: [...draft.photos, { name: `me ${n}`, image }] }) }, true)}>Add</button>}>
+      <Section title="Photos of you" note="For pictures that show you. The agent uses them only when you ask to be in a picture, and they go to your picture server and nowhere else." actions={<Button type="button" disabled={draft.photos.length >= 6} onClick={() => choosePicture(1024, (image) => { let n = draft.photos.length + 1; while (draft.photos.some((p) => p.name === `me ${n}`)) n++; set({ photos: [...draft.photos, { name: `me ${n}`, image }] }) }, true)}>Add</Button>}>
         {!draft.photos.length && <small className="nothing">{draft.imageServer.url ? 'None yet.' : 'None yet. Making pictures needs a picture server, under Configuration.'}</small>}
-        {draft.photos.map((p, i) => <Row key={i} label={<img className="own-photo" src={p.image} alt="" />}><Text label="Name" value={p.name} onChange={(name) => set({ photos: draft.photos.map((x, n) => (n === i ? { ...x, name: name.replace(/["\n]/g, '').slice(0, 40) } : x)) })} /><button type="button" onClick={() => set({ photos: draft.photos.filter((_, n) => n !== i) })}>Remove</button></Row>)}
+        {draft.photos.map((p, i) => <Row key={i} label={<img className="own-photo" src={p.image} alt="" />}><Text label="Name" value={p.name} onChange={(name) => set({ photos: draft.photos.map((x, n) => (n === i ? { ...x, name: name.replace(/["\n]/g, '').slice(0, 40) } : x)) })} /><Button type="button" onClick={() => set({ photos: draft.photos.filter((_, n) => n !== i) })}>Remove</Button></Row>)}
       </Section>
       {problem && <small className="bad">{problem}</small>}
       {open && <Sheet title="Notes" onClose={() => setOpen(false)}>
         <form className="row" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); change({ add: { text: String(f.get('text')), project: String(f.get('project')) || undefined } }); e.currentTarget.reset() }}>
-          <input name="text" className="grow" aria-label="New note" placeholder="Tests need the database running" required /><select name="project" aria-label="Where"><option value="">everywhere</option>{draft.recentWorkspaces.map((w) => <option key={w} value={w}>{w}</option>)}</select><button>Add</button></form>
+          <input name="text" className="grow" aria-label="New note" placeholder="Tests need the database running" required /><select name="project" aria-label="Where"><option value="">everywhere</option>{draft.recentWorkspaces.map((w) => <option key={w} value={w}>{w}</option>)}</select><Button>Add</Button></form>
         {!list.length && <small>None yet.</small>}
-        {list.map((x) => <div className="note" key={x.id}><textarea rows={2} aria-label="Note" defaultValue={x.text} onBlur={(e) => { if (e.target.value.trim() !== x.text) change({ edit: { id: x.id, text: e.target.value } }) }} /><small title={x.project}>{x.project ? x.project.split(/[\\/]/).pop() : 'Everywhere'}, {new Date(x.at).toLocaleDateString()}</small><button onClick={() => change({ remove: x.id })}>Delete</button></div>)}
+        {list.map((x) => <div className="note" key={x.id}><textarea rows={2} aria-label="Note" defaultValue={x.text} onBlur={(e) => { if (e.target.value.trim() !== x.text) change({ edit: { id: x.id, text: e.target.value } }) }} /><small title={x.project}>{x.project ? x.project.split(/[\\/]/).pop() : 'Everywhere'}, {new Date(x.at).toLocaleDateString()}</small><Button onClick={() => change({ remove: x.id })}>Delete</Button></div>)}
       </Sheet>}
-      {writing && <Sheet title="How you write" note="Your model reads your own messages to describe this. Only the description is kept." onClose={() => setWriting(false)} actions={<button type="button" disabled={busy} onClick={describe}>{busy ? 'Reading…' : s.writing ? 'Describe again' : 'Describe from my messages'}</button>}>
+      {writing && <Sheet title="How you write" note="Your model reads your own messages to describe this. Only the description is kept." onClose={() => setWriting(false)} actions={<Button type="button" disabled={busy} onClick={describe}>{busy ? 'Reading…' : s.writing ? 'Describe again' : 'Describe from my messages'}</Button>}>
         <Text label="Description" lines={9} value={s.writing} placeholder="Short sentences. No exclamation marks." onChange={(writing) => style({ writing })} />
         {problem && <small className="bad">{problem}</small>}
       </Sheet>}

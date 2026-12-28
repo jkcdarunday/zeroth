@@ -3,6 +3,7 @@ import { type CSSProperties, type KeyboardEvent, type PointerEvent, useEffect, u
 import type { AndroidFrame, AndroidHand, AndroidOffer, AndroidSettings, AndroidState, AndroidSystem } from '../../shared/android'
 import type { ImageData } from '../../shared/types'
 import { api, bridge } from './api'
+import { Button } from './Button'
 import { MenuButton } from './Menu'
 import { pass } from './voice'
 
@@ -32,20 +33,20 @@ export function Android({ hand, settings, microphone, onSettings, onTerminal, on
       <h2>{state.phase === 'starting' ? 'Android is starting' : state.phase === 'stopping' ? 'Saving what is open' : 'An Android phone for you and the agent'}</h2>
       {!busy && <p>{state.ready ? 'It runs on this computer, apart from your own phone and files. The agent can open apps, tap and type while you watch.' : 'It runs on this computer. The agent can open apps, tap and type while you watch, and try out apps that it builds.'}</p>}
       {state.phase === 'starting' && <p>The first start takes about half a minute, later ones about ten seconds.</p>}
-      {state.problem && <div className="notice"><span>{state.problem.text}</span>{state.problem.command && <code translate="no">{state.problem.command}</code>}<span className="row">{state.problem.command && <button type="button" onClick={() => void navigator.clipboard.writeText(state.problem!.command!)}>Copy the command</button>}<button type="button" onClick={() => void api.androidState().then(setState, onError)}>Check again</button></span></div>}
+      {state.problem && <div className="notice"><span>{state.problem.text}</span>{state.problem.command && <code translate="no">{state.problem.command}</code>}<span className="row">{state.problem.command && <Button type="button" onClick={() => void navigator.clipboard.writeText(state.problem!.command!)}>Copy the command</Button>}<Button type="button" onClick={() => void api.androidState().then(setState, onError)}>Check again</Button></span></div>}
       {(state.error ?? said) && !busy && <p className="warning" role="alert">{state.error ?? said}</p>}
-      {state.setup && <><p role="status">{state.setup.what === 'Unpacking' ? 'Unpacking…' : state.setup.total ? `Fetching ${gb(state.setup.done)} of ${gb(state.setup.total)}` : 'Asking Google what is needed…'}</p><progress value={share} max={1} /><button type="button" onClick={() => void api.androidCancel()}>Stop</button></>}
-      {needs && here && <><p>The version chosen in the options is not on this computer, but {here.name} is.</p><button type="button" className="primary" onClick={() => onSettings({ system: here.id })}>Use {here.name}</button></>}
+      {state.setup && <><p role="status">{state.setup.what === 'Unpacking' ? 'Unpacking…' : state.setup.total ? `Fetching ${gb(state.setup.done)} of ${gb(state.setup.total)}` : 'Asking Google what is needed…'}</p><progress value={share} max={1} /><Button type="button" onClick={() => void api.androidCancel()}>Stop</Button></>}
+      {needs && here && <><p>The version chosen in the options is not on this computer, but {here.name} is.</p><Button type="button" kind="primary" onClick={() => onSettings({ system: here.id })}>Use {here.name}</Button></>}
       {needs && offer && <>
         <p>{offer.more ? `${offer.image} comes from Google: ${gb(offer.bytes)} to fetch, and about ${gb(offer.disk)} on the disk.` : `${offer.image} and its emulator come from Google: ${gb(offer.bytes)} to fetch, and about ${gb(offer.disk)} on the disk.`}</p>
         {offer.arm && <p>It also runs apps made for ARM phones, as most APK files are. A smaller version without that is in the options.</p>}
         <details><summary>The licence of Google</summary><pre translate="no">{offer.licence}</pre></details>
         <small>Google allows it for developing and trying out apps. Zeroth itself has nothing to do with Google.</small>
-        <button type="button" className={here ? undefined : 'primary'} onClick={() => { setSaid(undefined); void api.androidSetUp().catch(onError) }}>Agree and set up</button>
+        <Button type="button" className={here ? undefined : 'primary'} onClick={() => { setSaid(undefined); void api.androidSetUp().catch(onError) }}>Agree and set up</Button>
       </>}
-      {state.ready && !state.problem && !busy && <><button type="button" className="primary" onClick={start}>Start</button>
+      {state.ready && !state.problem && !busy && <><Button type="button" kind="primary" onClick={start}>Start</Button>
         <small>{state.kit!.image}<br />{state.kit!.own ? 'Fetched by Zeroth' : 'From the Android SDK on this computer, which stays as it is'}</small></>}
-      {!busy && <button type="button" className="link" onClick={options}>Options</button>}
+      {!busy && <Button type="button" kind="link" onClick={options}>Options</Button>}
       {(state.phase === 'starting' || state.phase === 'stopping') && <LoaderCircle className="spin" />}
     </div>
   )
@@ -55,7 +56,7 @@ export function Android({ hand, settings, microphone, onSettings, onTerminal, on
 function ForArm({ wants: { file, system }, onError }: { wants: NonNullable<AndroidState['wants']>; onError(e: unknown): void }) {
   return (
     <div className="notice" role="alert"><span>{`${file.split(/[\\/]/).pop()} is made for ARM phones, which this Android cannot run. ${system.name} can${system.here ? ' and is here already' : `, ${gb(system.bytes ?? 0)} from Google`}. It gets a phone of its own: your apps and files stay on this one.`}</span>
-      <span className="row"><button type="button" className="primary" onClick={() => void api.androidArm(true).catch(onError)}>{system.here ? 'Change and install' : 'Fetch it and install'}</button><button type="button" onClick={() => void api.androidArm(false).catch(onError)}>Not now</button></span></div>
+      <span className="row"><Button type="button" kind="primary" onClick={() => void api.androidArm(true).catch(onError)}>{system.here ? 'Change and install' : 'Fetch it and install'}</Button><Button type="button" onClick={() => void api.androidArm(false).catch(onError)}>Not now</Button></span></div>
   )
 }
 
@@ -141,7 +142,7 @@ function Screen({ hand, settings, microphone, onSettings, onTerminal, app, outda
         <button className="icon" aria-label="Install an app" title="Install an app from an APK file. It can be dropped here too." onClick={() => install()}><PackagePlus /></button>
         <button className="icon" aria-label="Sound of the phone" aria-pressed={settings.sound} title={settings.sound ? 'Mute the phone' : 'Hear the phone'} onClick={() => onSettings({ sound: !settings.sound })}>{settings.sound ? <Volume2 /> : <VolumeX />}</button>
         <button className="icon" aria-label="Speak to the phone" aria-pressed={talking} title={talking ? 'The phone hears you. Click to stop.' : 'Let the phone hear your microphone'} onClick={() => setTalking(!talking)}>{talking ? <Mic className="live" /> : <MicOff />}</button>
-        <MenuButton className="icon" label="More for Android" items={() => [
+        <MenuButton icon={<MoreHorizontal />} className="icon" label="More for Android" items={() => [
           { label: size && size.w > size.h ? 'Turn it upright' : 'Turn it on its side', run: () => void api.androidTurn().catch(onError) },
           { label: 'Volume up', run: () => key(24) }, { label: 'Volume down', run: () => key(25) }, { label: 'Lock or wake', run: () => key(26) },
           { label: 'Put a file on the phone', run: () => put() },
@@ -152,7 +153,7 @@ function Screen({ hand, settings, microphone, onSettings, onTerminal, app, outda
           { label: 'Put away', run: () => void api.androidStop().catch(onError) },
           '-',
           { label: 'Reset the phone', bad: true, run: () => { if (confirm('Delete everything on this phone, and begin with a new one?')) void api.androidRemove('phone').then(() => api.androidStart()).catch(onError) } },
-        ]}><MoreHorizontal /></MenuButton>
+        ]} />
       </div>
       {wants && !installing && <ForArm wants={wants} onError={onError} />}
       <div className="android-stage">

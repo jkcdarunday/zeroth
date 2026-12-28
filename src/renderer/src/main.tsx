@@ -2,6 +2,7 @@ import { Fragment, type ReactNode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
 import { api, bridge, isRemote } from './api'
+import { Button } from './Button'
 import { loadLanguage } from './i18n'
 import { tr } from './i18n/words'
 import { QuickChat, ThreadWindow } from './Small'
@@ -32,7 +33,7 @@ function Remote() {
   if (inExtension) return (
     <main className="pairing"><h1>Zeroth</h1>
       <p>In Zeroth, open Settings, Connections, switch on remote control, choose “Pair a device” and copy the link here.</p>
-      <form onSubmit={(e) => { e.preventDefault(); void paste() }}><input autoFocus aria-label="Pairing link" placeholder="http://127.0.0.1:47800/#…" value={pasted} onChange={(e) => setPasted(e.target.value)} /><button className="primary">Connect</button></form>
+      <form onSubmit={(e) => { e.preventDefault(); void paste() }}><input autoFocus aria-label="Pairing link" placeholder="http://127.0.0.1:47800/#…" value={pasted} onChange={(e) => setPasted(e.target.value)} /><Button kind="primary">Connect</Button></form>
       {problem && <p className="bad">{problem}</p>}</main>
   )
   return (
@@ -40,7 +41,7 @@ function Remote() {
       <h1>Zeroth</h1>
       {stage === 'pairing'
         ? <><p>This device will be able to follow your threads, talk to the agent and answer its questions.</p>
-            <button className="primary" onClick={async () => { const p = await pairWith(code); if (p) return setProblem(p); history.replaceState(null, '', '/'); setStage('in') }}>Pair this device</button></>
+            <Button kind="primary" onClick={async () => { const p = await pairWith(code); if (p) return setProblem(p); history.replaceState(null, '', '/'); setStage('in') }}>Pair this device</Button></>
         : <p>This device is not paired. On your computer, open Settings, Connections, and make a pairing link.</p>}
       {problem && <p className="bad">{problem}</p>}
     </main>

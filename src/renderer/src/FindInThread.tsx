@@ -1,5 +1,6 @@
 import { X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { Button } from './Button'
 
 /** Marks every place where the text appears in the open thread, and steps through them. */
 export function FindInThread({ version, step, onClose }: { /** Changes with the thread. */ version: unknown; /** Counts presses of the shortcuts for the next and the previous one. */ step: { n: number; by: number }; onClose(): void }) {
@@ -41,7 +42,7 @@ export function FindInThread({ version, step, onClose }: { /** Changes with the 
         if (e.key === 'Enter' && e.shiftKey) { e.preventDefault(); setAt(at - 1) }
       }} />
       <small>{query && (found.length ? `${now + 1} of ${found.length}` : 'Nothing found')}</small>
-      <button type="button" onClick={() => setAt(at - 1)}>Previous</button><button>Next</button>
+      <Button type="button" onClick={() => setAt(at - 1)}>Previous</Button><Button>Next</Button>
       <button type="button" className="icon" aria-label="Close search" onClick={onClose}><X /></button>
     </form>
   )

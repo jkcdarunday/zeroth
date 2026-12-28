@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { ImportItem, ImportSource, Settings } from '../../shared/types'
 import { api } from './api'
+import { Button } from './Button'
 import { Row, Section, Switch } from './SettingsParts'
 
 const KINDS: Record<ImportItem['kind'], string> = { instructions: 'Instructions', skill: 'Skills', command: 'Commands', agent: 'Subagents', mcp: 'MCP servers', hook: 'Hooks', project: 'Projects', memory: 'Notes', plugin: 'Plugins', setting: 'Settings', thread: 'Threads of the last 30 days' }
@@ -33,7 +34,7 @@ export function ImportPage({ draft, set }: { draft: Settings; set(p: Partial<Set
         {SOURCES.map((source) => <Row key={source} label={source}><Switch label={`Take over new things of ${source} at every start`} on={draft.importFrom.includes(source)} onChange={(on) => set({ importFrom: on ? [...draft.importFrom, source] : draft.importFrom.filter((x) => x !== source) })} /></Row>)}
       </Section>
       <Section title="Choose what to take over" note="Copies are made; the other programs keep everything as it is. Servers can hold keys, which come along. Hooks arrive switched off, because they are given other input here."
-        actions={<button type="button" className="primary" disabled={busy || !on.size} onClick={() => void take()}>{busy ? 'Taking over…' : `Take over ${on.size || ''}`}</button>}>
+        actions={<Button type="button" kind="primary" disabled={busy || !on.size} onClick={() => void take()}>{busy ? 'Taking over…' : `Take over ${on.size || ''}`}</Button>}>
         {said && <small role="status">{said}</small>}
         {!items ? <small className="nothing">Looking…</small> : !there.length && <small className="nothing">Nothing of these programs was found on this computer.</small>}
         {past.length > 0 && <details className="imports"><summary>Taken over before <small>{past.length}</small></summary><small>{there.flatMap((x) => { const n = past.filter((i) => i.source === x).length; return n ? [`${x}: ${n}`] : [] }).join(', ')}</small></details>}

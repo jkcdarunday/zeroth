@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { AppState } from '../../shared/api'
 import type { Catalogue, McpServer, McpStatus, PluginInfo, SkillInfo } from '../../shared/types'
 import { bridge, api } from './api'
+import { Button } from './Button'
 import { MenuButton } from './Menu'
 import { Num, type PageProps, Pick, Row, Section, Sheet, Switch, Text } from './SettingsParts'
 import type { Page } from './settingsIndex'
@@ -22,11 +23,11 @@ export function PluginPages({ draft, set, tab, onTab, threadId, state }: PagePro
       <div className="row middle tabs-row">
         <div className="chips" role="tablist">{names.map(([k, name, n]) => <button type="button" key={k} role="tab" aria-selected={tab === k} onClick={() => { setQuery(''); onTab(k) }}>{name}{n !== undefined && <small>{n}</small>}</button>)}</div>
         <input type="search" aria-label="Search this list" placeholder="Search" value={query} onChange={(e) => setQuery(e.target.value)} />
-        <MenuButton label="Add" className="primary" items={() => [
+        <MenuButton arrow label="Add" className="primary" items={() => [
           { label: 'Plugin', note: 'From a folder, zip, repository or npm', run: () => { onTab('plugins'); setAdding('plugin') } }, { label: 'List of plugins or skills', note: 'A repository or folder', run: () => { onTab('plugins'); setAdding('list') } }, { label: 'New plugin', note: 'From skills of your own', run: () => { onTab('plugins'); setAdding('new') } }, '-',
           { label: 'New skill', note: 'Write one', run: () => { onTab('skills'); setAdding('skill') } }, { label: 'Skills from elsewhere', note: 'A folder, zip or repository', run: () => { onTab('skills'); setAdding('skills') } }, '-',
           { label: 'MCP server', run: () => { onTab('mcp'); setAdding('server') } },
-        ]}>Add<ChevronDown /></MenuButton>
+        ]}>Add</MenuButton>
       </div>
       {problem && <small className="bad">{problem}</small>}
       {tab === 'plugins' && <Plugins {...{ draft, set, act, adding }} own={skills?.filter((s) => s.source === 'personal' && !s.plugin && !s.workflow).map((s) => s.name) ?? []} list={plugins?.filter((p) => fits(p.name, p.description))} query={words} onAdded={() => setAdding(undefined)} />}
@@ -43,7 +44,7 @@ function Plugins({ draft, set, list, act, adding, onAdded, query, own }: PagePro
   const toggle = (p: PluginInfo) => void act(api.setPlugin(p.id, p.enabled ? undefined : p.hash))
   return (
     <>
-      {!draft.pluginsOn && <div className="warning"><p>Plugins are switched off as a whole. <button type="button" className="link" onClick={() => set({ pluginsOn: true })}>Switch them on</button></p></div>}
+      {!draft.pluginsOn && <div className="warning"><p>Plugins are switched off as a whole. <Button type="button" kind="link" onClick={() => set({ pluginsOn: true })}>Switch them on</Button></p></div>}
       <Section title="Installed">
         {list?.length === 0 && <small className="nothing">{query ? 'Nothing found.' : 'None installed.'}</small>}
         {list?.map((p) => <Row key={p.id} label={<button type="button" className="plain with-icon" onClick={() => setOpen(p.id)}><PluginIcon p={p} /><span translate="no">{p.name}</span></button>} bad={!!p.error || p.changed} note={p.error ?? (p.changed ? 'Its programs have changed since you switched it on, so it is off.' : p.description ?? [p.version, p.skills.length && `${p.skills.length} skills`].filter(Boolean).join(', '))}>
@@ -52,7 +53,7 @@ function Plugins({ draft, set, list, act, adding, onAdded, query, own }: PagePro
           <Switch on={p.enabled} disabled={!!p.error} onChange={() => (!p.enabled && p.contents && (p.contents.servers.length || p.contents.hooks.length || p.contents.processes?.length) ? setOpen(p.id) : toggle(p))} /></Row>)}
       </Section>
       {sources.map((s) => <CataloguePage key={s} {...{ draft, set, act }} source={s} query={query} installed={[...(list?.map((p) => p.id) ?? []), ...own]} onRemove={() => { setSources((x) => x.filter((y) => y !== s)); void act(api.removeCatalogue(s)) }} onInstall={(name) => act(api.installFrom(s, name))} />)}
-      {offers.some((o) => !sources.includes(o.source)) && <Section title="Lists to add" note="Zeroth has no part in them. They are fetched from GitHub when you add them.">{offers.filter((o) => !sources.includes(o.source)).map((o) => <Row key={o.source} label={o.title} note={o.note}><button type="button" onClick={() => void act(api.addCatalogue(o.source).then((s) => setSources((x) => (x.includes(s) ? x : [...x, s]))))}>Add</button></Row>)}</Section>}
+      {offers.some((o) => !sources.includes(o.source)) && <Section title="Lists to add" note="Zeroth has no part in them. They are fetched from GitHub when you add them.">{offers.filter((o) => !sources.includes(o.source)).map((o) => <Row key={o.source} label={o.title} note={o.note}><Button type="button" onClick={() => void act(api.addCatalogue(o.source).then((s) => setSources((x) => (x.includes(s) ? x : [...x, s]))))}>Add</Button></Row>)}</Section>}
       {adding === 'new' && <NewPlugin skills={own} onDone={() => void act(Promise.resolve())} onClose={onAdded} />}
       {adding === 'plugin' && <SourceSheet label="Plugin source" button="Install" title="Add a plugin" note="Bundles skills, subagent roles, MCP servers and hooks. Plugins for Codex and Claude Code work too. It stays off until you switch it on."
         onClose={onAdded} onAdd={async (source) => { await api.installPlugin(source); await act(Promise.resolve()) }} />}
@@ -69,7 +70,7 @@ function SourceSheet({ label, button, title, note, onAdd, onClose }: { label: st
   return (
     <Sheet title={title} note={note} onClose={onClose}>
       <form className="row" onSubmit={(e) => { e.preventDefault(); if (!source.trim()) return; setBusy(true); setProblem(undefined); onAdd(source.trim()).then(onClose, (x: Error) => { setProblem(x.message); setBusy(false) }) }}>
-        <input autoFocus className="grow" aria-label={label} placeholder="Folder, owner/name, https://…, git@…, npm:name" value={source} onChange={(e) => setSource(e.target.value)} /><button className="primary" disabled={busy}>{busy ? 'Loading…' : button}</button></form>
+        <input autoFocus className="grow" aria-label={label} placeholder="Folder, owner/name, https://…, git@…, npm:name" value={source} onChange={(e) => setSource(e.target.value)} /><Button kind="primary" disabled={busy}>{busy ? 'Loading…' : button}</Button></form>
       {problem && <small className="bad">{problem}</small>}
     </Sheet>
   )
@@ -87,7 +88,7 @@ function CataloguePage({ source, installed, query, onInstall, onRemove, draft, s
   let left = 60
   return (
     <section className="catalogue group" aria-label={`List ${list?.name ?? source}`}>
-      <header><h2 title={source}>{list?.name ?? source}</h2><button type="button" disabled={!!busy} onClick={() => load(true)}>{busy === 'list' ? 'Loading…' : 'Update'}</button><button type="button" onClick={onRemove}>Remove list</button></header>
+      <header><h2 title={source}>{list?.name ?? source}</h2><Button type="button" disabled={!!busy} onClick={() => load(true)}>{busy === 'list' ? 'Loading…' : 'Update'}</Button><Button type="button" onClick={onRemove}>Remove list</Button></header>
       {problem && <small className="bad">{problem}</small>}
       {kinds.map((kind) => { const some = shown.filter((p) => (p.category ?? '') === kind).slice(0, Math.max(0, left)); left -= some.length; return some.length > 0 && <div key={kind}>{kind && <h3>{kind}</h3>}<div className="cards">
         {some.map((p) => (
@@ -110,8 +111,8 @@ function Skills({ draft, set, threadId, dataDir, list, act, adding, onAdded }: P
   return (
     <>
       {(['project', 'personal', 'plugin', 'builtin'] as const).map((from) => { const some = list?.filter((s) => (s.plugin ? 'plugin' : s.source) === from) ?? []; return some.length > 0 && <Section key={from} title={FROM[from]}>
-        {some.map((s) => <Row key={s.name} label={<button type="button" className="plain" translate="no" onClick={() => read(s)}>{s.title ?? s.name}</button>} note={<>{s.workflow && 'A workflow, started by you only. '}{s.plugin && <>From the plugin <span translate="no">{s.plugin}</span>. </>}{s.needs?.some((n) => !known.includes(n.name)) && 'Needs an MCP server that is not set up. '}<span translate="no">{s.description}</span></>}>
-          <button type="button" onClick={() => read(s)}>{s.source === 'builtin' || s.plugin || s.workflow ? 'Read' : 'Edit'}</button>{s.source === 'personal' && !s.plugin && !s.workflow && <Remove label={`Remove ${s.name}`} onClick={() => { if (confirm(`Delete the skill ${s.name} and its files?`)) void act(api.removeSkill(s.name)) }} />}<Switch label={`Use ${s.name}`} on={!draft.skillsOff.includes(s.name)} onChange={(on) => set({ skillsOff: on ? draft.skillsOff.filter((x) => x !== s.name) : [...draft.skillsOff, s.name] })} /></Row>)}</Section> })}
+        {some.map((s) => <Row key={s.name} label={<Button type="button" kind="plain" translate="no" onClick={() => read(s)}>{s.title ?? s.name}</Button>} note={<>{s.workflow && 'A workflow, started by you only. '}{s.plugin && <>From the plugin <span translate="no">{s.plugin}</span>. </>}{s.needs?.some((n) => !known.includes(n.name)) && 'Needs an MCP server that is not set up. '}<span translate="no">{s.description}</span></>}>
+          <Button type="button" onClick={() => read(s)}>{s.source === 'builtin' || s.plugin || s.workflow ? 'Read' : 'Edit'}</Button>{s.source === 'personal' && !s.plugin && !s.workflow && <Remove label={`Remove ${s.name}`} onClick={() => { if (confirm(`Delete the skill ${s.name} and its files?`)) void act(api.removeSkill(s.name)) }} />}<Switch label={`Use ${s.name}`} on={!draft.skillsOff.includes(s.name)} onChange={(on) => set({ skillsOff: on ? draft.skillsOff.filter((x) => x !== s.name) : [...draft.skillsOff, s.name] })} /></Row>)}</Section> })}
       {list?.length === 0 && <small className="nothing">Nothing found.</small>}
       <Section title="Where they come from"><p className="prose">A skill is a folder with a SKILL.md. Zeroth finds them in <code>.agents/skills</code> of a project, and for all projects in <code>~/.agents/skills</code> and <code>{dataDir}/skills</code>. Subagent roles are Markdown files in <code>agents</code> folders in the same places, and workflows, prompts that you use often, in <code>workflows</code> folders. Type /create-skill in a thread to have a skill written.</p></Section>
       {open && <SkillSheet key={open.skill.name} name={open.skill.name} text={open.text} threadId={threadId} prompt={open.skill.prompt} needs={open.skill.needs} known={known} onAdd={add} onSaved={() => void act(Promise.resolve())} onClose={() => setOpen(undefined)}
@@ -150,7 +151,7 @@ function Mcp({ draft, set, fits, saved, adding, onAdded }: PageProps & { fits(..
   const row = (name: string, detail: string | undefined, enabled: boolean, controls: React.ReactNode) => {
     const s = say(name, enabled)
     return <Row key={name} label={<span translate="no">{name}</span>} bad={s.bad} note={detail ? `${detail}. ${s.note}` : s.note}>
-      {enabled && s.signIn && <button type="button" onClick={() => act(api.mcpSignIn(name))}>Sign in</button>}{enabled && s.signedIn && <button type="button" onClick={() => act(api.mcpSignOut(name))}>Sign out</button>}
+      {enabled && s.signIn && <Button type="button" onClick={() => act(api.mcpSignIn(name))}>Sign in</Button>}{enabled && s.signedIn && <Button type="button" onClick={() => act(api.mcpSignOut(name))}>Sign out</Button>}
       {enabled && <button type="button" className="icon" aria-label={`Start ${name} again`} title="Start again" onClick={() => act(api.mcpRestart(name))}><RefreshCw /></button>}{controls}</Row>
   }
   return (
@@ -161,7 +162,7 @@ function Mcp({ draft, set, fits, saved, adding, onAdded }: PageProps & { fits(..
           <Switch label={`Use ${m.name}`} on={m.enabled} onChange={(enabled) => set({ mcpServers: draft.mcpServers.with(i, { ...m, enabled }) })} /></>))}
       </Section>
       {others.length > 0 && <Section title="From plugins and projects">{others.map((s) => row(s.name, undefined, true, null))}</Section>}
-      <Section title="Suggested" note="Well-known servers. What you ask one of the web servers goes to its maker.">{offers.filter((o) => !draft.mcpServers.some((m) => m.name === o.server.name) && fits(o.title, o.note, o.kind)).map((o) => <Row key={o.title} label={o.title} note={o.note}><button type="button" onClick={() => set({ mcpServers: [...draft.mcpServers, { ...o.server, enabled: true }] })}>Add</button></Row>)}</Section>
+      <Section title="Suggested" note="Well-known servers. What you ask one of the web servers goes to its maker.">{offers.filter((o) => !draft.mcpServers.some((m) => m.name === o.server.name) && fits(o.title, o.note, o.kind)).map((o) => <Row key={o.title} label={o.title} note={o.note}><Button type="button" onClick={() => set({ mcpServers: [...draft.mcpServers, { ...o.server, enabled: true }] })}>Add</Button></Row>)}</Section>
       {problem && <small className="bad">{problem}</small>}
       {open !== undefined && <ServerSheet server={draft.mcpServers[open]} names={draft.mcpServers.filter((_, i) => i !== open).map((m) => m.name)} status={status?.find((s) => s.name === draft.mcpServers[open]?.name)} onClose={() => setOpen(undefined)}
         onRemove={() => { set({ mcpServers: draft.mcpServers.filter((_, i) => i !== open) }); setOpen(undefined) }} onSave={(m) => { set({ mcpServers: draft.mcpServers[open] ? draft.mcpServers.with(open, m) : [...draft.mcpServers, m] }); setOpen(undefined) }} />}
@@ -181,7 +182,7 @@ function ServerSheet({ server, names, status, onClose, onSave, onRemove }: { ser
     onSave({ ...m, name })
   }
   return (
-    <Sheet wide title={server ? server.name : 'Add an MCP server'} onClose={onClose} actions={<>{server && <button type="button" className="danger" onClick={onRemove}>Remove</button>}{problem && <small className="bad grow">{problem}</small>}<button type="button" className="primary" onClick={save}>Save</button></>}>
+    <Sheet wide title={server ? server.name : 'Add an MCP server'} onClose={onClose} actions={<>{server && <Button type="button" kind="danger" onClick={onRemove}>Remove</Button>}{problem && <small className="bad grow">{problem}</small>}<Button type="button" kind="primary" onClick={save}>Save</Button></>}>
       <Row label="Name"><input aria-label="Server name" value={m.name} placeholder="files" onChange={(e) => put({ name: e.target.value })} /></Row>
       <Row label="Kind"><Pick value={m.type} options={{ stdio: 'A command on this computer', http: 'A web address' }} onChange={(type: McpServer['type']) => put({ type })} /></Row>
       {m.type === 'stdio' ? <>
@@ -212,7 +213,7 @@ function Programs({ title, note, list, onChange }: { title: string; note?: strin
   return <Section title={title} note={note}>
     {!list.length && <small className="nothing">None yet.</small>}
     {list.map((a) => <Row key={a} label={<span translate="no">{a}</span>}><button type="button" className="icon" aria-label={`Take ${a} off the list`} onClick={() => onChange(list.filter((x) => x !== a))}><Trash2 /></button></Row>)}
-    <form className="row" onSubmit={(e) => { e.preventDefault(); const form = e.currentTarget, name = String(new FormData(form).get('name')).trim(); if (name && !list.includes(name)) onChange([...list, name]); form.reset() }}><input name="name" className="grow" aria-label={title} placeholder="gedit" /><button>Add</button></form>
+    <form className="row" onSubmit={(e) => { e.preventDefault(); const form = e.currentTarget, name = String(new FormData(form).get('name')).trim(); if (name && !list.includes(name)) onChange([...list, name]); form.reset() }}><input name="name" className="grow" aria-label={title} placeholder="gedit" /><Button>Add</Button></form>
   </Section>
 }
 

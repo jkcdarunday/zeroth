@@ -2,6 +2,7 @@ import { marked } from 'marked'
 import { useMemo, useState } from 'react'
 import type { Thread } from '../../shared/types'
 import { api } from './api'
+import { Button } from './Button'
 import { type ReviewComment, commentsToText } from './Review'
 import { Markdown } from './Timeline'
 
@@ -18,7 +19,7 @@ export function PlanPane({ thread, running, comments, onComments, onError }: {
   return (
     <>
       <div className="bar"><strong>Plan</strong><span className="grow" />
-        {waiting && <button className="primary" disabled={running} onClick={() => api.approvePlan(thread.id, mine.length ? commentsToText(mine, '') : '').then(() => onComments(comments.filter((c) => c.file !== PLAN)), onError)}>{mine.length ? 'Proceed with comments' : 'Proceed'}</button>}
+        {waiting && <Button kind="primary" disabled={running} onClick={() => api.approvePlan(thread.id, mine.length ? commentsToText(mine, '') : '').then(() => onComments(comments.filter((c) => c.file !== PLAN)), onError)}>{mine.length ? 'Proceed with comments' : 'Proceed'}</Button>}
       </div>
       <div className="changes">
         {thread.plan.length > 0 && <ol className="plan">{thread.plan.map((s, i) => <li key={i} className={s.status}>{s.step}</li>)}</ol>}
@@ -27,9 +28,9 @@ export function PlanPane({ thread, running, comments, onComments, onError }: {
             {doc.status === 'approved' && <small>Approved</small>}
             {blocks.map((raw, i) => (
               <div className="block" key={i}>
-                {waiting && <button className="add-comment" aria-label={`Comment on part ${i + 1}`} onClick={() => setDraft(i)}>+</button>}
+                {waiting && <Button className="add-comment" aria-label={`Comment on part ${i + 1}`} onClick={() => setDraft(i)}>+</Button>}
                 <Markdown text={raw} />
-                {mine.filter((c) => c.line === i + 1).map((c) => <div className="comment" key={c.id}>{c.text}<button aria-label="Remove comment" onClick={() => onComments(comments.filter((x) => x.id !== c.id))}>×</button></div>)}
+                {mine.filter((c) => c.line === i + 1).map((c) => <div className="comment" key={c.id}>{c.text}<Button aria-label="Remove comment" onClick={() => onComments(comments.filter((x) => x.id !== c.id))}>×</Button></div>)}
                 {draft === i && <CommentForm onDone={(text) => { if (text) onComments([...comments, { id: crypto.randomUUID(), file: PLAN, line: i + 1, code: raw, text }]); setDraft(undefined) }} />}
               </div>
             ))}
@@ -49,7 +50,7 @@ export function CommentForm({ onDone }: { onDone(text: string, cancelled?: boole
         if (e.key === 'Escape') onDone('', true)
         if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.currentTarget.form!.requestSubmit() }
       }} />
-      <div className="row"><button type="button" onClick={() => onDone('', true)}>Cancel</button><button className="primary">Add comment</button></div>
+      <div className="row"><Button type="button" onClick={() => onDone('', true)}>Cancel</Button><Button kind="primary">Add comment</Button></div>
     </form>
   )
 }

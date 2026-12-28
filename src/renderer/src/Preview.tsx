@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { type Sheet, columnName, officeKind, readBook } from '../../shared/office'
 import { PageFrame } from './Blocks'
+import { Button } from './Button'
 import { Markdown } from './Timeline'
 import { type Slide, docxPage, pptxSlides } from './office'
 
@@ -44,7 +45,7 @@ function Slides({ slides }: { slides: Slide[] }) {
 function Book({ sheets }: { sheets: Sheet[] }) {
   const [at, setAt] = useState(0)
   const s = sheets[at]
-  return <>{sheets.length > 1 && <div className="tabs sheets" role="tablist">{sheets.map((x, i) => <button key={i} role="tab" aria-selected={i === at} className={i === at ? 'on' : ''} onClick={() => setAt(i)}>{x.name}</button>)}</div>}{s ? <Grid rows={s.rows} left={s.left} sheet={sheets.length > 1 ? s.name : undefined} /> : <p className="hint">This file has no sheets.</p>}</>
+  return <>{sheets.length > 1 && <div className="tabs sheets" role="tablist">{sheets.map((x, i) => <Button key={i} role="tab" aria-selected={i === at} className={i === at ? 'on' : ''} onClick={() => setAt(i)}>{x.name}</Button>)}</div>}{s ? <Grid rows={s.rows} left={s.left} sheet={sheets.length > 1 ? s.name : undefined} /> : <p className="hint">This file has no sheets.</p>}</>
 }
 
 export function Grid({ rows, left, sheet }: { rows: Sheet['rows']; left: number; sheet?: string }) {

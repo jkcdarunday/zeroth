@@ -1,6 +1,7 @@
 import { ChevronDown, FileDiff } from 'lucide-react'
 import { useState } from 'react'
 import type { Message, ToolCall } from '../../shared/types'
+import { Button } from './Button'
 import { fileIcon } from './Files'
 import { folderName } from './places'
 
@@ -28,7 +29,7 @@ export function Made({ files, onChanges }: { files: MadeFile[]; onChanges(): voi
     <div className="made">
       {papers.length > 0 && <div className="papers">{papers.map((f) => <button key={f.path} data-file={f.path} title={f.path}>{fileIcon(f.path)}<span><b>{folderName(f.path)}</b><small>{f.path.split('.').pop()!.toUpperCase()}</small></span><em>Open</em></button>)}</div>}
       {files.length > papers.length && <section>
-        <header><FileDiff /><span>{files.length} file{files.length > 1 ? 's' : ''} changed</span><i className="plus">+{files.reduce((n, f) => n + f.adds, 0)}</i><i className="minus">-{files.reduce((n, f) => n + f.dels, 0)}</i><span className="grow" /><button onClick={onChanges}>Review</button></header>
+        <header><FileDiff /><span>{files.length} file{files.length > 1 ? 's' : ''} changed</span><i className="plus">+{files.reduce((n, f) => n + f.adds, 0)}</i><i className="minus">-{files.reduce((n, f) => n + f.dels, 0)}</i><span className="grow" /><Button onClick={onChanges}>Review</Button></header>
         {shown.map((f) => <button key={f.path} data-file={f.path} title={f.path}>{fileIcon(f.path)}<span>{f.path}</span><i className="plus">+{f.adds}</i><i className="minus">-{f.dels}</i></button>)}
         {files.length > 3 && <button className="rest" onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show ${files.length - 3} more`}<ChevronDown /></button>}
       </section>}

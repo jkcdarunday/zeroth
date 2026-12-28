@@ -3,6 +3,7 @@ import { farProject } from '../../shared/far'
 import type { HostInfo } from '../../shared/api'
 import type { Thread } from '../../shared/types'
 import { api } from './api'
+import { Button } from './Button'
 import { hostName, pathOn as local } from './places'
 
 const last = (p: string) => p.split(/[\\/]/).filter(Boolean).at(-1)
@@ -33,12 +34,12 @@ export function MoveThread({ thread, hosts, folders, onMoved, onClose }: { threa
             <select value={where} onChange={(e) => { setWhere(e.target.value); setFolder(guess(e.target.value)) }}>{places.map((h) => <option key={h} value={h}>{h || 'This computer'}</option>)}</select>
           </label>
           <label>The same project there<input autoFocus value={folder} onChange={(e) => setFolder(e.target.value)} placeholder="/path/to/project" /></label>
-          {known(where).some((f) => f !== folder) && <div className="recent">{known(where).filter((f) => f !== folder).slice(0, 5).map((f) => <button type="button" key={f} onClick={() => setFolder(f)}>{f}</button>)}</div>}
+          {known(where).some((f) => f !== folder) && <div className="recent">{known(where).filter((f) => f !== folder).slice(0, 5).map((f) => <Button type="button" key={f} onClick={() => setFolder(f)}>{f}</Button>)}</div>}
           {same && !same.some((p) => p.name === where) && <small className="warn">This project was not found among the known folders there.</small>}
           <small>The conversation goes along with all files that git does not ignore, committed or not, into a separate copy there. The thread here moves to the archive. If the agent is working, it stops and goes on there.</small>
         </>}
         {problem && <small className="bad" role="alert">{problem}</small>}
-        <footer><span className="grow" /><button type="button" disabled={busy} onClick={onClose}>Cancel</button><button className="primary" disabled={busy || !folder.trim() || !places.length}>{busy ? 'Moving…' : 'Move'}</button></footer>
+        <footer><span className="grow" /><Button type="button" disabled={busy} onClick={onClose}>Cancel</Button><Button kind="primary" disabled={busy || !folder.trim() || !places.length}>{busy ? 'Moving…' : 'Move'}</Button></footer>
       </form>
     </div>
   )

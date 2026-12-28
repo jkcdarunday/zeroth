@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import type { ApprovalRequest, EditorInfo, RunStatus, Thread, ThreadMeta } from '../../shared/types'
 import { api, bridge } from './api'
 import type { ModelsByProvider } from './App'
+import { Button } from './Button'
 import { Composer, type ComposerHandle } from './Composer'
 import { localCommand } from './commands'
 import { editorFor } from './editorContext'
@@ -38,7 +39,7 @@ export function SecondThread({ id, editors, run, threads, statuses, approvals, m
     <main className={`chat second ${side ? 'beside' : ''}`} data-status={run.status} aria-label={side ? 'Side chat' : 'Second thread'}>
       {side ? !seen.messages.length && <div className="side-hint"><MessageCircle /><strong>Side chat</strong><p>Ask something without interrupting the main thread. It knows what was said there so far, and only reads.</p></div> : <header>
         <div className="heading"><strong translate="no">{thread.title}</strong><span title={thread.workspace}>{thread.project}{thread.worktree ? ' (separate copy)' : ''}</span></div>
-        <div className="tabs">{tools ?? <><button title="Make this the main thread, with its side panels" onClick={onSwap}>Swap</button><button onClick={onClose}>Close</button></>}</div>
+        <div className="tabs">{tools ?? <><Button title="Make this the main thread, with its side panels" onClick={onSwap}>Swap</Button><Button onClick={onClose}>Close</Button></>}</div>
       </header>}
       <Timeline thread={seen} run={run} error={error} subagents={children} actions={{ onText: (x) => composer.current?.insert(x), onContext: (n, x) => composer.current?.attachText(n, x) }} onQuote={(q) => composer.current?.quote(q)} onShowPlan={onSwap} onError={fail} onOpenThread={onOpenThread} />
       <Approvals approvals={approvals.filter((a) => a.threadId === id || own.some((t) => t.id === a.threadId))} current={id} onError={fail} />

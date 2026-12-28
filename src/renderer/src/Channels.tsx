@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import type { Dot } from '../../shared/dots'
 import type { Channel } from '../../shared/types'
 import { api } from './api'
+import { Button } from './Button'
 import { hostName, projectName } from './places'
 import { type PageProps, Pick, Row, Section, Switch, Text } from './SettingsParts'
 
@@ -32,12 +33,12 @@ export function Channels({ draft, set }: PageProps) {
         <summary>{kind.name}<small>{!c.on ? 'Off' : problems[c.id] ?? (chat && !c.options.person ? 'Not connected to a chat yet' : 'On')}</small></summary>
         <Row label="On" note={kind.note}><Switch on={c.on} onChange={(on) => change(c.id, { on })} /></Row>
         {kind.fields.map(([key, label, placeholder, secret]) => <Row key={key} label={label}><Text secret={secret} placeholder={placeholder} value={c.options[key] ?? ''} onChange={(v) => change(c.id, { options: { ...c.options, [key]: v.trim() } })} /></Row>)}
-        {chat && <Row label="Your chat" note={code?.id === c.id ? <>Write this to the bot within ten minutes: <code>{code.code}</code></> : c.options.person ? 'Connected. Only you are listened to there.' : 'Shows a code that you write to the bot, so that it knows you.'}><button type="button" onClick={() => void api.connectChannel(c.id).then((x) => setCode({ id: c.id, code: x }), (e: Error) => setSaid({ id: c.id, text: e.message }))}>{c.options.person ? 'Connect another' : 'Connect'}</button></Row>}
+        {chat && <Row label="Your chat" note={code?.id === c.id ? <>Write this to the bot within ten minutes: <code>{code.code}</code></> : c.options.person ? 'Connected. Only you are listened to there.' : 'Shows a code that you write to the bot, so that it knows you.'}><Button type="button" onClick={() => void api.connectChannel(c.id).then((x) => setCode({ id: c.id, code: x }), (e: Error) => setSaid({ id: c.id, text: e.message }))}>{c.options.person ? 'Connect another' : 'Connect'}</Button></Row>}
         {chat && <Row label="Listen" note="Answer questions and start threads from there"><Switch on={c.listen} onChange={(listen) => change(c.id, { listen })} /></Row>}
         {chat && c.listen && <Row label="New threads begin in"><Pick value={c.project} options={[['', 'No project'], ...dots.map((d): [string, string] => [`dot:${d.id}`, d.name]), ...draft.recentWorkspaces.map((p): [string, string] => [p, hostName(p) ? `${projectName(draft, p)} (${hostName(p)})` : projectName(draft, p)])]} onChange={(project) => change(c.id, { project })} /></Row>}
         {ABOUT.map(([k, label]) => <Row key={k} label={label} note={k === 'finished' ? 'Threads begun there are always told' : undefined}><Switch on={c.about.includes(k)} onChange={(on) => change(c.id, { about: on ? [...c.about, k] : c.about.filter((x) => x !== k) })} /></Row>)}
         {said?.id === c.id && <p className="hint">{said.text}</p>}
-        <Row label=""><button type="button" onClick={() => tell(c.id, api.testChannel(c.id), 'Sent.')}>Send a test</button><button type="button" className="icon" aria-label={`Remove ${kind.name}`} onClick={() => set({ channels: draft.channels.filter((x) => x.id !== c.id) })}><Trash2 /></button></Row>
+        <Row label=""><Button type="button" onClick={() => tell(c.id, api.testChannel(c.id), 'Sent.')}>Send a test</Button><button type="button" className="icon" aria-label={`Remove ${kind.name}`} onClick={() => set({ channels: draft.channels.filter((x) => x.id !== c.id) })}><Trash2 /></button></Row>
       </details>
     })}
   </Section>

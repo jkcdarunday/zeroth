@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { ExtensionInfo, FoundServer, ProviderConfig } from '../../shared/types'
 import { api } from './api'
 import type { ModelsByProvider } from './App'
+import { Button } from './Button'
 import { defaults } from './SettingsCode'
 import { Row, Section } from './SettingsParts'
 
@@ -20,7 +21,7 @@ export function AddByAddress({ providers, extensions, onSave }: { providers: Pro
   return <form className="by-address" onSubmit={(e) => { e.preventDefault(); if (address.trim() && !busy) void add() }}>
     <input autoFocus aria-label="Address of the server" placeholder="http://192.168.1.20:8080" value={address} onChange={(e) => { setAddress(e.target.value); setKey(undefined); setProblem(undefined) }} />
     {key !== undefined && <input autoFocus type="password" aria-label="Its key" placeholder="Its key" value={key} onChange={(e) => setKey(e.target.value)} />}
-    <button disabled={!address.trim() || busy}>{busy ? 'Looking…' : 'Add'}</button>
+    <Button disabled={!address.trim() || busy}>{busy ? 'Looking…' : 'Add'}</Button>
     {problem && <small className="bad" role="status">{problem}</small>}</form>
 }
 /** One of the same address is changed instead of added twice. */
@@ -47,12 +48,12 @@ export function FoundServers({ providers, models, extensions, plain, onSave, onR
   const rows = found?.map((f) => {
     const old = silent(f)
     return <Row key={f.address} className="server" label={<><Radar /><span translate="no">{f.name}</span></>} note={<><span translate="no">{f.address}</span>{f.needsKey ? <span> · asks for a key</span> : f.models !== undefined && <span>{` · ${f.models} model${f.models === 1 ? '' : 's'}`}</span>}{old && <><br /><span>{`${old.name} does not answer at ${String(old.options.baseUrl)}`}</span></>}</>}>
-      {old && <button type="button" onClick={() => move(old, f)}>Use this address</button>}<button type="button" onClick={() => add(f)}>Add</button></Row>
+      {old && <Button type="button" onClick={() => move(old, f)}>Use this address</Button>}<Button type="button" onClick={() => add(f)}>Add</Button></Row>
   })
   if (plain) return <>{found?.map((f) => { const old = silent(f); return <div key={f.address} className="row"><Radar /><span className="grow"><strong translate="no">{f.name}</strong><small><span translate="no">{f.address.replace(/^https?:\/\//, '')}</span>{f.needsKey ? <span> · asks for a key</span> : f.models !== undefined && <span>{` · ${f.models} model${f.models === 1 ? '' : 's'}`}</span>}</small></span>
-    <button type="button" aria-label={`Use ${f.name}`} onClick={() => (old ? move(old, f) : add(f))}>Use</button></div> })}</>
+    <Button type="button" aria-label={`Use ${f.name}`} onClick={() => (old ? move(old, f) : add(f))}>Use</Button></div> })}</>
   return (
-    <Section title="Found on this computer" note="Model servers that run here and are not in the list above. Zeroth only asks them what they are." actions={<button type="button" disabled={looking} onClick={look}>{looking ? 'Looking…' : 'Look again'}</button>}>
+    <Section title="Found on this computer" note="Model servers that run here and are not in the list above. Zeroth only asks them what they are." actions={<Button type="button" disabled={looking} onClick={look}>{looking ? 'Looking…' : 'Look again'}</Button>}>
       {rows?.length ? rows : <small className="nothing">{found ? 'No others.' : 'Looking…'}</small>}
     </Section>
   )

@@ -8,6 +8,7 @@ import { cover } from '../../shared/secrets'
 import type { ImageData, ApprovalDecision, ApprovalRequest, Message, RunStatus, Thread, ThreadMeta, ToolCall } from '../../shared/types'
 import { api } from './api'
 import { Diagram, PageBlock } from './Blocks'
+import { Button } from './Button'
 import { escape, langName, langOf, paint, paintLines } from './code'
 import { Made, madeIn } from './Made'
 import { MenuButton } from './Menu'
@@ -79,12 +80,12 @@ export function Timeline({ thread, run, error, subagents, actions, onError, onOp
                   <div className="msg-actions">
                     <button className="icon" aria-label="Copy" title="Copy" onClick={() => navigator.clipboard.writeText(m.text).catch(onError)}><Copy /></button>
                     {i === thread.messages.length - 1 && <button className="icon" aria-label="Answer again" title="Answer again" onClick={() => api.retry(thread.id).catch(onError)}><RotateCcw /></button>}
-                    <MenuButton className="icon" label="More for this answer" title="More" items={() => [
+                    <MenuButton icon={<Ellipsis />} className="icon" label="More for this answer" title="More" items={() => [
                       { label: 'Fork from here', note: 'Goes on in a new thread', icon: <GitFork />, run: () => void api.fork(thread.id, m.id).then((t) => onOpenThread(t.id)).catch(onError) },
                       { label: 'Fork into a separate copy', off: thread.loose, icon: <GitFork />, run: () => void api.fork(thread.id, m.id, true).then((t) => onOpenThread(t.id)).catch(onError) },
                       { label: 'Quote', run: () => onQuote(m.text) },
-                    ]}><Ellipsis /></MenuButton>
-                    {sources.length > 0 && <MenuButton className="sources" label="Sources" items={() => sources.map((s) => ({ label: s.title, note: s.host, own: true, icon: <Globe />, run: () => window.open(s.url) }))}><Globe />{sources.length} source{sources.length > 1 ? 's' : ''}</MenuButton>}
+                    ]} />
+                    {sources.length > 0 && <MenuButton icon={<Globe />} className="sources" label="Sources" items={() => sources.map((s) => ({ label: s.title, note: s.host, own: true, icon: <Globe />, run: () => window.open(s.url) }))}>{sources.length} source{sources.length > 1 ? 's' : ''}</MenuButton>}
                     <time dateTime={new Date(m.createdAt).toISOString()} title={new Date(m.createdAt).toLocaleString()}>{clock(m.createdAt)}</time>
                   </div>
                 )}
@@ -116,7 +117,7 @@ export function Timeline({ thread, run, error, subagents, actions, onError, onOp
       if (el.scrollHeight - el.scrollTop - el.clientHeight < 40) pinned.current = true
       lastTop.current = el.scrollTop
     }}>
-      {selected && <button className="quote" style={{ left: selected.x, top: selected.y }} onMouseDown={(e) => { e.preventDefault(); e.stopPropagation() }} onClick={() => { onQuote(selected.text); setSelected(undefined) }}>Quote</button>}
+      {selected && <Button className="quote" style={{ left: selected.x, top: selected.y }} onMouseDown={(e) => { e.preventDefault(); e.stopPropagation() }} onClick={() => { onQuote(selected.text); setSelected(undefined) }}>Quote</Button>}
       <div className="column">
         {turns.map((t) => {
           const folded = t.end > t.from && !(t.last && run.status !== 'idle')
@@ -136,8 +137,8 @@ export function Timeline({ thread, run, error, subagents, actions, onError, onOp
         {run.status !== 'idle' && run.status !== 'approval' && (
           <div className="status"><span className="dot running" />{run.status === 'queued' && run.detail ? run.detail : run.status === 'thinking' && run.detail ? `Reading ${run.detail}%` : LABEL[run.status]}{(run.status === 'compacting' || run.status === 'download' || run.status === 'loading') && run.detail ? ` ${run.detail}%` : ''}{run.status === 'tool' && run.detail ? ` ${run.detail}` : ''}</div>
         )}
-        {error && <div className="error"><span>{error}</span>{run.status === 'idle' && thread.messages.length > 0 && <button onClick={() => api.retry(thread.id).catch(onError)}>Try again</button>}</div>}
-        {!error && run.status === 'idle' && thread.planDoc?.status !== 'waiting' && brokenOff(thread.messages) && <div className="broken"><span>This work was interrupted.</span><button onClick={() => api.retry(thread.id).catch(onError)}>Go on</button></div>}
+        {error && <div className="error"><span>{error}</span>{run.status === 'idle' && thread.messages.length > 0 && <Button onClick={() => api.retry(thread.id).catch(onError)}>Try again</Button>}</div>}
+        {!error && run.status === 'idle' && thread.planDoc?.status !== 'waiting' && brokenOff(thread.messages) && <div className="broken"><span>This work was interrupted.</span><Button onClick={() => api.retry(thread.id).catch(onError)}>Go on</Button></div>}
       </div>
     </div>
     </div>
@@ -211,8 +212,8 @@ function Question({ a, onError }: { a: ApprovalRequest; onError(e: unknown): voi
       {q.options.length > 0 && <div className="choices" role={q.multiple ? 'group' : 'radiogroup'} aria-label={q.question}>{q.options.map((o, i) => <button type="button" key={o} role={alone ? undefined : q.multiple ? 'checkbox' : 'radio'} aria-checked={alone ? undefined : picked[at]!.includes(o)} className={picked[at]!.includes(o) ? 'on' : ''} onClick={() => pick(o)}><small aria-hidden>{i + 1}</small>{o}</button>)}</div>}
       <div className="row">
         <input name="answer" aria-label="Your answer" placeholder={q.options.length ? 'Or write your own answer' : 'Your answer'} value={own[at]} onChange={(e) => setOwn(own.map((x, i) => (i === at ? e.target.value : x)))} />
-        {at > 0 && <button type="button" onClick={() => setAt(at - 1)}>Back</button>}
-        <button className="primary">{last ? 'Answer' : 'Next'}</button><button type="button" onClick={() => api.resolveApproval(a.id, 'deny').catch(onError)}>Skip</button>
+        {at > 0 && <Button type="button" onClick={() => setAt(at - 1)}>Back</Button>}
+        <Button kind="primary">{last ? 'Answer' : 'Next'}</Button><Button type="button" onClick={() => api.resolveApproval(a.id, 'deny').catch(onError)}>Skip</Button>
       </div>
     </form>
   )
@@ -228,18 +229,18 @@ function Approval({ a, fromChild, onError }: { a: ApprovalRequest; fromChild: bo
       {denying ? (
         <form className="row" onSubmit={(e) => { e.preventDefault(); void answer('deny', String(new FormData(e.currentTarget).get('note'))) }}>
           <input name="note" autoFocus aria-label="What to do instead" placeholder="What should it do instead? (optional)" onKeyDown={(e) => e.key === 'Escape' && setDenying(false)} />
-          <button className="primary">Deny</button><button type="button" onClick={() => setDenying(false)}>Back</button>
+          <Button kind="primary">Deny</Button><Button type="button" onClick={() => setDenying(false)}>Back</Button>
         </form>
       ) : (
         <div className="row">
           {a.origin
-            ? <><button className="primary" onClick={() => answer('always')}>Allow {/^(app|android|site tool|developer tools|send) /.test(a.origin) ? 'this' : 'this site'} in this thread</button><button onClick={() => answer('once')}>Allow once</button>{a.site && <button title={`For ${a.site}, in all threads`} onClick={() => answer('site')}>Always allow</button>}</>
-            : <button className="primary" onClick={() => answer('once')}>Allow once</button>}
+            ? <><Button kind="primary" onClick={() => answer('always')}>Allow {/^(app|android|site tool|developer tools|send) /.test(a.origin) ? 'this' : 'this site'} in this thread</Button><Button onClick={() => answer('once')}>Allow once</Button>{a.site && <Button title={`For ${a.site}, in all threads`} onClick={() => answer('site')}>Always allow</Button>}</>
+            : <Button kind="primary" onClick={() => answer('once')}>Allow once</Button>}
           {a.rule && <button title="Commands starting like this will run in this project without a sandbox and without asking" onClick={() => answer('always')}>Always allow <code>{a.rule.join(' ').slice(0, 60)}</code></button>}
-          {a.grant && <button onClick={() => answer('always')}>Allow in this thread</button>}
-          {a.session && !a.origin && <button onClick={() => answer('session')}>{a.session}</button>}
-          {a.mcpTool && <button onClick={() => answer('always')}>Always allow this tool</button>}
-          <button onClick={() => setDenying(true)}>Deny…</button>{a.site && <button title={`No agent uses ${a.site} again`} onClick={() => answer('block')}>Block for good</button>}
+          {a.grant && <Button onClick={() => answer('always')}>Allow in this thread</Button>}
+          {a.session && !a.origin && <Button onClick={() => answer('session')}>{a.session}</Button>}
+          {a.mcpTool && <Button onClick={() => answer('always')}>Always allow this tool</Button>}
+          <Button onClick={() => setDenying(true)}>Deny…</Button>{a.site && <Button title={`No agent uses ${a.site} again`} onClick={() => answer('block')}>Block for good</Button>}
         </div>
       )}
     </div>
@@ -259,7 +260,7 @@ function UserMessage({ m, idle, onEdit, onRewind }: { m: Message; idle: boolean;
       <form className="user editing" onSubmit={(e) => { e.preventDefault(); const text = String(new FormData(e.currentTarget).get('text')); setEditing(false); if (text.trim()) onEdit(text, files) }}>
         <textarea name="text" aria-label="Edit message" autoFocus defaultValue={m.text} rows={Math.min(12, m.text.split('\n').length + 1)}
           onKeyDown={(e) => { if (e.key === 'Escape') setEditing(false); if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.currentTarget.form!.requestSubmit() } }} />
-        <div className="row"><small>Everything after this message is removed.</small>{m.tree && <label className="check"><input type="checkbox" checked={files} onChange={(e) => setFiles(e.target.checked)} /><span>Put the files back too</span></label>}<span className="grow" /><button type="button" onClick={() => setEditing(false)}>Cancel</button><button className="primary">Send again</button></div>
+        <div className="row"><small>Everything after this message is removed.</small>{m.tree && <label className="check"><input type="checkbox" checked={files} onChange={(e) => setFiles(e.target.checked)} /><span>Put the files back too</span></label>}<span className="grow" /><Button type="button" onClick={() => setEditing(false)}>Cancel</Button><Button kind="primary">Send again</Button></div>
       </form>
     )
   }
@@ -267,8 +268,8 @@ function UserMessage({ m, idle, onEdit, onRewind }: { m: Message; idle: boolean;
     <div className="user" translate="no">
       <div className="user-tools"><time title={new Date(m.createdAt).toLocaleString()}>{clock(m.createdAt)}</time>
         <button className="icon" aria-label="Copy the message" title="Copy" onClick={() => void navigator.clipboard.writeText(m.text)}><Copy /></button>
-        {idle && <MenuButton className="icon" label="Go back to before this message" title="Go back to before this" items={() => [{ label: 'Take back the messages only', run: () => onRewind(false) }, { label: 'Take back the messages and the files', off: !m.tree, run: () => { if (confirm('Everything changed in the project since this message will be undone, your own edits included. Go on?')) onRewind(true) } }]}><Undo2 /></MenuButton>}
-        {idle && <button className="edit" onClick={() => setEditing(true)}>Edit</button>}</div>
+        {idle && <MenuButton icon={<Undo2 />} className="icon" label="Go back to before this message" title="Go back to before this" items={() => [{ label: 'Take back the messages only', run: () => onRewind(false) }, { label: 'Take back the messages and the files', off: !m.tree, run: () => { if (confirm('Everything changed in the project since this message will be undone, your own edits included. Go on?')) onRewind(true) } }]} />}
+        {idle && <Button className="edit" onClick={() => setEditing(true)}>Edit</Button>}</div>
       {m.images?.map((img, i) => /^audio/.test(img.mime) ? <audio key={i} controls src={`data:${img.mime};base64,${img.base64}`} /> : /^video/.test(img.mime) ? <video key={i} controls src={`data:${img.mime};base64,${img.base64}`} /> : <img key={i} src={`data:${img.mime};base64,${img.base64}`} alt="Attached" onClick={() => viewPictures(m.images!.map((x) => pictureOf(x, 'Attached')), i)} />)}
       {covered(m.text)}
       {m.attached && <div className="files">{m.attached.map((f, i) => <span key={i} className="tag">{f}</span>)}</div>}
@@ -421,7 +422,7 @@ const ToolRow = memo(({ call, result, image, child, childRunning, onOpenThread, 
       {file && <button className="icon open-file" data-file={file} aria-label={`Open ${file}`} title="Open"><FileText /></button>}
       {result?.review && <small className="reviewed" title="The model judged this action, because the thread is set to approve for you">Approved for you: {result.review}</small>}
       {child && <button className="card" onClick={() => onOpenThread(child.id)}><span className={`dot ${childRunning ? 'running' : ''}`} />{childRunning ? 'Watch the subagent' : 'See what the subagent did'}</button>}
-      {call.name === 'present_plan' && result && <button className="card" onClick={onShowPlan}>Read the plan</button>}
+      {call.name === 'present_plan' && result && <Button className="card" onClick={onShowPlan}>Read the plan</Button>}
       {shots?.map((s, i) => <button key={i} className="shot" title="Look at it closely" onClick={() => viewPictures(shots.map((x) => pictureOf(x, file || summarize(call))), i)}><img src={`data:${s.mime};base64,${s.base64}`} style={cut(s.part)} alt="What the model saw" /></button>)}
       {tail && <pre className="output">{tail.length > look.outputLines && `… ${tail.length - look.outputLines} more\n`}{covered(tail.slice(-look.outputLines).join('\n'))}</pre>}
       {open && <pre>{call.name === 'edit_file' ? <Diff lang={langOf(file)} text={covered(`${prefix(call.args.old_text, '-')}\n${prefix(call.args.new_text, '+')}`)} /> : call.name === 'write_file' ? <Diff lang={langOf(file)} text={covered(prefix(call.args.content, '+'))} /> : covered(JSON.stringify(call.args, null, 2))}{result ? `\n\n${covered(result.text)}` : ''}</pre>}

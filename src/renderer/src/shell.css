@@ -12,9 +12,9 @@
 .project-row, .thread { position: relative; display: flex; align-items: center; border-radius: 9px; border: 0; } :is(.project-row, .thread):is(:hover, :focus-within) { background: color-mix(in srgb, var(--raised) 60%, transparent); }
 :is(.project-row, .thread) .open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; text-align: left; background: none; border: 0; padding: 5px 10px; } .project-row .open svg.lucide { width: 16px; height: 16px; color: var(--dim); flex: none; }
 .thread .open { gap: 8px; } .project .thread .open { padding-left: 36px; } .project .none { padding-left: 36px; }
-:is(.project-row, .thread) .title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .project-row .title { flex: 0 1 auto; } .host { color: var(--dim); font-size: .9em; } svg.lucide.tiny { width: 12px !important; height: 12px !important; color: var(--dim); flex: none; }
+:is(.project-row, .thread) .button-text { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .project-row .button-text { flex: 0 1 auto; } .host { color: var(--dim); font-size: .9em; } svg.lucide.tiny { width: 12px !important; height: 12px !important; color: var(--dim); flex: none; }
 .project-row .icon { display: none; } .project-row:is(:hover, :focus-within) .icon { display: grid; } .project-row { padding-right: 3px; }
-.thread.active { background: var(--raised); border: 0; } .thread.unread .title { font-weight: 600; } .thread .rename { flex: 1; margin: 2px; min-width: 0; }
+.thread.active { background: var(--raised); border: 0; } .thread.unread .button-text { font-weight: 600; } .thread .rename { flex: 1; margin: 2px; min-width: 0; }
 .thread time, .thread .copy { color: var(--dim); font-size: .92em; } .thread .copy svg.lucide { width: 12px; height: 12px; display: block; }
 .row-actions { position: absolute; right: 3px; display: flex; opacity: 0; border-radius: 8px; background: linear-gradient(90deg, transparent, var(--raised) 14px); padding-left: 18px; } .thread:is(:hover, :focus-within) .row-actions:not(:focus-within *) { opacity: 1; } .thread:is(:hover, :focus-within) :is(time, .copy, .open > .dot) { visibility: hidden; }
 .thread:focus-within:not(:hover) .row-actions:not(:has(:focus-visible)) { opacity: 0; } .thread:focus-within:not(:hover):not(:has(.row-actions :focus-visible)) :is(time, .copy, .open > .dot) { visibility: visible; }
@@ -33,7 +33,7 @@
 
 .chat header { border-bottom: 1px solid transparent; } .stage-row > .chat:not(.fresh, .beside, :last-child) > header { border-color: var(--line); }
 .controls .flat > svg.lucide:last-child { display: none; } .controls .model { color: var(--text); } .controls .effort { margin-left: -8px; } .controls .effort, .controls .permission { color: var(--dim); }
-.title-button { display: flex; align-items: center; gap: 6px; background: none; border: 0; border-radius: 9px; padding: 4px 8px; margin-left: -8px; min-width: 0; } .title-button:hover { background: var(--raised); } .title-button strong { overflow: hidden; text-overflow: ellipsis; } .title-button svg.lucide { width: 14px; height: 14px; color: var(--dim); flex: none; }
+.title-button { display: flex; align-items: center; gap: 6px; background: none; border: 0; border-radius: 9px; padding: 4px 8px; margin-left: -8px; min-width: 0; } .title-button:hover { background: var(--raised); } .title-button .button-text { overflow: hidden; text-overflow: ellipsis; } .title-button svg.lucide { width: 14px; height: 14px; color: var(--dim); flex: none; }
 .chat.fresh .greeting { margin: auto 0; display: flex; flex-direction: column; align-items: center; gap: 22px; padding: 0 20px; } .chat.fresh .composer { margin-bottom: 0; padding-bottom: 16px; } .greeting h1 { font-size: 27px; font-weight: 450; letter-spacing: -.012em; margin: 0; text-align: center; }
 .app-mark { width: 60px; height: 61px; }
 .project-name { font: inherit; letter-spacing: inherit; background: none; border: 0; border-bottom: 1.5px dotted var(--dim); border-radius: 0; padding: 0; color: inherit; } .project-name:hover { border-bottom-color: var(--text); }

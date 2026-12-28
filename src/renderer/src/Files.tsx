@@ -4,6 +4,7 @@ import { parseDiff } from '../../shared/diff'
 import type { Thread } from '../../shared/types'
 import { api, isRemote } from './api'
 import { PageFrame } from './Blocks'
+import { Button } from './Button'
 import { langOf, paintLines } from './code'
 import { MenuButton } from './Menu'
 import { folderName } from './places'
@@ -95,19 +96,19 @@ export function Files({ usual, onEditor, thread, file, line, onFile, onMention, 
     <div className="files" onKeyDown={(e) => { if (e.key === 'f' && (e.ctrlKey || e.metaKey) && !e.shiftKey && file) { e.preventDefault(); e.stopPropagation(); startFinding() } }}>
       <div className="bar">
         {file ? <code className="path" title={file}>{file.split('/').map((p, i, all) => <span key={i}>{p}{i < all.length - 1 && <i>›</i>}</span>)}</code> : <span className="grow">{folderName(thread.project)}</span>}
-        {editing ? <><button onClick={() => setDraft(undefined)}>Cancel</button><button className="primary" disabled={editing.text === editing.before} onClick={save}>Save</button></> : file && <>
-          {changed.has(file) && <button onClick={onChanges}>Show changes</button>}
-          {tex && <button disabled={made?.busy} title="With the LaTeX that is installed on this computer" onClick={build}>{made?.busy ? 'Making…' : made?.data ? 'Make again' : 'Make PDF'}</button>}
-          {(markdown || page || shaped || svg) && <button onClick={() => setRaw(!raw)}>{!raw ? 'Source' : page ? 'Show page' : 'Formatted'}</button>}
-          {view?.text !== undefined && <button onClick={() => setDraft({ file, before: view.text!, text: view.text! })}>Edit</button>}
+        {editing ? <><Button onClick={() => setDraft(undefined)}>Cancel</Button><Button kind="primary" disabled={editing.text === editing.before} onClick={save}>Save</Button></> : file && <>
+          {changed.has(file) && <Button onClick={onChanges}>Show changes</Button>}
+          {tex && <Button disabled={made?.busy} title="With the LaTeX that is installed on this computer" onClick={build}>{made?.busy ? 'Making…' : made?.data ? 'Make again' : 'Make PDF'}</Button>}
+          {(markdown || page || shaped || svg) && <Button onClick={() => setRaw(!raw)}>{!raw ? 'Source' : page ? 'Show page' : 'Formatted'}</Button>}
+          {view?.text !== undefined && <Button onClick={() => setDraft({ file, before: view.text!, text: view.text! })}>Edit</Button>}
           {view?.text !== undefined && <button className="icon" aria-label="Find in this file" title="Find in this file (Ctrl+F)" onClick={startFinding}><Search /></button>}
           {plain && <button className={`icon ${wrap ? 'pressed' : ''}`} aria-label="Wrap long lines" aria-pressed={wrap} title="Wrap long lines" onClick={() => setWrap(keep('wrap', !wrap))}><TextWrap /></button>}
-          <MenuButton label="Open" items={() => [
+          <MenuButton arrow label="Open" items={() => [
             { label: 'Mention', run: () => onMention(file) }, !isRemote && { label: 'Open in editor', run: () => void api.openInEditor(thread.id, file).catch(onError) }, !isRemote && openers.length > 0 && { label: 'Open in', items: openers.map((o) => ({ label: o.name, own: true, on: o.command === usual, run: () => { onEditor(o.command); void api.openInEditor(thread.id, file, undefined, undefined, o.command).catch(onError) } })) },
             versions.length > 1 && { label: 'Earlier versions', items: versions.toReversed().slice(0, 30).map((v, i) => ({ label: i ? new Date(v).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' }) : 'The latest', on: old ? old.at === v : !i, run: () => { if (!i) return setOld(undefined); api.fileVersion(thread.id, file, v).then((x) => { setOld({ file, at: v, ...x }); setRaw(false) }, onError) } })) },
             !isRemote && markdown && view?.text !== undefined && { label: 'Save as', items: [{ label: 'PDF', run: () => void api.savePdf(documentPage(folderName(file), view.text!), folderName(file).replace(/\.mdx?$/i, '')).catch(onError) }, { label: 'Page (HTML)', run: () => void api.saveAs(folderName(file).replace(/\.mdx?$/i, '.html'), base64(documentPage(folderName(file), view.text!))).catch(onError) }] }, !isRemote && { label: 'Show in folder', run: () => void api.openExternally(thread.id, file).catch(onError) },
             { label: 'Copy the path', run: () => void navigator.clipboard.writeText(file.startsWith('/') ? file : `${thread.workspace}/${file}`) },
-          ]}>Open<ChevronDown /></MenuButton>
+          ]}>Open</MenuButton>
         </>}
         {file && <button className={`icon ${tree ? 'pressed' : ''}`} aria-label="File list" aria-pressed={tree} title="File list" onClick={() => setTree(keep('tree', !tree))}><ListTree /></button>}
       </div>
@@ -118,8 +119,8 @@ export function Files({ usual, onEditor, thread, file, line, onFile, onMention, 
       </form>}
       <div className="files-row">
         {file && <div className="changes" ref={body} onMouseUp={choose}>
-          {chosen && !editing && <div className="say" style={{ left: chosen.open ? 12 : chosen.x, top: chosen.y + 10 }}>{chosen.open ? <CommentForm onDone={(text) => { if (text) onComment({ id: crypto.randomUUID(), file, line: 0, code: chosen.text, text, ...(chosen.place && { place: chosen.place }) }); setChosen(undefined) }} /> : <><button onClick={() => setChosen({ ...chosen, open: true })}>Comment</button><button onClick={() => { onQuote(`${file}${chosen.lines ? `:${chosen.lines}` : ''}`, chosen.text); setChosen(undefined) }}>Add to the message</button></>}</div>}
-          {old && <div className="old-version"><span className="grow">As it was on {new Date(old.at).toLocaleString()}</span>{old.text !== undefined && view?.text !== undefined && <button onClick={() => void api.saveFile(thread.id, old.file, view.text!, old.text!).then(() => { setView({ text: old.text }); setOld(undefined) }).catch(onError)}>Bring this back</button>}<button onClick={() => setOld(undefined)}>Close</button></div>}
+          {chosen && !editing && <div className="say" style={{ left: chosen.open ? 12 : chosen.x, top: chosen.y + 10 }}>{chosen.open ? <CommentForm onDone={(text) => { if (text) onComment({ id: crypto.randomUUID(), file, line: 0, code: chosen.text, text, ...(chosen.place && { place: chosen.place }) }); setChosen(undefined) }} /> : <><Button onClick={() => setChosen({ ...chosen, open: true })}>Comment</Button><Button onClick={() => { onQuote(`${file}${chosen.lines ? `:${chosen.lines}` : ''}`, chosen.text); setChosen(undefined) }}>Add to the message</Button></>}</div>}
+          {old && <div className="old-version"><span className="grow">As it was on {new Date(old.at).toLocaleString()}</span>{old.text !== undefined && view?.text !== undefined && <Button onClick={() => void api.saveFile(thread.id, old.file, view.text!, old.text!).then(() => { setView({ text: old.text }); setOld(undefined) }).catch(onError)}>Bring this back</Button>}<Button onClick={() => setOld(undefined)}>Close</Button></div>}
           {uses && <div className="uses"><div className="row"><strong className="grow">{uses.length ? `Used in ${uses.length} place${uses.length > 1 ? 's' : ''}` : 'Not used anywhere else'}</strong><button className="icon" aria-label="Close" onClick={() => setUses(undefined)}><X /></button></div>{uses.map((u, i) => <button key={i} onClick={() => goTo(u)}><code>{u.text}</code><small>{folderName(u.file)}:{u.line}</small></button>)}</div>}
           {made?.problem && <p className="hint bad">{made.problem}</p>}
           {editing ? <textarea className="editor" aria-label="File contents" autoFocus spellCheck={false} value={editing.text} onChange={(e) => setDraft({ ...editing, text: e.target.value })} onKeyDown={(e) => { if (e.key === 's' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void save() } }} />
@@ -178,7 +179,7 @@ function Tree({ thread, file, changed, onFile, onError }: { thread: Thread; file
   return (
     <div className="tree" role="navigation" aria-label="Files">
       <label className="tree-find"><Search /><input type="search" aria-label="Find a file" placeholder="Find a file" autoFocus={!file} value={query} onChange={(e) => setQuery(e.target.value)} /></label>
-      {changed.size > 0 && <div className="chips"><button aria-pressed={!only} onClick={() => setOnly(false)}>All files</button><button aria-pressed={only} onClick={() => setOnly(true)}>Changed<small>{changed.size}</small></button></div>}
+      {changed.size > 0 && <div className="chips"><Button aria-pressed={!only} onClick={() => setOnly(false)}>All files</Button><button aria-pressed={only} onClick={() => setOnly(true)}>Changed<small>{changed.size}</small></button></div>}
       {list ? <ul>{list.map((f) => <li key={f}><button className={f === file ? 'on' : ''} title={f} aria-label={f} onClick={() => onFile(f)}>{fileIcon(f)}<span>{folderName(f)}</span><small>{f.slice(0, -folderName(f).length)}</small></button></li>)}{!list.length && <p className="hint">No file matches.</p>}</ul>
         : <Branch threadId={thread.id} dir="" file={file} changed={changed} onFile={onFile} onError={onError} />}
     </div>

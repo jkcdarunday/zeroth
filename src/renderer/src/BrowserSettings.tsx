@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { BrowserExtension, ClearBrowserData, Contact, PasswordTool, SavedLogin, Settings, SiteAction, SiteRight, SiteRule } from '../../shared/types'
 import { api } from './api'
 import { Downloads, History, RIGHTS, RULES } from './Browser'
+import { Button } from './Button'
 import { FolderPick, type PageProps, Pick, Row, Section, Sheet, Switch, Text } from './SettingsParts'
 import type { Page } from './settingsIndex'
 
@@ -24,9 +25,9 @@ function TakeSignIns({ onNote }: { onNote(s: string): void }) {
   const failed = (e: Error) => onNote(e.message)
   return (
     <>
-      <button type="button" title="Chrome may ask whether to allow it" onClick={() => { onNote('Asking your Chrome…'); api.chromeCookies().then((l) => { onNote(''); setSites(l) }, failed) }}>Choose sites</button>
+      <Button type="button" title="Chrome may ask whether to allow it" onClick={() => { onNote('Asking your Chrome…'); api.chromeCookies().then((l) => { onNote(''); setSites(l) }, failed) }}>Choose sites</Button>
       {sites && <Sheet title="Take over sign-ins" note="The cookies of the sites you pick are copied into this browser. The agent can then act on them as you, within the rules for websites." onClose={() => setSites(undefined)}
-        actions={<button type="button" className="primary" disabled={!on.length} onClick={() => api.takeCookies(on).then((n) => { onNote(`${n} cookies copied.`); setSites(undefined); setOn([]) }, (e: Error) => { failed(e); setSites(undefined) })}>Copy</button>}>
+        actions={<Button type="button" kind="primary" disabled={!on.length} onClick={() => api.takeCookies(on).then((n) => { onNote(`${n} cookies copied.`); setSites(undefined); setOn([]) }, (e: Error) => { failed(e); setSites(undefined) })}>Copy</Button>}>
         <input type="search" autoFocus aria-label="Find a site" placeholder="Find a site" value={query} onChange={(e) => setQuery(e.target.value)} />
         <div className="picks">{sites.filter((s) => s.site.includes(query.toLowerCase())).map((s) => <label key={s.site} className="check"><input type="checkbox" checked={on.includes(s.site)} onChange={(e) => setOn(e.target.checked ? [...on, s.site] : on.filter((x) => x !== s.site))} /><span>{s.site} <small>{s.count}</small></span></label>)}{!sites.length && <small>Your Chrome has no cookies.</small>}</div>
       </Sheet>}
@@ -49,32 +50,32 @@ export function BrowserSettingsPage({ draft, set, onPage, onVisit }: PageProps &
         <Row label="Search with">{custom && <Text label="Address, with %s for the words" value={b.search} placeholder="http://localhost:8888/search?q=%s" onChange={(search) => put({ search: search.trim() })} />}
           <Pick value={custom ? 'custom' : b.search} options={{ ...ENGINES, custom: 'Another one' }} onChange={(v) => { setCustom(v === 'custom'); if (v !== 'custom') put({ search: v }) }} /></Row>
         <Row label="Whole address" note="Otherwise the bar shows only the site until you click it"><Switch on={b.fullUrl} onChange={(fullUrl) => put({ fullUrl })} /></Row>
-        <Row label="Browsing data" note={note ?? 'Clears history, cookies and cached files'}><button type="button" onClick={() => setOpen('cookies')}>Cookies by site</button><button type="button" onClick={() => setOpen('clear')}>Clear…</button></Row>
-        <Row label="Browsing history" note="The pages you and the agent opened"><button type="button" onClick={() => setOpen('history')}>Show</button></Row>
+        <Row label="Browsing data" note={note ?? 'Clears history, cookies and cached files'}><Button type="button" onClick={() => setOpen('cookies')}>Cookies by site</Button><Button type="button" onClick={() => setOpen('clear')}>Clear…</Button></Row>
+        <Row label="Browsing history" note="The pages you and the agent opened"><Button type="button" onClick={() => setOpen('history')}>Show</Button></Row>
         <Row label="Sign-ins from my Chrome" note="Copies the cookies of sites that you choose"><TakeSignIns onNote={(s) => setNote(s || undefined)} /></Row>
         <Row label="Ask sites not to sell my data" note="Sends the signal called Global Privacy Control. In some places it is binding for websites."><Switch on={b.privacy} onChange={(privacy) => put({ privacy })} /></Row>
       </Section>
-      <Section title="Autofill"><Row label="Password manager" note="Kept with the keyring of this computer"><button type="button" onClick={() => onPage('passwords')}>Manage</button></Row><Contacts onError={failed} /></Section>
+      <Section title="Autofill"><Row label="Password manager" note="Kept with the keyring of this computer"><Button type="button" onClick={() => onPage('passwords')}>Manage</Button></Row><Contacts onError={failed} /></Section>
       <Addons draft={draft} set={set} onVisit={onVisit} onError={failed} />
       <Section title="Downloads">
         <Row label="Save my downloads in" note="What the agent downloads goes to the folder “downloads” of its project"><FolderPick value={b.downloads} usual="The Downloads folder" onPick={api.pickFolder} onChange={(downloads) => put({ downloads })} /></Row>
         <Row label="Ask where to save each file"><Switch on={b.askDownloads} onChange={(askDownloads) => put({ askDownloads })} /></Row>
-        <Row label="Download history"><button type="button" onClick={() => setOpen('downloads')}>Show</button></Row>
+        <Row label="Download history"><Button type="button" onClick={() => setOpen('downloads')}>Show</Button></Row>
       </Section>
       <Section title="What websites may use" note="For pages that you use yourself. While the agent works in a tab, questions there are refused. The lock next to the address sets this for one site.">
         {(['camera', 'microphone'] as const).map((k) => <Row key={k} label={RIGHTS[k].name}><Pick value={b[k]} options={{ ask: 'Ask', block: 'Block' }} onChange={(v: 'ask' | 'block') => put({ [k]: v })} /></Row>)}
         {(Object.keys(b.rights) as (keyof typeof b.rights)[]).map((k) => <Row key={k} label={RIGHTS[k].name} note={RIGHTS[k].note}><Pick value={b.rights[k]} options={RIGHTS[k].rules as Record<string, string>} onChange={(v) => put({ rights: { ...b.rights, [k]: v as SiteRule } })} /></Row>)}
         <Row label="My location" note="What pages get that may know it: latitude, longitude. Nothing is looked up."><Text value={b.place} placeholder="52.52, 13.40" onChange={(place) => put({ place })} /></Row>
-        {b.siteRights.map((s) => <Row key={s.host} label={<code>{s.host}</code>} note={(Object.keys(RIGHTS) as SiteRight[]).filter((k) => s[k]).map((k) => `${RIGHTS[k].name}: ${RIGHTS[k].rules[s[k]!] ?? s[k]}`).join(', ')}><button type="button" onClick={() => put({ siteRights: b.siteRights.filter((x) => x !== s) })}>Remove</button></Row>)}
+        {b.siteRights.map((s) => <Row key={s.host} label={<code>{s.host}</code>} note={(Object.keys(RIGHTS) as SiteRight[]).filter((k) => s[k]).map((k) => `${RIGHTS[k].name}: ${RIGHTS[k].rules[s[k]!] ?? s[k]}`).join(', ')}><Button type="button" onClick={() => put({ siteRights: b.siteRights.filter((x) => x !== s) })}>Remove</Button></Row>)}
       </Section>
-      <Section title="What the agent may do on websites" note="“Ask” asks once per thread and site for using it, and every time for downloads and uploads. *.example.com includes everything below it. Pages of this computer never need asking for." actions={<button type="button" onClick={() => setAdding(!adding)}>Add</button>}>
+      <Section title="What the agent may do on websites" note="“Ask” asks once per thread and site for using it, and every time for downloads and uploads. *.example.com includes everything below it. Pages of this computer never need asking for." actions={<Button type="button" onClick={() => setAdding(!adding)}>Add</Button>}>
         {adding && <form className="row" onSubmit={(e) => {
           e.preventDefault()
           // An address with http or a port means exactly that one.
           const typed = String(new FormData(e.currentTarget).get('host')).trim().toLowerCase().replace(/^https:\/\/([^/:]+)(\/.*)?$/, '$1'), host = /^https?:/.test(typed) ? typed.replace(/^(https?:\/\/[^/]+).*$/, '$1') : typed.replace(/\/.*$/, '')
           if (host && !sites.some((s) => s.host === host)) rules({ sites: [...sites, { host, browse: 'allow' }] })
           setAdding(false)
-        }}><input name="host" autoFocus className="grow" aria-label="Site to add" placeholder="docs.python.org" /><button className="primary">Add site</button></form>}
+        }}><input name="host" autoFocus className="grow" aria-label="Site to add" placeholder="docs.python.org" /><Button kind="primary">Add site</Button></form>}
         <table className="site-rules"><thead><tr><th>Site</th>{Object.values(ACTIONS).map((a) => <th key={a}>{a}</th>)}<th /></tr></thead><tbody>
           <tr><td>All others</td>{(Object.keys(ACTIONS) as SiteAction[]).map((a) => <td key={a}><Rule label={`${ACTIONS[a]}, all others`} value={defaults[a]} onChange={(r) => rules({ defaults: { ...defaults, [a]: r! } })} /></td>)}<td /></tr>
           {sites.map((s, i) => <tr key={s.host}><td><code>{s.host}</code></td>{(Object.keys(ACTIONS) as SiteAction[]).map((a) => <td key={a}><Rule inherit label={`${ACTIONS[a]}, ${s.host}`} value={s[a]} onChange={(r) => rules({ sites: sites.with(i, { ...s, [a]: r }) })} /></td>)}<td><button type="button" className="icon" aria-label={`Remove ${s.host}`} onClick={() => rules({ sites: sites.filter((_, j) => j !== i) })}><Trash2 /></button></td></tr>)}
@@ -86,7 +87,7 @@ export function BrowserSettingsPage({ draft, set, onPage, onVisit }: PageProps &
         <Row label="Look into my browsing history" note="So that you can ask for a page you saw last week"><Pick value={b.historyAccess} options={RULES} onChange={(historyAccess: SiteRule) => put({ historyAccess })} /></Row>
         <Row label="Tools that a page offers" note="Some websites offer their functions to agents (WebMCP). Each use asks first."><Switch on={b.siteTools} onChange={(siteTools) => put({ siteTools })} /></Row>
       </Section>
-      <Section title="In your own browser"><Row label="Extension for Chrome, Edge and their relatives" note="Threads in the side panel, and “Ask Zeroth” in the menu of pages, selections and videos. In the browser, open chrome://extensions, switch on developer mode, and load the folder that opens here. Then pair it as in Settings, Connections."><button type="button" onClick={() => void api.showData('extension').catch(failed)}>Open the folder</button></Row></Section>
+      <Section title="In your own browser"><Row label="Extension for Chrome, Edge and their relatives" note="Threads in the side panel, and “Ask Zeroth” in the menu of pages, selections and videos. In the browser, open chrome://extensions, switch on developer mode, and load the folder that opens here. Then pair it as in Settings, Connections."><Button type="button" onClick={() => void api.showData('extension').catch(failed)}>Open the folder</Button></Row></Section>
       <Section title="For developers">
         <Row label="Whole DevTools protocol" note={<><span className="tag risk">More risk</span> Gives the agent everything the developer tools know about a page: its scripts, storage, network traffic and performance. It asks for each site.</>}><Switch on={b.developer} onChange={(developer) => put({ developer })} /></Row>
         <Row label="Record what the agent does" note="The last five recordings of each thread stay on this computer"><Switch on={draft.recordBrowser} onChange={(recordBrowser) => set({ recordBrowser })} /></Row>
@@ -107,9 +108,9 @@ function Contacts({ onError }: { onError(e: unknown): void }) {
   useEffect(() => { api.browserContacts().then(setList, onError) }, [])
   const keep = (next: Contact[]) => api.saveContacts(next).then(() => { setList(next); setOpen(undefined) }, onError)
   return <>
-    <Row label="Contact details" note="For filling in forms. The agent asks each time before it uses them."><button type="button" onClick={() => setOpen({ id: crypto.randomUUID(), name: '' })}>Add</button></Row>
-    {list.map((c) => <Row key={c.id} label={<span translate="no">{c.name}</span>} note={[c.street, c.city, c.email].filter(Boolean).join(', ')}><button type="button" onClick={() => setOpen(c)}>Change</button><button type="button" className="icon" aria-label={`Delete ${c.name}`} onClick={() => keep(list.filter((x) => x !== c))}><Trash2 /></button></Row>)}
-    {open && <Sheet title="Contact details" onClose={() => setOpen(undefined)} actions={<button type="submit" form="contact" className="primary">Save</button>}>
+    <Row label="Contact details" note="For filling in forms. The agent asks each time before it uses them."><Button type="button" onClick={() => setOpen({ id: crypto.randomUUID(), name: '' })}>Add</Button></Row>
+    {list.map((c) => <Row key={c.id} label={<span translate="no">{c.name}</span>} note={[c.street, c.city, c.email].filter(Boolean).join(', ')}><Button type="button" onClick={() => setOpen(c)}>Change</Button><button type="button" className="icon" aria-label={`Delete ${c.name}`} onClick={() => keep(list.filter((x) => x !== c))}><Trash2 /></button></Row>)}
+    {open && <Sheet title="Contact details" onClose={() => setOpen(undefined)} actions={<Button type="submit" form="contact" kind="primary">Save</Button>}>
       <form id="contact" className="contact" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget), next = { id: open.id, ...Object.fromEntries(FIELDS.map(([k]) => [k, String(f.get(k) ?? '').trim()])) } as Contact; void keep(list.some((x) => x.id === open.id) ? list.map((x) => (x.id === open.id ? next : x)) : [...list, next]) }}>
         {FIELDS.map(([k, label]) => <label key={k}>{label}<input name={k} defaultValue={open[k]} required={k === 'name'} autoFocus={k === 'name'} /></label>)}
       </form></Sheet>}
@@ -122,9 +123,9 @@ function Addons({ draft, set, onVisit, onError }: PageProps & { onVisit?(url: st
   useEffect(() => { const look = () => void api.browserExtensions().then(setList, onError), timer = setTimeout(look, 900); look(); return () => clearTimeout(timer) }, [key])
   const put = (extensions: typeof wanted) => set({ browser: { ...draft.browser, extensions } })
   const add = (from: 'folder' | 'file') => api.pickExtension(from).then((path) => { if (path) put([...wanted.filter((e) => e.path !== path), { path, on: true }]) }, onError)
-  return <Section title="Extensions" note="Those made for Chrome that work on pages, such as blockers and dark modes. They see every page you open here. Those that need a button in the toolbar do not work." actions={<><button type="button" onClick={() => add('file')}>From a file</button><button type="button" onClick={() => add('folder')}>From a folder</button></>}>
+  return <Section title="Extensions" note="Those made for Chrome that work on pages, such as blockers and dark modes. They see every page you open here. Those that need a button in the toolbar do not work." actions={<><Button type="button" onClick={() => add('file')}>From a file</Button><Button type="button" onClick={() => add('folder')}>From a folder</Button></>}>
     {!wanted.length && <small className="nothing">None yet.</small>}
-    {wanted.map((w) => { const e = list.find((x) => x.path === w.path); return <Row key={w.path} label={<span translate="no">{e?.name ?? w.path}</span>} note={e?.problem ?? e?.version} bad={!!e?.problem}>{e?.options && onVisit && <button type="button" onClick={() => onVisit(e.options!)}>Open</button>}<Switch label={`Use ${e?.name ?? w.path}`} on={w.on} onChange={(on) => put(wanted.map((x) => (x === w ? { ...x, on } : x)))} /><button type="button" className="icon" aria-label={`Remove ${e?.name ?? w.path}`} onClick={() => put(wanted.filter((x) => x !== w))}><Trash2 /></button></Row> })}
+    {wanted.map((w) => { const e = list.find((x) => x.path === w.path); return <Row key={w.path} label={<span translate="no">{e?.name ?? w.path}</span>} note={e?.problem ?? e?.version} bad={!!e?.problem}>{e?.options && onVisit && <Button type="button" onClick={() => onVisit(e.options!)}>Open</Button>}<Switch label={`Use ${e?.name ?? w.path}`} on={w.on} onChange={(on) => put(wanted.map((x) => (x === w ? { ...x, on } : x)))} /><button type="button" className="icon" aria-label={`Remove ${e?.name ?? w.path}`} onClick={() => put(wanted.filter((x) => x !== w))}><Trash2 /></button></Row> })}
   </Section>
 }
 
@@ -136,7 +137,7 @@ function OtherManagers({ draft, set }: PageProps) {
   const on = draft.browser.passwordTools
   return <Section title="Password managers you already have" note="Looked up through their own commands when you or the agent sign in. Nothing of them is copied to Zeroth, and the agent never sees a password.">
     {tools.map((t) => <Row key={t.id} label={t.name} note={!t.found ? `The command “${t.id}” was not found on this computer.` : t.problem} bad={!!t.problem && t.found}><Switch label={t.name} on={on.includes(t.id)} disabled={!t.found} onChange={(yes) => set({ browser: { ...draft.browser, passwordTools: yes ? [...on, t.id] : on.filter((x) => x !== t.id) } })} /></Row>)}
-    {on.includes('bw') && tools.some((t) => t.id === 'bw' && t.locked) && <form className="row" onSubmit={(e) => { e.preventDefault(); setNote('Unlocking…'); api.unlockPasswords(secret).then(() => { setNote('Bitwarden is open until Zeroth is closed.'); setSecret(''); void load() }, (x: Error) => setNote(x.message)) }}><input type="password" className="grow" aria-label="Main password of Bitwarden" placeholder="Main password of Bitwarden" value={secret} onChange={(e) => setSecret(e.target.value)} /><button className="primary" disabled={!secret}>Unlock</button></form>}
+    {on.includes('bw') && tools.some((t) => t.id === 'bw' && t.locked) && <form className="row" onSubmit={(e) => { e.preventDefault(); setNote('Unlocking…'); api.unlockPasswords(secret).then(() => { setNote('Bitwarden is open until Zeroth is closed.'); setSecret(''); void load() }, (x: Error) => setNote(x.message)) }}><input type="password" className="grow" aria-label="Main password of Bitwarden" placeholder="Main password of Bitwarden" value={secret} onChange={(e) => setSecret(e.target.value)} /><Button kind="primary" disabled={!secret}>Unlock</Button></form>}
     {note && <small role="status">{note}</small>}
   </Section>
 }
@@ -147,7 +148,7 @@ function Cookies({ onClose }: { onClose(): void }) {
   useEffect(() => { api.browserCookies().then(setCookies, failed) }, [])
   return <Sheet title="Cookies by site" onClose={onClose}>
     {cookies?.length === 0 && <small>No cookies.</small>}
-    {cookies?.map((c) => <Row key={c.site} label={<code>{c.site}</code>}><small>{c.count}</small><button type="button" aria-label={`Clear ${c.site}`} onClick={() => api.browserClearSite(c.site).then(() => setCookies((l) => l?.filter((x) => x !== c)), failed)}>Clear</button></Row>)}
+    {cookies?.map((c) => <Row key={c.site} label={<code>{c.site}</code>}><small>{c.count}</small><Button type="button" aria-label={`Clear ${c.site}`} onClick={() => api.browserClearSite(c.site).then(() => setCookies((l) => l?.filter((x) => x !== c)), failed)}>Clear</Button></Row>)}
     {note && <small className="bad">{note}</small>}
   </Sheet>
 }
@@ -156,7 +157,7 @@ function Clear({ onClose }: { onClose(): void }) {
   const [note, setNote] = useState<string>()
   const box = (k: 'history' | 'cookies' | 'cache' | 'downloads', label: string, text?: string) => <Row label={label} note={text}><Switch on={what[k]} onChange={(on) => setWhat({ ...what, [k]: on })} /></Row>
   return (
-    <Sheet title="Clear browsing data" onClose={onClose} actions={<>{note && <small role="status" className="grow">{note}</small>}<button type="button" className="primary" onClick={() => { setNote('Clearing…'); api.browserClear(what).then(() => setNote('Cleared.'), (e: Error) => setNote(e.message)) }}>Clear now</button></>}>
+    <Sheet title="Clear browsing data" onClose={onClose} actions={<>{note && <small role="status" className="grow">{note}</small>}<Button type="button" kind="primary" onClick={() => { setNote('Clearing…'); api.browserClear(what).then(() => setNote('Cleared.'), (e: Error) => setNote(e.message)) }}>Clear now</Button></>}>
       <Row label="From"><Pick label="Clear data from" value={what.since} options={SINCE} onChange={(since) => setWhat({ ...what, since })} /></Row>
       {box('history', 'History')}{box('cookies', 'Cookies and site data', 'Signs you out')}{box('cache', 'Cached files', 'Always all of them')}{box('downloads', 'List of downloads', 'The files stay')}
     </Sheet>
@@ -177,23 +178,23 @@ export function Passwords({ draft, set }: { draft: Settings; set(patch: Partial<
       {kept?.problem && <div className="warning"><p>{kept.problem}</p></div>}
       <Section title="Saving">
         <Row label="Offer to save passwords" note="They are encrypted with the keyring of this computer. The agent can ask to sign in with one, but never sees it."><Switch on={draft.browser.passwords} disabled={!!kept?.problem} onChange={(passwords) => set({ browser: { ...draft.browser, passwords } })} /></Row>
-        <Row label="Import from another browser" note="Export them there as a CSV file first"><button type="button" disabled={!!kept?.problem} onClick={() => api.importLogins().then((n) => { if (n !== undefined) setNote(`${n} passwords were imported. Delete the exported file now, since anybody can read it.`); return load() }).catch((e: Error) => setNote(e.message))}>Import</button></Row>
+        <Row label="Import from another browser" note="Export them there as a CSV file first"><Button type="button" disabled={!!kept?.problem} onClick={() => api.importLogins().then((n) => { if (n !== undefined) setNote(`${n} passwords were imported. Delete the exported file now, since anybody can read it.`); return load() }).catch((e: Error) => setNote(e.message))}>Import</Button></Row>
       </Section>
       <OtherManagers draft={draft} set={set} />
       {note && <small role="status">{note}</small>}
-      <Section title="Saved" actions={<><input type="search" aria-label="Search passwords" placeholder="Search" value={query} onChange={(e) => setQuery(e.target.value)} /><button type="button" disabled={!!kept?.problem} onClick={() => setAdding(!adding)}>Add</button></>}>
+      <Section title="Saved" actions={<><input type="search" aria-label="Search passwords" placeholder="Search" value={query} onChange={(e) => setQuery(e.target.value)} /><Button type="button" disabled={!!kept?.problem} onClick={() => setAdding(!adding)}>Add</Button></>}>
         {adding && <form className="row" onSubmit={(e) => {
           e.preventDefault()
           const f = new FormData(e.currentTarget), site = String(f.get('site')).trim()
           void change({ add: { origin: /^https?:/.test(site) ? site : `https://${site}`, username: String(f.get('user')).trim(), password: String(f.get('password')) } })
           setAdding(false)
-        }}><input name="site" autoFocus className="grow" aria-label="Site of the password" placeholder="example.com" required /><input name="user" aria-label="User name" placeholder="User name" /><input name="password" type="password" aria-label="Password" placeholder="Password" required /><button className="primary">Save password</button></form>}
+        }}><input name="site" autoFocus className="grow" aria-label="Site of the password" placeholder="example.com" required /><input name="user" aria-label="User name" placeholder="User name" /><input name="password" type="password" aria-label="Password" placeholder="Password" required /><Button kind="primary">Save password</Button></form>}
         {!list.length && <small className="nothing">{query ? 'Nothing found.' : 'None yet.'}</small>}
         <div className="logins" translate="no">{list.map((l) => <Row key={l.id} label={l.origin.replace(/^https:\/\//, '')} note={l.username}><code>{shown[l.id] ?? '••••••••'}</code>
-          <button type="button" onClick={() => { if (shown[l.id] !== undefined) setShown(({ [l.id]: _, ...rest }) => rest); else api.showPassword(l.id).then((p) => setShown((s) => ({ ...s, [l.id]: p })), (e: Error) => setNote(e.message)) }}>{shown[l.id] === undefined ? 'Show' : 'Hide'}</button>
+          <Button type="button" onClick={() => { if (shown[l.id] !== undefined) setShown(({ [l.id]: _, ...rest }) => rest); else api.showPassword(l.id).then((p) => setShown((s) => ({ ...s, [l.id]: p })), (e: Error) => setNote(e.message)) }}>{shown[l.id] === undefined ? 'Show' : 'Hide'}</Button>
           <button type="button" className="icon" aria-label={`Delete the password for ${l.origin.replace(/^https:\/\//, '')}`} onClick={() => change({ remove: l.id })}><Trash2 /></button></Row>)}</div>
       </Section>
-      {!!kept?.never.length && <Section title="Never saved for">{kept.never.map((o) => <Row key={o} label={<code>{o}</code>}><button type="button" onClick={() => change({ allowAgain: o })}>Remove</button></Row>)}</Section>}
+      {!!kept?.never.length && <Section title="Never saved for">{kept.never.map((o) => <Row key={o} label={<code>{o}</code>}><Button type="button" onClick={() => change({ allowAgain: o })}>Remove</Button></Row>)}</Section>}
     </>
   )
 }

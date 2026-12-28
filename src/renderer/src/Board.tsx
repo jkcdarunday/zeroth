@@ -2,6 +2,7 @@ import { Bot, Search } from 'lucide-react'
 import { useState } from 'react'
 import type { Thread, ThreadMeta } from '../../shared/types'
 import { api } from './api'
+import { Button } from './Button'
 import { Markdown } from './Timeline'
 
 const COLOURS = ['#7c9cf5', '#d58bd8', '#6fbf8b', '#e0a35c', '#e57f7f', '#5cc0c7', '#b0a1f2', '#c3b455']
@@ -25,7 +26,7 @@ export function Board({ thread, members, onThread, onError }: { thread: Thread; 
           <p><b translate="no">{p.from}</b> <span>→ {p.to ? <span translate="no">{p.to}</span> : 'all'}</span><small>#{p.n} · {new Date(p.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</small></p>
           <div className={open === p.n ? 'text' : 'text short'} translate="no" onClick={() => setOpen(open === p.n ? undefined : p.n)}><Markdown text={p.text} /></div></div></li>)}</ol>
       </> : phases.map((phase) => <section key={phase}>{phase && <h2 translate="no">{phase}</h2>}{members.filter((m) => (m.meta.phase ?? '') === phase).map(({ meta, running }) => <div key={meta.id} className="member"><Name of={meta.title} />
-        <button className="grow" translate="no" onClick={() => onThread(meta.id)}>{meta.title}</button><small>{meta.role}</small><small>{running ? 'working' : 'finished'}</small>{running && <button onClick={() => void api.stop(meta.id).catch(onError)}>Stop</button>}</div>)}</section>)}
+        <Button className="grow" translate="no" onClick={() => onThread(meta.id)}>{meta.title}</Button><small>{meta.role}</small><small>{running ? 'working' : 'finished'}</small>{running && <Button onClick={() => void api.stop(meta.id).catch(onError)}>Stop</Button>}</div>)}</section>)}
     </div>
   )
 }

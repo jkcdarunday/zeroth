@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import type { AppState } from '../../shared/api'
 import type { ApprovalMode, Colours, FontStyle, ReasoningEffort, Settings, UpdateInfo } from '../../shared/types'
 import { api, bridge } from './api'
+import { Button } from './Button'
 import { EFFORTS, MODES } from './Composer'
 import { names } from './i18n'
 import { PRESETS, type Theme, colourMode, readTheme } from './look'
@@ -21,10 +22,10 @@ function Updates({ url, onUrl }: { url: string; onUrl(v: string): void }) {
   if (system) return <Row label="New versions" note={<>They come with the updates of your system, or with <code translate="no">{system}</code></>} />
   return <>
     <Row label="New versions" note="Where the packages of Zeroth are published. Looked at once a day; empty means never."><Text value={url} placeholder="https://…" onChange={(v) => onUrl(v.trim())} />
-      <button type="button" disabled={busy || !url} onClick={() => act(async () => { const i = await api.checkUpdate(); setInfo(i); return i.version ? undefined : `${i.current} is the newest.` })}>Look now</button></Row>
+      <Button type="button" disabled={busy || !url} onClick={() => act(async () => { const i = await api.checkUpdate(); setInfo(i); return i.version ? undefined : `${i.current} is the newest.` })}>Look now</Button></Row>
     {info?.version && <Row below label={`${info.version} is there`} note={info.available ? 'It is checked, then opened. Your system installs it, and asks you.' : 'There is no package of it for this computer.'}>
       {info.notes && <p className="release-notes" translate="no">{info.notes}</p>}
-      {info.available && <button type="button" className="primary" disabled={busy} onClick={() => act(async () => { await api.getUpdate(); return 'The package was opened. Close Zeroth if the installation asks for it.' })}>Download and open{info.size ? ` (${Math.round(info.size / 1e6)} MB)` : ''}</button>}</Row>}
+      {info.available && <Button type="button" kind="primary" disabled={busy} onClick={() => act(async () => { await api.getUpdate(); return 'The package was opened. Close Zeroth if the installation asks for it.' })}>Download and open{info.size ? ` (${Math.round(info.size / 1e6)} MB)` : ''}</Button>}</Row>}
     {said && <small className="nothing">{said}</small>}
   </>
 }
@@ -56,7 +57,7 @@ export function General({ draft, set, state }: PageProps & { state: AppState }) 
         <Row label="Keep running in the tray" note="When the window is closed, so that tasks and schedules go on. Without this, closing the window quits."><Switch on={draft.keepRunning} onChange={(keepRunning) => set({ keepRunning })} /></Row>
         <Row label="Archive quiet threads" note="Puts threads away that nobody used for a while. Pinned ones stay."><Pick value={draft.archiveAfter} options={[[0, 'Never'], [7, 'After a week'], [30, 'After a month'], [90, 'After three months'], [365, 'After a year']]} onChange={(archiveAfter) => set({ archiveAfter })} /></Row>
         <Row label="Pack old threads" note="Saves disk space for threads that were quiet for a month"><Switch on={draft.compressHistory} onChange={(compressHistory) => set({ compressHistory })} /></Row>
-        <Row label="Reasoning levels on offer" note="Which ones the message box lists. Not every model knows all of them."><button type="button" onClick={() => setLevels(true)}>{`${draft.efforts.length} selected`}</button></Row>
+        <Row label="Reasoning levels on offer" note="Which ones the message box lists. Not every model knows all of them."><Button type="button" onClick={() => setLevels(true)}>{`${draft.efforts.length} selected`}</Button></Row>
         <Row label="Keep going" note="The agent goes on by itself while its plan has open steps, up to the limit for goals"><Switch on={draft.persistent} onChange={(persistent) => set({ persistent })} /></Row>
         <Row label="Stop when it goes in circles" note="A model that repeats the same steps or words is told so, and stopped if it goes on"><Switch on={draft.stopCircles} onChange={(stopCircles) => set({ stopCircles })} /></Row>
         <Row label="Wait for answers" note="After this the agent decides by itself what it asked"><Pick value={String(draft.questionMinutes)} options={{ 0: 'As long as it takes', 2: '2 minutes', 10: '10 minutes', 60: 'An hour' }} onChange={(m) => set({ questionMinutes: Number(m) })} /></Row>
@@ -65,7 +66,7 @@ export function General({ draft, set, state }: PageProps & { state: AppState }) 
         <Row label="Suggestions for an empty thread" note="Ideas made from the state of the project"><Switch on={draft.suggestions.start} onChange={(start) => set({ suggestions: { ...draft.suggestions, start } })} /></Row>
         <Row label="Shell for terminals"><Text value={draft.terminalShell} placeholder="The one of the system" onChange={(v) => set({ terminalShell: v.trim() })} /></Row>
         <Updates url={draft.updates.url} onUrl={(url) => set({ updates: { url } })} />
-        <Row label="Licences" note="Of Zeroth and the free software that it is made of"><button type="button" onClick={() => void api.licences().then(setLicences, (e: Error) => setLicences(e.message))}>View</button></Row>
+        <Row label="Licences" note="Of Zeroth and the free software that it is made of"><Button type="button" onClick={() => void api.licences().then(setLicences, (e: Error) => setLicences(e.message))}>View</Button></Row>
         <Row label="Use plugins" note="One switch for all of them, with their skills, servers and hooks"><Switch on={draft.pluginsOn} onChange={(pluginsOn) => set({ pluginsOn })} /></Row>
       </Section>
       <Section title="Message box">
@@ -97,9 +98,9 @@ function Language({ draft, set }: PageProps) {
   }
   return (
     <>
-      <Row label="Display language" note="For menus and controls"><button type="button" onClick={() => setAsking(true)}>Add one</button><Pick value={draft.language} options={[['', 'Same as the system'], ...all.map((c): [string, string] => [c, names(c)])]} onChange={(language) => set({ language })} /></Row>
+      <Row label="Display language" note="For menus and controls"><Button type="button" onClick={() => setAsking(true)}>Add one</Button><Pick value={draft.language} options={[['', 'Same as the system'], ...all.map((c): [string, string] => [c, names(c)])]} onChange={(language) => set({ language })} /></Row>
       {asking && <Sheet title="Another language" note="Your model translates the interface, which takes a few minutes. The result is a file in the folder “languages” next to the settings, where you can correct it." onClose={() => setAsking(false)}>
-        <Row label="Code of the language" note="Such as fr, es or pt-BR"><input aria-label="Language code" placeholder="fr" size={6} value={code} onChange={(e) => setCode(e.target.value)} /><button type="button" className="primary" disabled={!code.trim()} onClick={() => void make()}>Translate</button></Row>
+        <Row label="Code of the language" note="Such as fr, es or pt-BR"><input aria-label="Language code" placeholder="fr" size={6} value={code} onChange={(e) => setCode(e.target.value)} /><Button type="button" kind="primary" disabled={!code.trim()} onClick={() => void make()}>Translate</Button></Row>
         {said && <small role="status">{said}</small>}
       </Sheet>}
     </>
@@ -121,7 +122,7 @@ function ColourRows({ base, value, onChange }: { base: 'light' | 'dark'; value: 
   const now = Object.entries(PRESETS).find(([, t]) => (['accent', 'background', 'text', 'contrast'] as const).every((k) => t[k] === value[k]))?.[0] ?? ''
   const wear = (t: Theme) => onChange({ accent: t.accent, background: t.background, text: t.text, contrast: t.contrast }, t.base)
   const colour = (k: 'accent' | 'background' | 'text', label: string, note: string, usual: string) => (
-    <Row label={label} note={note}>{value[k] && <button type="button" onClick={() => onChange({ ...value, [k]: undefined })}>Reset</button>}
+    <Row label={label} note={note}>{value[k] && <Button type="button" onClick={() => onChange({ ...value, [k]: undefined })}>Reset</Button>}
       <span className="swatch"><input type="color" aria-label={label} value={value[k] ?? usual} onChange={(e) => onChange({ ...value, [k]: e.target.value })} /><code>{(value[k] ?? usual).toUpperCase()}</code></span></Row>
   )
   return (
@@ -130,7 +131,7 @@ function ColourRows({ base, value, onChange }: { base: 'light' | 'dark'; value: 
       {colour('accent', 'Accent colour', 'For highlights and selected controls', '#339cff')}
       {colour('background', 'Background', 'Behind everything', base === 'light' ? '#ffffff' : '#181818')}
       {colour('text', 'Text colour', 'For the main text', base === 'light' ? '#1a1a1a' : '#f0f0f0')}
-      <Row label="Contrast" note="Of lines, panels and dimmed text">{value.contrast !== undefined && <button type="button" onClick={() => onChange({ ...value, contrast: undefined })}>Reset</button>}<Slider value={value.contrast ?? 50} onChange={(contrast) => onChange({ ...value, contrast })} /></Row>
+      <Row label="Contrast" note="Of lines, panels and dimmed text">{value.contrast !== undefined && <Button type="button" onClick={() => onChange({ ...value, contrast: undefined })}>Reset</Button>}<Slider value={value.contrast ?? 50} onChange={(contrast) => onChange({ ...value, contrast })} /></Row>
       <Row label="Share this look" note={said ?? 'As a line of text to send to somebody, or to keep'}>
         <button type="button" className="icon" aria-label="Paste a look" title="Paste a look" onClick={() => setPasting(true)}><Download /></button>
         <button type="button" className="icon" aria-label="Copy this look" title="Copy this look" onClick={() => void navigator.clipboard.writeText(`zeroth-theme:${JSON.stringify({ base, ...value })}`).then(() => setSaid('Copied.'))}><Copy /></button>
@@ -164,7 +165,7 @@ export function Appearance({ draft, set }: PageProps) {
         <Row label="Font" note="For menus and controls. It has to be installed on this computer."><FontPick kind="text" value={a.font} usual="System" onChange={(font) => put({ font })} /></Row>
       </Section>
       {a.separate && (['light', 'dark'] as const).map((k) => <Section key={k} title={k === 'light' ? 'Light mode' : 'Dark mode'}><ColourRows base={k} value={a[k] ?? {}} onChange={(c) => put({ [k]: c })} /></Section>)}
-      <Section title={<button type="button" className="plain" aria-expanded={more} onClick={() => setMore(!more)}>Advanced</button>}>
+      <Section title={<Button type="button" kind="plain" aria-expanded={more} onClick={() => setMore(!more)}>Advanced</Button>}>
         {more && <>
           <Row label="Size of the interface" note="Of menus and controls"><Num min={11} max={20} unit="px" value={a.uiSize ?? 13} onChange={(n) => put({ uiSize: n === 13 ? undefined : n })} /></Row>
           <Row label="Text size in threads" note="Also with Ctrl and plus or minus"><Num min={11} max={22} unit="px" value={a.size ?? 14} onChange={(n) => put({ size: n === 14 ? undefined : n })} /></Row>
@@ -220,7 +221,7 @@ export function Shortcuts({ draft, set }: PageProps) {
         <Search /><input type="search" aria-label="Search shortcuts" placeholder="Search by name" value={query} onChange={(e) => { setKeys(undefined); setQuery(e.target.value) }} />
         <input readOnly aria-label="Search by keys" className={listening ? 'on' : ''} placeholder="Or press keys here" value={keys ?? ''} onFocus={() => setListening(true)} onBlur={() => setListening(false)} onKeyDown={(e) => { if (e.key === 'Tab' || e.key === 'Escape') return; e.preventDefault(); setQuery(''); setKeys(e.key === 'Backspace' ? undefined : comboOf(e)) }} />
       </div>
-      <div className="chips">{[undefined, ...GROUPS].map((g) => <button type="button" key={g ?? 'all'} aria-pressed={group === g} onClick={() => setGroup(g)}>{g ?? 'All'}</button>)}</div>
+      <div className="chips">{[undefined, ...GROUPS].map((g) => <Button type="button" key={g ?? 'all'} aria-pressed={group === g} onClick={() => setGroup(g)}>{g ?? 'All'}</Button>)}</div>
       {!ids.length && <small>{keys ? `${keys} is free.` : 'Nothing found.'}</small>}
       {GROUPS.filter((g) => ids.some((id) => SHORTCUTS[id][3] === g)).map((g) => <Section key={g} title={g}>
         {ids.filter((id) => SHORTCUTS[id][3] === g).map((id) => {
@@ -240,7 +241,7 @@ export function Shortcuts({ draft, set }: PageProps) {
           )
         })}
       </Section>)}
-      <Section><Row label="Use the original shortcuts" note="Takes back all your changes"><button type="button" disabled={!Object.keys(draft.shortcuts).length} onClick={() => { if (confirm('Take back all changes to the shortcuts?')) set({ shortcuts: {} }) }}>Reset</button></Row></Section>
+      <Section><Row label="Use the original shortcuts" note="Takes back all your changes"><Button type="button" disabled={!Object.keys(draft.shortcuts).length} onClick={() => { if (confirm('Take back all changes to the shortcuts?')) set({ shortcuts: {} }) }}>Reset</Button></Row></Section>
     </>
   )
 }
@@ -251,10 +252,10 @@ function MakePet({ draft, set }: PageProps) {
   const draw = () => { setBusy(true); setProblem(undefined); api.drawPet(wish).then((x) => { setImage(x); setRows(1); setFrames(1) }, (e: Error) => setProblem(e.message)).finally(() => setBusy(false)) }
   const keep = () => { const id = Math.random().toString(36).slice(2, 8); set({ pets: [...draft.pets, { id, name: wish.trim().slice(0, 30) || 'My own', image: image!, rows, frames }], pet: `own:${id}` }); setImage(undefined); setWish('') }
   return <Section title="Make your own" note="Your model draws it, or you add a picture.">
-    <Row label="Draw it"><Text value={wish} placeholder="A sleepy otter with a scarf" onChange={setWish} /><button type="button" disabled={busy || !wish.trim()} onClick={draw}>{busy ? 'Drawing…' : 'Draw'}</button></Row>
-    <Row label="From a file" note="A sheet can have rows for resting, working, asking, done and failed, with several pictures side by side in each"><button type="button" onClick={pick}>Choose a picture</button></Row>
+    <Row label="Draw it"><Text value={wish} placeholder="A sleepy otter with a scarf" onChange={setWish} /><Button type="button" disabled={busy || !wish.trim()} onClick={draw}>{busy ? 'Drawing…' : 'Draw'}</Button></Row>
+    <Row label="From a file" note="A sheet can have rows for resting, working, asking, done and failed, with several pictures side by side in each"><Button type="button" onClick={pick}>Choose a picture</Button></Row>
     {image && <><Row label="Rows and pictures in a row"><Num min={1} max={5} value={rows} onChange={setRows} /><Num min={1} max={24} value={frames} onChange={setFrames} /></Row>
-      <Row label={<span className="moods">{(['rest', 'work', 'ask', 'done', 'fail'] as const).map((m) => <Pet key={m} kind="own:new" own={[{ id: 'new', name: '', image, rows, frames }]} size={54} mood={m} />)}</span>}><button type="button" className="primary" onClick={keep}>Use it</button><button type="button" onClick={() => setImage(undefined)}>Discard</button></Row></>}
+      <Row label={<span className="moods">{(['rest', 'work', 'ask', 'done', 'fail'] as const).map((m) => <Pet key={m} kind="own:new" own={[{ id: 'new', name: '', image, rows, frames }]} size={54} mood={m} />)}</span>}><Button type="button" kind="primary" onClick={keep}>Use it</Button><Button type="button" onClick={() => setImage(undefined)}>Discard</Button></Row></>}
     {problem && <small className="bad">{problem}</small>}
   </Section>
 }
@@ -263,15 +264,15 @@ export function Pets({ draft, set }: PageProps) {
   return (
     <>
       <Section title="Quick chat">
-        <Row label="Quick chat from anywhere" note="Shows and hides the small window in every program. Backspace takes the keys away."><button type="button" onClick={() => void api.quickChat()}>Show it</button><GlobalKeys value={draft.quickKey} onChange={(quickKey) => set({ quickKey })} /></Row>
+        <Row label="Quick chat from anywhere" note="Shows and hides the small window in every program. Backspace takes the keys away."><Button type="button" onClick={() => void api.quickChat()}>Show it</Button><GlobalKeys value={draft.quickKey} onChange={(quickKey) => set({ quickKey })} /></Row>
         <Row label="Send the window in front" note="Takes a picture of the program you are using and adds it to your message"><GlobalKeys value={draft.appshotKey} onChange={(appshotKey) => set({ appshotKey })} /></Row>
       </Section>
       <Section title="Companion" note="Sits on the quick chat and shows whether an agent is working, waiting for you or done.">
         <div className="gallery" role="radiogroup" aria-label="Companion">{([...Object.entries(PETS), ...draft.pets.map((p) => [`own:${p.id}`, [p.name, 'Your own']])] as [Settings['pet'], [string, string]][]).map(([k, [name, text]]) => (
           <button type="button" key={k} role="radio" aria-checked={draft.pet === k} aria-label={name} onClick={() => set({ pet: k })}><span>{k ? <Pet kind={k} own={draft.pets} size={54} mood="rest" /> : <i />}</span><strong>{name}</strong><small>{text}</small></button>))}</div>
         <Row label="Size"><Slider min={36} max={180} step={2} shown={`${draft.petSize}`} value={draft.petSize} onChange={(petSize) => set({ petSize })} /></Row>
-        <Row label="Place" note="It stays where you drag it"><button type="button" disabled={!draft.quickAt} onClick={() => set({ quickAt: undefined })}>Back to the corner</button></Row>
-        {draft.pet.startsWith('own:') && <Row label="This one"><Text label="Name" value={draft.pets.find((p) => `own:${p.id}` === draft.pet)?.name ?? ''} onChange={(name) => set({ pets: draft.pets.map((p) => (`own:${p.id}` === draft.pet ? { ...p, name: name.slice(0, 40) } : p)) })} /><button type="button" className="danger" onClick={() => set({ pet: '', pets: draft.pets.filter((p) => `own:${p.id}` !== draft.pet) })}>Delete</button></Row>}
+        <Row label="Place" note="It stays where you drag it"><Button type="button" disabled={!draft.quickAt} onClick={() => set({ quickAt: undefined })}>Back to the corner</Button></Row>
+        {draft.pet.startsWith('own:') && <Row label="This one"><Text label="Name" value={draft.pets.find((p) => `own:${p.id}` === draft.pet)?.name ?? ''} onChange={(name) => set({ pets: draft.pets.map((p) => (`own:${p.id}` === draft.pet ? { ...p, name: name.slice(0, 40) } : p)) })} /><Button type="button" kind="danger" onClick={() => set({ pet: '', pets: draft.pets.filter((p) => `own:${p.id}` !== draft.pet) })}>Delete</Button></Row>}
       </Section>
       <MakePet draft={draft} set={set} />
     </>

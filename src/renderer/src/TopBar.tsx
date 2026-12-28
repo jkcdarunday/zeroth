@@ -1,6 +1,7 @@
 import { ArrowLeft, ArrowRight, PanelLeft, Plus, X } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import type { RunStatus, ThreadMeta } from '../../shared/types'
+import { Button } from './Button'
 
 /** Open threads as tabs, like in a browser. A thread stays where it is when its tab is closed. */
 export function TopBar({ bare, open, threads, current, statuses, waiting, back, forward, onBack, onForward, onSidebar, onSelect, onClose, onMove, onNew }: {
@@ -25,7 +26,7 @@ export function TopBar({ bare, open, threads, current, statuses, waiting, back, 
           return [(
             <span key={id} className={id === current ? 'on' : ''} draggable onDragStart={() => { dragged.current = id }} onDragOver={(e) => e.preventDefault()}
               onDrop={() => { if (dragged.current && dragged.current !== id) onMove(dragged.current, id) }} onMouseDown={(e) => { if (e.button === 1) e.preventDefault() }} onAuxClick={(e) => { if (e.button === 1) onClose(id) }}>
-              <button role="tab" aria-selected={id === current} title={`${t.title}\n${t.project}`} onClick={() => onSelect(id)}>{state && <i className={`dot ${state}`} />}<span translate="no">{t.title}</span></button>
+              <Button icon={state && <i className={`dot ${state}`} />} role="tab" translate="no" aria-selected={id === current} title={`${t.title}\n${t.project}`} onClick={() => onSelect(id)}>{t.title}</Button>
               <button className="icon" aria-label={`Close the tab of ${t.title}`} onClick={() => onClose(id)}><X /></button>
             </span>
           )]

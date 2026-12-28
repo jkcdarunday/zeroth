@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { streaks } from '../../core/stats'
 import type { Settings, Statistics } from '../../shared/types'
 import { api } from './api'
+import { Button } from './Button'
 import { choosePicture } from './picture'
 import { type PageProps, Row, Section, Text } from './SettingsParts'
 
@@ -42,8 +43,8 @@ function Card({ stats, draft, set }: { stats: Statistics } & PageProps) {
   return <Section title="Card" note="A picture with your numbers, to save or copy. Nothing is sent anywhere.">
     <Row label="Name"><Text value={p.name} placeholder="Your name" onChange={(name) => put({ name })} /></Row>
     <Row label="Line below it"><Text value={p.about} placeholder="with models on my own computer" onChange={(about) => put({ about })} /></Row>
-    <Row label="Picture"><button type="button" onClick={pick}>Choose</button>{p.picture && <button type="button" onClick={() => put({ picture: '' })}>Remove</button>}</Row>
-    {url && <><img className="profile-card" src={url} alt="Card with your statistics" /><div className="row"><button type="button" onClick={() => void api.saveAs('my-agents.png', url.split(',')[1]!)}>Save</button><button type="button" onClick={() => void card(stats, draft).then((c) => c.toBlob((b) => b && void navigator.clipboard.write([new ClipboardItem({ 'image/png': b })])))}>Copy</button></div></>}
+    <Row label="Picture"><Button type="button" onClick={pick}>Choose</Button>{p.picture && <Button type="button" onClick={() => put({ picture: '' })}>Remove</Button>}</Row>
+    {url && <><img className="profile-card" src={url} alt="Card with your statistics" /><div className="row"><Button type="button" onClick={() => void api.saveAs('my-agents.png', url.split(',')[1]!)}>Save</Button><Button type="button" onClick={() => void card(stats, draft).then((c) => c.toBlob((b) => b && void navigator.clipboard.write([new ClipboardItem({ 'image/png': b })])))}>Copy</Button></div></>}
   </Section>
 }
 
@@ -90,7 +91,7 @@ export function StatisticsPage({ draft, set }: PageProps) {
           {hit && <div className="tip" style={{ left: `${((44 + (over! + 0.5) * slot) / (W + 48)) * 100}%` }}><b>{full.format(hit.written)}</b> written<br />{full.format(hit.read)} read, {hit.runs} run{hit.runs === 1 ? '' : 's'}<br />{hit.date}</div>}
         </div>
       )}
-      <button type="button" onClick={() => setTable(!table)}>{table ? 'Show the chart' : 'Show as a table'}</button>
+      <Button type="button" onClick={() => setTable(!table)}>{table ? 'Show the chart' : 'Show as a table'}</Button>
       <small>Counted since this page exists, on this computer only. "Read" counts the whole context again for every step, as the model server reports it.</small>
       <Card stats={stats} draft={draft} set={set} />
     </>

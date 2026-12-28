@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import type { DiffLine, Hunk } from '../../shared/diff'
 import type { Finding } from '../../shared/types'
+import { Button } from './Button'
 import { escape, langOf, markRange, paintLines, wordsChanged } from './code'
 import { CommentForm } from './PlanPane'
 import type { ReviewComment } from './Review'
@@ -11,7 +12,7 @@ export function FindingView({ f, actions, where }: { f: Finding; actions: Findin
   return (
     <div className={`comment finding ${f.severity}`}>
       <span><strong>{{ high: 'Serious', medium: 'Problem', low: 'Minor' }[f.severity]}</strong> {where && <code>{f.file}:{f.line} </code>}{f.text}</span>
-      <span className="ops"><button onClick={() => actions.fix(f)}>Ask to fix</button><button onClick={() => actions.dismiss(f)}>Dismiss</button></span>
+      <span className="ops"><Button onClick={() => actions.fix(f)}>Ask to fix</Button><Button onClick={() => actions.dismiss(f)}>Dismiss</Button></span>
     </div>
   )
 }
@@ -54,7 +55,7 @@ export function HunkView({ file, hunk, comments, onComments, findings, actions, 
     if (!l || i === undefined) return <div className="line empty" />
     return (
       <div className={`line ${l.kind}`}>
-        {l.kind !== 'meta' && <button className="add-comment" aria-label={`Comment on line ${lineOf(l)}`} onClick={() => setDraft(i)}>+</button>}
+        {l.kind !== 'meta' && <Button className="add-comment" aria-label={`Comment on line ${lineOf(l)}`} onClick={() => setDraft(i)}>+</Button>}
         {tools && l.newNo ? <button className="no" title="Open in your editor" onClick={() => tools.editor(file, l.newNo!)}>{l.newNo}</button> : <span className="no">{lineOf(l) || ''}</span>}
         {editing === i && tools ? <textarea className="edit-line" aria-label="Edit line" autoFocus spellCheck={false} rows={1} defaultValue={l.text} onBlur={() => setEditing(undefined)} onKeyDown={(e) => {
           if (e.key === 'Escape') setEditing(undefined)
@@ -73,7 +74,7 @@ export function HunkView({ file, hunk, comments, onComments, findings, actions, 
     const here = comments.filter((c) => c.file === file && c.line === lineOf(l) && c.code === l.text)
     const found = l.kind === 'del' ? [] : findings.filter((f) => f.line === l.newNo)
     return <>
-      {here.map((c) => <div className="comment" key={c.id}>{c.text}<button aria-label="Remove comment" onClick={() => onComments(comments.filter((x) => x.id !== c.id))}>×</button></div>)}
+      {here.map((c) => <div className="comment" key={c.id}>{c.text}<Button aria-label="Remove comment" onClick={() => onComments(comments.filter((x) => x.id !== c.id))}>×</Button></div>)}
       {found.map((f) => <FindingView key={f.id} f={f} actions={actions} />)}
       {draft === i && <CommentForm onDone={(text) => {
         if (text) onComments([...comments, { id: crypto.randomUUID(), file, line: lineOf(l), code: l.text, text }])
@@ -96,5 +97,5 @@ export function Hidden({ file, from, to, load }: { file: string; from: number; /
   useEffect(() => setLines(undefined), [file, from, to])
   if (to !== undefined && to < from) return null
   if (lines) return <div className="lines">{lines.map((html, i) => <div className="line" key={i}><span className="no">{from + i}</span><code dangerouslySetInnerHTML={{ __html: ` ${html}` }} /></div>)}</div>
-  return <button className="hidden-lines" disabled={failed} onClick={() => load().then((all) => setLines(paintLines(all.join('\n'), langOf(file)).slice(from - 1, to)), () => setFailed(true))}>{failed ? 'Not available' : to === undefined ? 'Show the rest of the file' : `Show ${to - from + 1} more line${to > from ? 's' : ''}`}</button>
+  return <Button className="hidden-lines" disabled={failed} onClick={() => load().then((all) => setLines(paintLines(all.join('\n'), langOf(file)).slice(from - 1, to)), () => setFailed(true))}>{failed ? 'Not available' : to === undefined ? 'Show the rest of the file' : `Show ${to - from + 1} more line${to > from ? 's' : ''}`}</Button>
 }

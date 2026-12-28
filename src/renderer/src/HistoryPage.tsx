@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { HistoryEntry, ImageData, Settings } from '../../shared/types'
 import { api } from './api'
+import { Button } from './Button'
 import { Num, Row, Section, Switch, Text } from './SettingsParts'
 
 const day = (t: number) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
@@ -29,15 +30,15 @@ export function HistoryPage({ draft, set }: { draft: Settings; set(p: Partial<Se
         <Row below label="Never note windows with these words"><Text lines={2} value={h.exclude.join('\n')} placeholder="Signal, one word or name per line" onChange={(v) => put({ exclude: v.split('\n').map((x) => x.trim()).filter(Boolean) })} /></Row>
       </Section>
       <Section title="Noted so far" actions={<><input type="search" aria-label="Search the history" placeholder="Search" value={query} onChange={(e) => setQuery(e.target.value)} />
-        {h.on && <button type="button" onClick={() => void api.pauseHistory(!state?.paused).then(load)}>{state?.paused ? 'Go on' : 'Pause'}</button>}
+        {h.on && <Button type="button" onClick={() => void api.pauseHistory(!state?.paused).then(load)}>{state?.paused ? 'Go on' : 'Pause'}</Button>}
         {!!state?.entries.length && <select aria-label="Delete" value="" onChange={(e) => { const v = e.target.value; if (v === 'all') { if (confirm('Delete the whole history?')) forget('all') } else if (v.startsWith('app:')) forget({ app: v.slice(4) }); else forget({ last: Number(v) }) }}>
           <option value="" disabled>Delete…</option><option value={600_000}>The last 10 minutes</option><option value={3_600_000}>The last hour</option><option value={86_400_000}>The last 24 hours</option><option value="all">Everything</option>
           <optgroup label="All of one program">{[...new Set(state.entries.map((e) => e.app))].sort().map((a) => <option key={a} value={`app:${a}`}>{a}</option>)}</optgroup></select>}</>} />
       {note && <small className="bad" role="status">{note}</small>}
       {!hits.length && <small className="nothing">Nothing yet.</small>}
-      {days.map((d) => <section key={d} className="timeline-day"><div className="row middle"><strong className="grow">{new Date(`${d}T12:00`).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })}</strong><button type="button" disabled={!!summing} onClick={() => sumUp(d)}>{summing === d ? 'Writing…' : state?.days[d] ? 'Sum up again' : 'Sum up'}</button><button type="button" onClick={() => forget({ day: d })}>Delete day</button></div>
+      {days.map((d) => <section key={d} className="timeline-day"><div className="row middle"><strong className="grow">{new Date(`${d}T12:00`).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })}</strong><Button type="button" disabled={!!summing} onClick={() => sumUp(d)}>{summing === d ? 'Writing…' : state?.days[d] ? 'Sum up again' : 'Sum up'}</Button><Button type="button" onClick={() => forget({ day: d })}>Delete day</Button></div>
         {state?.days[d] && <p className="day-summary">{state.days[d]}</p>}
-        {hits.filter((e) => day(e.from) === d).map((e) => <div className="row middle" key={e.id}><small>{clock(e.from)}</small><span className="grow" title={e.title}><b>{e.app}</b> {e.title}</span>{picture?.id === e.id && <img className="history-picture" alt="" src={`data:${picture.image.mime};base64,${picture.image.base64}`} />}<small>{long(e.to - e.from)}</small>{e.picture && <button type="button" onClick={() => (picture?.id === e.id ? setPicture(undefined) : void api.historyPicture(e.id).then((image) => image && setPicture({ id: e.id, image }), () => {}))}>{picture?.id === e.id ? 'Hide' : 'Picture'}</button>}<button type="button" className="icon" aria-label={`Delete ${e.title}`} onClick={() => forget({ id: e.id })}>×</button></div>)}</section>)}
+        {hits.filter((e) => day(e.from) === d).map((e) => <div className="row middle" key={e.id}><small>{clock(e.from)}</small><span className="grow" title={e.title}><b>{e.app}</b> {e.title}</span>{picture?.id === e.id && <img className="history-picture" alt="" src={`data:${picture.image.mime};base64,${picture.image.base64}`} />}<small>{long(e.to - e.from)}</small>{e.picture && <Button type="button" onClick={() => (picture?.id === e.id ? setPicture(undefined) : void api.historyPicture(e.id).then((image) => image && setPicture({ id: e.id, image }), () => {}))}>{picture?.id === e.id ? 'Hide' : 'Picture'}</Button>}<button type="button" className="icon" aria-label={`Delete ${e.title}`} onClick={() => forget({ id: e.id })}>×</button></div>)}</section>)}
     </>
   )
 }

@@ -2,6 +2,7 @@ import { Settings2, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { ruleOn } from '../../core/rules'
 import type { ApprovalMode, CommandRule, FileRule, NetMode, Profile } from '../../shared/types'
+import { Button } from './Button'
 import { MODES, NETS } from './Pickers'
 import { Num, type PageProps, Pick, Row, Section, Sheet, Switch, Text } from './SettingsParts'
 
@@ -14,7 +15,7 @@ function FileRules({ list, onChange }: { list: FileRule[]; onChange(l: FileRule[
   return <>
     {list.map((r, i) => <div key={i} className="rule-line"><Text label="Path or name" value={r.path} placeholder="secrets/**, ~/data or *.pem" onChange={(path) => onChange(path.trim() ? list.with(i, { ...r, path: path.trim() }) : list.filter((_, j) => j !== i))} />
       <Pick label="What the agent may do" value={r.access} options={ACCESS} onChange={(access: FileRule['access']) => onChange(list.with(i, { ...r, access }))} /><button type="button" className="icon" aria-label={`Remove the rule for ${r.path}`} onClick={() => onChange(list.filter((_, j) => j !== i))}><Trash2 /></button></div>)}
-    <button type="button" onClick={() => onChange([...list, { path: '', access: 'none' }])}>Add a path</button>
+    <Button type="button" onClick={() => onChange([...list, { path: '', access: 'none' }])}>Add a path</Button>
   </>
 }
 
@@ -30,10 +31,10 @@ export function Permissions({ draft, set }: PageProps) {
         {(Object.entries(MODES) as [ApprovalMode, string][]).filter(([m]) => m !== 'full').map(([m, name]) => <Row key={m} label={name}><Switch on={!draft.modesOff.includes(m)} disabled={m === draft.defaultApprovalMode} onChange={(on) => set({ modesOff: on ? draft.modesOff.filter((x) => x !== m) : [...draft.modesOff, m] })} /></Row>)}
         <Row label="Trust new folders" note="Otherwise you are asked once per folder whether its instructions, skills and agents may guide the agent"><Switch on={draft.trustNew} onChange={(trustNew) => set({ trustNew })} /></Row>
       </Section>
-      <Section title="Profiles" note="Permissions of your own under a name, for that menu." actions={<button type="button" onClick={() => { const id = `p${Date.now().toString(36)}`; set({ profiles: [...draft.profiles, { id, name: 'New profile', mode: 'auto', net: draft.commandNet, hosts: [], files: [] }] }); setOpen(id) }}>Add</button>}>
+      <Section title="Profiles" note="Permissions of your own under a name, for that menu." actions={<Button type="button" onClick={() => { const id = `p${Date.now().toString(36)}`; set({ profiles: [...draft.profiles, { id, name: 'New profile', mode: 'auto', net: draft.commandNet, hosts: [], files: [] }] }); setOpen(id) }}>Add</Button>}>
         {!draft.profiles.length && <small className="nothing">None yet.</small>}
         {draft.profiles.map((p) => <Row key={p.id} label={<span translate="no">{p.name}</span>} note={`${MODES[p.mode]}; ${NETS[p.net].toLowerCase()}${p.files.length ? `; ${p.files.length} path rules` : ''}`}><button type="button" className="icon" aria-label={`Settings of ${p.name}`} onClick={() => setOpen(p.id)}><Settings2 /></button></Row>)}
-        {now && <Sheet title={now.name} onClose={() => setOpen(undefined)} actions={<button type="button" className="danger" onClick={() => { set({ profiles: draft.profiles.filter((x) => x.id !== open) }); setOpen(undefined) }}>Remove</button>}>
+        {now && <Sheet title={now.name} onClose={() => setOpen(undefined)} actions={<Button type="button" kind="danger" onClick={() => { set({ profiles: draft.profiles.filter((x) => x.id !== open) }); setOpen(undefined) }}>Remove</Button>}>
           <Row label="Name"><Text value={now.name} onChange={(name) => change({ name: name.trim() || now.name })} /></Row>
           <Row label="Permissions"><Pick value={now.mode} options={MODES} onChange={(mode: ApprovalMode) => change({ mode })} /></Row>
           <Row label="Network for commands"><Pick value={now.net} options={NETS} onChange={(net: NetMode) => change({ net })} /></Row>
@@ -41,14 +42,14 @@ export function Permissions({ draft, set }: PageProps) {
           <Row below label="Files" note="Besides the rules of all threads; the last one that fits counts"><FileRules list={now.files} onChange={(files) => change({ files })} /></Row>
         </Sheet>}
       </Section>
-      <Section title="Command rules" note="An allowed command runs without asking and outside the sandbox. “Always allow” on a command adds one here. The strictest rule that fits counts." actions={<button type="button" onClick={() => setAdding(!adding)}>Add</button>}>
+      <Section title="Command rules" note="An allowed command runs without asking and outside the sandbox. “Always allow” on a command adds one here. The strictest rule that fits counts." actions={<Button type="button" onClick={() => setAdding(!adding)}>Add</Button>}>
         {adding && <form className="row wrap" onSubmit={(e) => {
           e.preventDefault()
           const f = new FormData(e.currentTarget), prefix = String(f.get('prefix')).trim().split(/\s+/).filter(Boolean)
           if (prefix.length) set({ rules: [...draft.rules, { action: f.get('action') as CommandRule['action'], prefix, project: String(f.get('project')) || undefined, reason: String(f.get('reason')).trim() || undefined }] })
           setAdding(false)
         }}><select name="action" aria-label="What to do" defaultValue="deny"><option value="deny">Block</option><option value="ask">Ask</option><option value="allow">Allow</option></select><input name="prefix" autoFocus className="grow" aria-label="Command to block" placeholder="Commands starting with, such as: git push|pull" /><select name="project" aria-label="Where"><option value="">everywhere</option>{draft.recentWorkspaces.map((w) => <option key={w} value={w}>{w}</option>)}</select>
-          <input name="reason" className="grow" aria-label="Reason" placeholder="Reason, told to the agent (optional)" /><button className="primary">Add</button></form>}
+          <input name="reason" className="grow" aria-label="Reason" placeholder="Reason, told to the agent (optional)" /><Button kind="primary">Add</Button></form>}
         {!draft.rules.length && <small className="nothing">None yet.</small>}
         {draft.rules.map((r, i) => <Row key={i} label={<code>{r.prefix.join(' ')}</code>} note={[r.project ?? 'everywhere', r.reason].filter(Boolean).join(': ')}><Pick label="Rule" value={r.action} options={WHAT} onChange={(action: CommandRule['action']) => set({ rules: draft.rules.with(i, { ...r, action }) })} /><button type="button" className="icon" aria-label={`Remove the rule for ${r.prefix.join(' ')}`} onClick={() => set({ rules: draft.rules.filter((_, j) => j !== i) })}><Trash2 /></button></Row>)}
         {draft.rules.length > 0 && <Row below label="Try a command" note={said ? `${SAYS[said.is]}${said.reason ? ` (${said.reason})` : ''}` : 'See what your rules for all projects say. Nothing is run.'}><input aria-label="Command to try" value={attempt} placeholder="git push origin main" onChange={(e) => setAttempt(e.target.value)} /></Row>}

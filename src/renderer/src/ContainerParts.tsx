@@ -2,6 +2,7 @@ import { Box, Globe, RotateCcw, Settings2, SquareTerminal, Square, Play, Laptop 
 import { useEffect, useState } from 'react'
 import type { ContainerChoice, Thread } from '../../shared/types'
 import { api, bridge } from './api'
+import { Button } from './Button'
 import { MenuButton } from './Menu'
 import { Pick, Row, Switch, Text } from './SettingsParts'
 
@@ -54,8 +55,8 @@ export function ContainerSettings({ value, project, onChange, onError }: { value
       {keeps && <Row below label="Setup of the container" note="Runs once when it is made. A change makes it afresh."><Text lines={2} value={value.containerSetup ?? ''} placeholder="apt-get update && apt-get install -y postgresql" onChange={(t) => onChange({ containerSetup: t.trim() || undefined })} /></Row>}
       {keeps && state?.program && <Row label="The container" bad={state.state === 'none' && !!state.note} note={state.note ?? 'Separate copies of the project have their own'}>
         <span className={`state ${state.state === 'running' ? 'on' : ''}`}>{WORDS[state.state]}</span>
-        {state.state === 'running' ? <button type="button" onClick={() => act('stop')}>Stop</button> : <button type="button" disabled={state.state === 'making'} onClick={() => act('start')}>Start</button>}
-        {(state.state === 'running' || state.state === 'stopped') && <button type="button" className="danger" title="Throws away what was installed in it. The files of the project stay." onClick={() => confirm('Throw away what was installed in the container and make it again? The files of the project stay.') && act('again')}>Start afresh</button>}
+        {state.state === 'running' ? <Button type="button" onClick={() => act('stop')}>Stop</Button> : <Button type="button" disabled={state.state === 'making'} onClick={() => act('start')}>Start</Button>}
+        {(state.state === 'running' || state.state === 'stopped') && <Button type="button" kind="danger" title="Throws away what was installed in it. The files of the project stay." onClick={() => confirm('Throw away what was installed in the container and make it again? The files of the project stay.') && act('again')}>Start afresh</Button>}
       </Row>}
     </>
   )
@@ -66,7 +67,7 @@ export function ContainerTag({ thread, image, busy, onVisit, onTerminal, onSetti
   const [state, look] = useContainer(thread.project, thread.id), now = state?.state ?? 'none', act = (what: Parameters<typeof api.containerAct>[1]) => void api.containerAct(thread.project, what, thread.id).catch(onError)
   useEffect(look, [busy])
   return (
-    <span className="holder" onPointerEnter={look} onFocus={look}><MenuButton className={`tag container ${now === 'running' ? 'on' : ''}`} label="Container" title={state?.note ?? `Commands run in a container of ${image}. ${WORDS[now]}.`} items={() => [
+    <span className="holder" onPointerEnter={look} onFocus={look}><MenuButton icon={<Box />} className={`tag container ${now === 'running' ? 'on' : ''}`} label="Container" title={state?.note ?? `Commands run in a container of ${image}. ${WORDS[now]}.`} items={() => [
       { title: WORDS[now] },
       ...(state?.ports ?? []).slice(0, 8).map((p) => ({ label: `localhost:${p}`, own: true, icon: <Globe />, run: () => onVisit(`http://localhost:${p}`) })),
       !!state?.ports?.length && '-',
@@ -76,6 +77,6 @@ export function ContainerTag({ thread, image, busy, onVisit, onTerminal, onSetti
       now === 'running' ? { label: 'Stop', icon: <Square />, run: () => act('stop') } : { label: 'Start', icon: <Play />, off: now === 'making', run: () => act('start') },
       { label: 'Start afresh', note: 'Throws away what was installed in it', icon: <RotateCcw />, bad: true, off: now === 'none' || now === 'making', run: () => { if (confirm('Throw away what was installed in the container and make it again? The files of the project stay.')) act('again') } },
       { label: 'Container settings', icon: <Settings2 />, run: onSettings },
-    ]}><Box /><span translate={now === 'making' ? undefined : 'no'}>{now === 'making' ? 'Making the container…' : fileName(image)}</span></MenuButton></span>
+    ]}><span translate={now === 'making' ? undefined : 'no'}>{now === 'making' ? 'Making the container…' : fileName(image)}</span></MenuButton></span>
   )
 }

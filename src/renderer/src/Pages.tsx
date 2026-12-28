@@ -4,6 +4,7 @@ import { makeDocx, makePptx, type Picture } from '../../shared/ooxml'
 import { type PageMeta, TEMPLATES, cutSlides, joinSlides } from '../../shared/pages'
 import { Place } from './Place'
 import { api, isRemote } from './api'
+import { Button } from './Button'
 import { MenuButton } from './Menu'
 import type { Slide } from './office'
 import { shown, withPictures, withoutPictures } from './pagePictures'
@@ -112,21 +113,21 @@ export function Pages({ pages, open, onAskAgent, onNotes, onClose, onError }: { 
   return (
     <Place label="Pages" className="pulls pages" onClose={() => { if (!playing) onClose() }}>
         <div className="list">
-          <MenuButton className="primary" label="New" items={() => [{ label: 'Page', icon: <FileText />, run: () => make('page', 'Untitled', '') }, { label: 'Slides', icon: <Presentation />, run: () => make('slides', 'Untitled', '# Title\n\nOne line below it\n\n---\n\n## First point\n\n- \n') }, { title: 'From a template' }, ...[...own.map((t) => ({ label: t.title, own: true, run: () => void api.readPage(t.id).then((p) => make(t.kind, t.title, p.text)).catch(onError) })), ...TEMPLATES.map((t) => ({ label: t.title, note: t.kind === 'slides' ? 'Slides' : undefined, run: () => make(t.kind, t.title, t.text) }))]]}><Plus /> New</MenuButton>
+          <MenuButton icon={<Plus />} className="primary" label="New" items={() => [{ label: 'Page', icon: <FileText />, run: () => make('page', 'Untitled', '') }, { label: 'Slides', icon: <Presentation />, run: () => make('slides', 'Untitled', '# Title\n\nOne line below it\n\n---\n\n## First point\n\n- \n') }, { title: 'From a template' }, ...[...own.map((t) => ({ label: t.title, own: true, run: () => void api.readPage(t.id).then((p) => make(t.kind, t.title, p.text)).catch(onError) })), ...TEMPLATES.map((t) => ({ label: t.title, note: t.kind === 'slides' ? 'Slides' : undefined, run: () => make(t.kind, t.title, t.text) }))]]}>New</MenuButton>
           {onNotes && <button className="with-icon" title="Writes down what the microphone hears and turns it into notes. Tell the others." onClick={onNotes}><Mic /> Meeting notes</button>}
           <label className="tree-find"><Search /><input type="search" aria-label="Find a page" placeholder="Find" value={query} onChange={(e) => setQuery(e.target.value)} /></label>
-          <div className="chips">{([['all', 'All'], ['page', 'Pages'], ['slides', 'Slides'], ['template', 'Templates']] as const).map(([k, l]) => <button key={k} aria-pressed={k === show} onClick={() => setShow(k)}>{l}</button>)}</div>
+          <div className="chips">{([['all', 'All'], ['page', 'Pages'], ['slides', 'Slides'], ['template', 'Templates']] as const).map(([k, l]) => <Button key={k} aria-pressed={k === show} onClick={() => setShow(k)}>{l}</Button>)}</div>
           {list.map((p) => <button key={p.id} className={`pull with-face ${p.id === id ? 'on' : ''}`} onClick={() => setId(p.id)}>{p.kind === 'slides' ? <Presentation /> : <FileText />}<span className="grow" translate="no">{p.title}<small>{new Date(p.changed).toLocaleDateString([], { month: 'short', day: 'numeric' })}{p.agent ? ', by an agent' : ''}</small></span>{p.favourite && <Star className="starred" />}</button>)}
           {!list.length && <small className="nothing">{pages.length ? 'Nothing fits.' : 'Nothing yet.'}</small>}
         </div>
         <div className="detail">
           <header>{meta && <><input className="page-title" aria-label="Title" key={meta.id + meta.title} defaultValue={meta.title} onBlur={(e) => { const title = e.target.value.trim(); if (title && title !== meta.title) void api.changePage(meta.id, { title }).catch(onError) }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} /><small className="saved">{state}</small>
             {meta.kind === 'slides' && <><input type="color" aria-label="Main colour" value={meta.colour ?? '#2f5fd0'} onChange={(e) => void api.changePage(meta.id, { colour: e.target.value }).catch(onError)} /><button className="primary with-icon" disabled={!deck.length} onClick={() => setPlaying(true)}><Play /> Present</button></>}
-            <button onClick={() => void flush().then(() => { onAskAgent(`In my ${meta.kind === 'slides' ? 'slides' : 'page'} “${meta.title}” (ID ${meta.id.slice(0, 8)}): `); onClose() }, onError)}>Ask an agent</button>
+            <Button onClick={() => void flush().then(() => { onAskAgent(`In my ${meta.kind === 'slides' ? 'slides' : 'page'} “${meta.title}” (ID ${meta.id.slice(0, 8)}): `); onClose() }, onError)}>Ask an agent</Button>
             <button className="icon" aria-label="Favourite" aria-pressed={!!meta.favourite} onClick={() => void api.changePage(meta.id, { favourite: !meta.favourite }).catch(onError)}><Star className={meta.favourite ? 'starred' : ''} /></button>
-            <button onClick={() => (old ? setOld(undefined) : void api.pageVersions(meta.id).then(setOld, onError))} aria-pressed={!!old}>Earlier</button>
-            <MenuButton className="icon" label="More for this page" items={more}><MoreHorizontal /></MenuButton></>}{!meta && <span className="grow" />}<button className="icon" aria-label="Close" title="Close (Esc)" onClick={onClose}><X /></button></header>
-          {old && meta && <div className="chips earlier">{old.length ? old.slice(0, 30).map((v) => <button key={v} title="Goes back to this. What is there now is kept as well." onClick={() => void flush().then(() => api.pageVersion(meta.id, v)).then((t) => api.writePage(meta.id, t)).then(() => { setOld(undefined); return load(meta.id) }).catch(onError)}>{new Date(v).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</button>) : <small>No earlier states yet.</small>}</div>}
+            <Button onClick={() => (old ? setOld(undefined) : void api.pageVersions(meta.id).then(setOld, onError))} aria-pressed={!!old}>Earlier</Button>
+            <MenuButton icon={<MoreHorizontal />} className="icon" label="More for this page" items={more} /></>}{!meta && <span className="grow" />}<button className="icon" aria-label="Close" title="Close (Esc)" onClick={onClose}><X /></button></header>
+          {old && meta && <div className="chips earlier">{old.length ? old.slice(0, 30).map((v) => <Button key={v} title="Goes back to this. What is there now is kept as well." onClick={() => void flush().then(() => api.pageVersion(meta.id, v)).then((t) => api.writePage(meta.id, t)).then(() => { setOld(undefined); return load(meta.id) }).catch(onError)}>{new Date(v).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</Button>) : <small>No earlier states yet.</small>}</div>}
           {!meta ? <div className="empty-dots"><NotebookMark /><h1>Pages and slides</h1><p>Write notes, plans and slides here, let the model change a part, or ask an agent to work on them. They stay on this computer.</p></div>
           : text === undefined ? <small className="nothing">Opening…</small>
           : meta.kind === 'page' ? <div className="page-scroll">{editor(text, write, meta.id)}</div>

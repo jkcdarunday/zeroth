@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ImageData, Recording } from '../../shared/types'
 import { api } from './api'
+import { Button } from './Button'
 
 const clock = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`
 
@@ -69,7 +70,7 @@ export function Recordings({ threadId, onMark, onClose, onError }: { threadId: s
         {!list ? null : !chosen ? <p className="hint">Nothing has been recorded in this thread yet.</p> : <>
           <div className="film">{src && <img src={`data:image/jpeg;base64,${src}`} alt={`Browser after ${clock(time)}`} />}</div>
           <div className="row middle">
-            <button aria-label={playing ? 'Pause' : 'Play'} onClick={() => { if (time >= end) setTime(0); setPlaying(!playing) }}>{playing ? '❚❚' : '▶'}</button>
+            <Button aria-label={playing ? 'Pause' : 'Play'} onClick={() => { if (time >= end) setTime(0); setPlaying(!playing) }}>{playing ? '❚❚' : '▶'}</Button>
             <input className="grow" type="range" aria-label="Position" min={0} max={end} value={time} onChange={(e) => { setPlaying(false); setTime(Number(e.target.value)) }} />
             <small>{clock(time)} / {clock(end)}</small>
           </div>
@@ -77,9 +78,9 @@ export function Recordings({ threadId, onMark, onClose, onError }: { threadId: s
         <div className="row">
           {list && list.length > 1 && <select aria-label="Recording" value={chosen?.id} onChange={(e) => setChosen(list.find((r) => r.id === e.target.value))}>{list.map((r) => <option key={r.id} value={r.id}>{new Date(r.at).toLocaleString()} ({clock(r.times.at(-1)!)})</option>)}</select>}
           <span className="grow" />
-          {chosen && <button disabled={!src} onClick={() => onMark({ mime: 'image/jpeg', base64: src! })}>Comment on this picture</button>}
-          {chosen && <button disabled={saving} title="Four times as fast as it happened" onClick={save}>{saving ? 'Saving…' : 'Save as video'}</button>}
-          <button onClick={onClose}>Close</button>
+          {chosen && <Button disabled={!src} onClick={() => onMark({ mime: 'image/jpeg', base64: src! })}>Comment on this picture</Button>}
+          {chosen && <Button disabled={saving} title="Four times as fast as it happened" onClick={save}>{saving ? 'Saving…' : 'Save as video'}</Button>}
+          <Button onClick={onClose}>Close</Button>
         </div>
       </div>
     </div>

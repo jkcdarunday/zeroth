@@ -2,6 +2,7 @@ import { Columns2, Ellipsis, PanelRight, Plus, SquareTerminal, X } from 'lucide-
 import { useEffect, useState } from 'react'
 import type { TerminalInfo } from '../../shared/types'
 import { api } from './api'
+import { Button } from './Button'
 import { MenuButton } from './Menu'
 import { TerminalPane } from './TerminalPane'
 
@@ -32,16 +33,16 @@ export function Dock({ threadId, terminals, at, onAt, onQuote, onSide, onClose, 
       }} />
       <div className="strip"><div className="pane-tabs" role="tablist" aria-label="Terminals">{groups.map((g) => { const name = g.map((id) => info(id).name).join(', '); return (
         <span key={g[0]} className={g === now ? 'on' : ''} onMouseDown={(e) => { if (e.button === 1) e.preventDefault() }} onAuxClick={(e) => { if (e.button === 1) end(g) }}>
-          <button role="tab" aria-selected={g === now} title={g.map((id) => info(id).command ?? info(id).name).join('\n')} onClick={() => onAt(g[0]!)}><SquareTerminal /><span translate="no">{name}</span></button>
+          <Button icon={<SquareTerminal />} role="tab" translate="no" aria-selected={g === now} title={g.map((id) => info(id).command ?? info(id).name).join('\n')} onClick={() => onAt(g[0]!)}>{name}</Button>
           <button className="icon" aria-label={`Close ${name}`} title="Close, and end what runs in it" onClick={() => end(g)}><X /></button>
         </span>) })}</div>
         <button className="icon" aria-label="New terminal" title="New terminal" onClick={() => start()}><Plus /></button><span className="grow" />
         <button className="icon" aria-label="Split the terminal" title="Another terminal beside this one" disabled={!now} onClick={() => start(now)}><Columns2 /></button>
-        <MenuButton className="icon" label="More for terminals" title="More" items={() => [{ label: 'Show them in the side panel', icon: <PanelRight />, run: onSide }, { label: 'End all of them', bad: true, off: !terminals.length, run: () => end(terminals.map((t) => t.id)) }]}><Ellipsis /></MenuButton>
+        <MenuButton icon={<Ellipsis />} className="icon" label="More for terminals" title="More" items={() => [{ label: 'Show them in the side panel', icon: <PanelRight />, run: onSide }, { label: 'End all of them', bad: true, off: !terminals.length, run: () => end(terminals.map((t) => t.id)) }]} />
         <button className="icon" aria-label="Hide the terminals" title="Hide; what runs in them goes on" onClick={onClose}><X /></button>
       </div>
       <div className="dock-row">{now?.map((id) => <div key={id} className="pane-body" onFocusCapture={() => { if (at !== id) onAt(id) }}>{now.length > 1 && <button className="icon dock-x" aria-label={`Close ${info(id).name}`} onClick={() => end([id])}><X /></button>}<TerminalPane info={info(id)} onQuote={onQuote} onError={onError} /></div>)}
-        {!now && <p className="nothing">No terminal runs here. <button onClick={() => start()}>Start one</button></p>}</div>
+        {!now && <p className="nothing">No terminal runs here. <Button onClick={() => start()}>Start one</Button></p>}</div>
     </section>
   )
 }

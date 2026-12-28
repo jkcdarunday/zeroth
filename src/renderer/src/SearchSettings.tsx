@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { SearchServer } from '../../shared/types'
 import { api, bridge } from './api'
+import { Button } from './Button'
 import { type PageProps, Pick, Row, Text } from './SettingsParts'
 
 const WORDS = { none: 'Not set up', making: 'Being set up', running: 'Running', stopped: 'Starts with the next search' }
@@ -34,10 +35,10 @@ export function SearchSettings({ draft, set, onError }: PageProps & { onError(me
       {kind === 'here' && <Row label="SearXNG" bad={missing || (state?.state !== 'making' && !!state?.note)} note={missing ? 'It runs in a container, which needs Podman or Docker. Neither is installed here.' : state?.note ?? 'Reached from this computer only. It stops when Zeroth closes.'}>
         {state && !missing && <>
           <span className={`state ${state.state === 'running' ? 'on' : ''}`}>{WORDS[state.state]}</span>
-          {state.state === 'making' ? <button type="button" onClick={() => act('stop')}>Cancel</button> : <>
-            {state.state === 'stopped' && <button type="button" onClick={() => act('start')}>Start</button>}
-            <button type="button" title="Fetches the newest version. Worth a try when searches find nothing." onClick={() => act('update')}>Update</button>
-            <button type="button" className="danger" title="Deletes it and what was downloaded for it" onClick={() => { set({ searchHere: false }); act('remove') }}>Remove</button></>}
+          {state.state === 'making' ? <Button type="button" onClick={() => act('stop')}>Cancel</Button> : <>
+            {state.state === 'stopped' && <Button type="button" onClick={() => act('start')}>Start</Button>}
+            <Button type="button" title="Fetches the newest version. Worth a try when searches find nothing." onClick={() => act('update')}>Update</Button>
+            <Button type="button" kind="danger" title="Deletes it and what was downloaded for it" onClick={() => { set({ searchHere: false }); act('remove') }}>Remove</Button></>}
         </>}
       </Row>}
     </>
