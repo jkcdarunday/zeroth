@@ -7,6 +7,7 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 - `@browser`, `@phone`, `@computer` and `@search` in a message say what the agent should use. One that is not set up yet leads to where that is done.
 - Asked about the phone before there is one, the agent opens the panel to set it up, instead of looking for a device with `adb`.
 - When the chosen version of Android is missing but another one is on the computer, the phone panel offers that one.
+- Fixed: the list for `@` closed by itself when it was opened right after starting a thread.
 
 ## 0.0.2 (2026-12-28)
 

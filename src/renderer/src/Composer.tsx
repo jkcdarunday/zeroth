@@ -285,7 +285,7 @@ export function Composer({ thread, editor, run, models, maxContext, voice, talk,
             setText(value); setIndex(0); track(value, at)
             caret.current = typed && at
           }}
-          onBlur={() => setTimeout(() => setMention(undefined), 200)}
+          onBlur={() => setTimeout(() => { if (document.activeElement !== input.current) setMention(undefined) }, 200)}
           onPaste={(e) => {
             if (e.clipboardData.files.length) { e.preventDefault(); return void addFiles(e.clipboardData.files).catch(onError) }
             // Long text would hide the message itself. With Shift it goes in as it is.
