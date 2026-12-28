@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Zeroth",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "Your threads beside the page, and questions about what you select. Talks only to Zeroth on this computer.",
   "minimum_chrome_version": "116",
   "icons": { "16": "icon-small.png", "32": "icon-small.png", "128": "icon.png" },
