@@ -243,7 +243,7 @@ export function Composer({ thread, editor, run, models, maxContext, voice, talk,
         </div>
       )}
       {menu.length > 0 && (
-        <div className={`menu ${mention ? 'offers' : ''}`} role="listbox">{menu.map((o, i) => <Fragment key={o.key}>{o.group && o.group !== menu[i - 1]?.group && <h3>{o.group}</h3>}<button ref={i === index ? (e) => e?.scrollIntoView({ block: 'nearest' }) : undefined} role="option" aria-label={mention ? o.text?.slice(1) ?? o.label : undefined} aria-selected={i === index} className={i === index ? 'on' : ''} onMouseMove={() => setIndex(i)} onClick={() => pick(o)}>{o.icon}<code translate="no">{o.label}</code><span>{o.note}</span></button></Fragment>)}</div>
+        <div className={`menu ${mention ? 'offers' : ''}`} role="listbox">{menu.map((o, i) => <Fragment key={o.key}>{o.group && o.group !== menu[i - 1]?.group && <h3>{o.group}</h3>}<button ref={i === index ? (e) => e?.scrollIntoView({ block: 'nearest' }) : undefined} role="option" aria-label={mention ? o.text?.slice(1) ?? o.label : undefined} aria-selected={i === index} className={i === index ? 'on' : ''} onMouseMove={(e) => { /* Rows also slide under a mouse that lies still. */ if (e.movementX || e.movementY) setIndex(i) }} onClick={() => pick(o)}>{o.icon}<code translate="no">{o.label}</code><span>{o.note}</span></button></Fragment>)}</div>
       )}
       {thread.coming?.map((q) => (
         <div className="queued" key={q.id}>

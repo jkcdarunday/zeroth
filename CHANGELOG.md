@@ -5,6 +5,7 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 ## Next
 
 - `@browser`, `@phone`, `@computer` and `@search` in a message say what the agent should use. One that is not set up yet leads to where that is done.
+- Fixed: in the lists for `@` and `/`, the entry chosen with the arrow keys looked like all the others.
 - Asked about the phone before there is one, the agent opens the panel to set it up, instead of looking for a device with `adb`.
 - When the chosen version of Android is missing but another one is on the computer, the phone panel offers that one.
 - Pictures of the phone, the browser and the desktop appear in the chat without the grey area that only the model needs.

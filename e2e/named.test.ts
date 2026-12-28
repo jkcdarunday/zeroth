@@ -22,6 +22,11 @@ it('names tools with @, and leads to those that are not set up', async () => {
   const { page } = a
   await newThread(page)
   await box().pressSequentially('Look at @'); await page.getByRole('option', { name: 'browser', exact: true }).waitFor(); snap('at-tools')
+  // The one that Enter takes has to stand out.
+  const chosen = page.getByRole('option', { selected: true }), colour = () => chosen.evaluate((e) => [getComputedStyle(e).backgroundColor, getComputedStyle(e.closest('.menu')!).backgroundColor])
+  await box().press('ArrowDown'); expect(await chosen.getAttribute('aria-label')).not.toBe('browser')
+  const [row, list] = await colour(); expect(row).not.toBe(list); expect(row).not.toBe('rgba(0, 0, 0, 0)')
+  await box().press('ArrowUp'); expect(await chosen.getAttribute('aria-label')).toBe('browser')
   await box().pressSequentially('bro'); await box().press('Enter'); expect(await box().inputValue()).toBe('Look at @browser ')
   model.script = ['Fine.']; await box().press('Enter'); await page.getByText('Fine.').waitFor()
   expect(JSON.stringify(model.requests.at(-1).messages)).toContain('With @browser the user means your built-in browser')
