@@ -8,6 +8,7 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 - Asked about the phone before there is one, the agent opens the panel to set it up, instead of looking for a device with `adb`.
 - When the chosen version of Android is missing but another one is on the computer, the phone panel offers that one.
 - Pictures of the phone, the browser and the desktop appear in the chat without the grey area that only the model needs.
+- Fixed: copying a file from the phone without saying where it is brought the whole Download folder, and the chat said "Copied undefined".
 - Fixed: in a narrow chat the buttons below the message box ran into each other while the agent worked.
 - Fixed: the list for `@` closed by itself when it was opened right after starting a thread.
 

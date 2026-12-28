@@ -395,7 +395,7 @@ function summarize(c: ToolCall): string {
     case 'android_type': return `Typed "${a.text}" on Android`
     case 'android_swipe': return `Swiped ${a.direction} on Android`
     case 'android_key': return `Pressed ${a.key} on Android`
-    case 'android_file': return a.do === 'get' ? `Copied ${a.phone} from Android` : `Copied ${a.file} to Android`
+    case 'android_file': return a.do === 'get' ? `Copied ${a.phone ?? a.file} from Android` : `Copied ${a.file} to Android`
     case 'android_app': return a.do === 'install' ? `Installed ${a.file} on Android` : a.do === 'log' ? `Read the log of ${a.app}` : `${ {stop: 'Stopped', clear: 'Cleared', remove: 'Removed'}[String(a.do)] ?? 'Used' } ${a.app} on Android`
     case 'screen_focus': return `Brought window ${a.window} to the front`
     case 'screen_click': return `Clicked the desktop at ${a.x}, ${a.y}`

@@ -21,6 +21,14 @@ export interface Watcher {
   hand(threadId: string, h: AndroidHand): void
 }
 
+/** Which file is meant when one is copied from the phone. Models leave out the place, or give it as the file in the workspace. */
+export function wanted(file: string, phone?: string): { from: string; to: string } {
+  if (phone === undefined && /^\/(sdcard|storage)\//.test(file)) return { from: file, to: path.posix.basename(file) }
+  const from = phone ?? DOWNLOADS
+  // A folder is copied whole only when both are folders. Otherwise all of it would end up below the name of the file.
+  return { from: from.endsWith('/') && !file.endsWith('/') ? from + path.posix.basename(file.replaceAll('\\', '/')) : from, to: file }
+}
+
 /** Stands in while there is no phone, so that the agent leads to setting it up instead of looking for one with adb. */
 export const noPhone = (why: () => string, show: (threadId: string) => void): Tool => ({
   name: 'android_open',
@@ -240,7 +248,7 @@ export function androidTools(phone: Phone, sight: () => Sight, shell: boolean, w
   tools.push({
     name: 'android_file',
     description: 'Copy a file to the phone, or from it into the workspace. This is the only way; there is no adb. Apps are installed with android_app instead, right from the workspace.',
-    parameters: { type: 'object', properties: { do: { type: 'string', enum: ['put', 'get'] }, file: s('File in the workspace'), phone: s(`Where on the phone, below /sdcard; ${DOWNLOADS} if left out. A folder ends with /.`) }, required: ['do', 'file'] },
+    parameters: { type: 'object', properties: { do: { type: 'string', enum: ['put', 'get'] }, file: s('File in the workspace'), phone: s(`Where on the phone, below /sdcard; with get, the file to copy. ${DOWNLOADS} if left out. A folder ends with /.`) }, required: ['do', 'file'] },
     async run(args, ctx) {
       const what = str(args, 'do'), at = args.phone === undefined ? DOWNLOADS : str(args, 'phone'), session = { key: 'android files', label: 'Allow copying to and from the phone in this thread' }
       phonePath(`${at}x`)
@@ -251,10 +259,12 @@ export function androidTools(phone: Phone, sight: () => Sight, shell: boolean, w
         return { text: `Copied to ${await phone.put(abs, at, ctx.signal)}.` }
       }
       if (what !== 'get') throw new Error('do must be put or get.')
-      const { abs, rel } = await authorizeWrite(ctx, str(args, 'file'), `From the phone: ${at}`)
-      await ctx.approve('Copy a file from Android', `${at}\nto ${rel}`, { session })
-      await phone.start(); await mkdir(path.dirname(abs), { recursive: true }); await phone.fetch(at, abs, ctx.signal)
-      return { text: `Copied to ${rel}.` }
+      const { from, to } = wanted(str(args, 'file'), args.phone === undefined ? undefined : at)
+      phonePath(from)
+      const { abs, rel } = await authorizeWrite(ctx, to, `From the phone: ${from}`)
+      await ctx.approve('Copy a file from Android', `${from}\nto ${rel}`, { session })
+      await phone.start(); await mkdir(path.dirname(abs), { recursive: true }); await phone.fetch(from, abs, ctx.signal)
+      return { text: `Copied ${from} to ${rel}.` }
     },
   })
   if (shell) tools.push({

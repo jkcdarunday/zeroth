@@ -7,7 +7,7 @@ import { expect, it } from 'vitest'
 import { frames, moreArgs, phonePath, placeOf } from '../src/core/android/phone'
 import { describe as list, type Look } from '../src/core/android/screen'
 import { licenceIn, partsOf } from '../src/core/android/sdk'
-import { androidTools } from '../src/core/android/tools'
+import { androidTools, wanted } from '../src/core/android/tools'
 import { processorsOf, unzip } from '../src/core/android/zip'
 import type { AndroidFrame } from '../src/shared/android'
 
@@ -98,4 +98,11 @@ it('taps only what the model was shown, also when the screen has changed since',
   // It is gone.
   buttons = [button('Something else', 100)]
   await expect(run('android_tap', { ref: 1 })).rejects.toThrow('The screen has changed'); expect(taps).toHaveLength(2)
+})
+it('copies the file that is meant from the phone, not the folder it is in', () => {
+  expect(wanted('qr.png')).toEqual({ from: '/sdcard/Download/qr.png', to: 'qr.png' })
+  expect(wanted('/sdcard/qr.png')).toEqual({ from: '/sdcard/qr.png', to: 'qr.png' })
+  expect(wanted('shots/a.png', '/sdcard/DCIM/')).toEqual({ from: '/sdcard/DCIM/a.png', to: 'shots/a.png' })
+  expect(wanted('b.png', '/sdcard/a.png')).toEqual({ from: '/sdcard/a.png', to: 'b.png' })
+  expect(wanted('all/', '/sdcard/DCIM/')).toEqual({ from: '/sdcard/DCIM/', to: 'all/' })
 })
