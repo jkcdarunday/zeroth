@@ -164,6 +164,14 @@ export function App() {
 
   useEffect(() => { const again = () => { if (state) loadModels(state.settings) }; const page = (e: Event) => { setSettingsOpen(false); leave(); setModelsAt((e as CustomEvent<string | undefined>).detail); setPlace('models') }; const phone = () => openSettings('android'); window.addEventListener(ANDROID_OPTIONS, phone); window.addEventListener(LOOK_AGAIN, again); window.addEventListener(MANAGE, page); return () => { window.removeEventListener(ANDROID_OPTIONS, phone); window.removeEventListener(LOOK_AGAIN, again); window.removeEventListener(MANAGE, page) } }, [state?.settings, loadModels])
 
+  // Servers are often started with another model while Zeroth is open.
+  const looked = useRef(0)
+  useEffect(() => {
+    const back = () => { if (Date.now() - looked.current > 15_000) { looked.current = Date.now(); window.dispatchEvent(new Event(LOOK_AGAIN)) } }
+    window.addEventListener('focus', back)
+    return () => window.removeEventListener('focus', back)
+  }, [])
+
   const [openTabs, setOpenTabs] = useState<string[]>(() => saved('tabs', []))
   useEffect(() => { localStorage.setItem('tabs', JSON.stringify(openTabs)) }, [openTabs])
   const [sidebar, setSidebar] = useState(() => saved('sidebar', true))
@@ -257,6 +265,7 @@ export function App() {
         case 'resync': api.getState().then((s) => { setState(s); setApprovals(s.approvals); loadModels(s.settings); setError(undefined); if (current.current) return openThread(current.current) }).catch(fail); break
         case 'hosts': setState((s) => s && { ...s, hosts: e.hosts }); break
         case 'models': window.dispatchEvent(new Event(LOOK_AGAIN)); break
+        case 'model-changed': if (current.current && e.threads.includes(current.current)) setNotice(`The server now runs ${e.model}, so this thread uses it.`); break
         case 'editors': setState((s) => s && { ...s, editors: e.editors }); break
         case 'attach': if (composer.current) composer.current.attachText(e.name, e.text); else fail(new Error('Open a thread first, then add the selection again.')); break
         case 'open-thread': openThread(e.threadId).catch(fail); break

@@ -701,7 +701,17 @@ export class Engine {
   async listModels(providerId: string): Promise<ModelInfo[]> {
     const models = await this.provider({ providerId, model: '' }).api.listModels()
     this.models.set(providerId, models)
+    if (models.length === 1 && models[0]!.only) this.follow({ providerId, model: models[0]!.id })
     return models
+  }
+  /** Somebody started the server with another model. It answers for the old name too, so only the names here are wrong. */
+  private follow(now: ModelRef) {
+    const old = (m?: ModelRef) => m?.providerId === now.providerId && m.model !== now.model
+    const threads = [...this.threads.values()].filter((t) => old(t.model))
+    // Not saved for this alone: that would write every thread, and it is found again after a restart.
+    for (const t of threads) { t.model = { ...now }; this.emit({ type: 'thread-patch', threadId: t.id, patch: { model: t.model } }) }
+    if (threads.length) this.emit({ type: 'model-changed', threads: threads.map((t) => t.id), model: now.model })
+    if (old(this.settings.defaultModel)) { this.settings.defaultModel = { ...now }; this.deps.onSettings?.() }
   }
 
   async modelInfo(ref: ModelRef): Promise<ModelInfo | undefined> {

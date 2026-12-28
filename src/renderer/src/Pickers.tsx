@@ -51,7 +51,7 @@ export function ModelPicker({ thread, models, onPick }: { thread: Thread; models
       ...(isRemote || inEditor ? [] : ['-' as const, ...(all.length && !servers.some((s) => s.kind === 'qvac') ? [{ label: 'Run models with QVAC', note: 'Inside Zeroth, without a server', icon: <Box />, run: () => manageModels() }] : []), { label: 'Manage models', icon: <Box />, run: () => manageModels() }]),
     ]
   }
-  return <MenuButton className="flat model" label="Model" title={thread.model?.model ?? 'Pick a model'} search={all.length > 6 ? 'Find a model' : undefined} items={items}><span translate="no">{thread.model ? chosen?.info.name ?? short(thread.model.model) : 'Pick a model'}</span><ChevronDown /></MenuButton>
+  return <MenuButton className="flat model" label="Model" onOpen={() => window.dispatchEvent(new Event(LOOK_AGAIN))} title={thread.model?.model ?? 'Pick a model'} search={all.length > 6 ? 'Find a model' : undefined} items={items}><span translate="no">{thread.model ? chosen?.info.name ?? short(thread.model.model) : 'Pick a model'}</span><ChevronDown /></MenuButton>
 }
 
 export function EffortPicker({ thread, onPick }: { thread: Thread; onPick(e: ReasoningEffort): void }) {

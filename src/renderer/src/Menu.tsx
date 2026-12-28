@@ -90,7 +90,7 @@ function SubMenu({ entry, onClose, onBack }: { entry: MenuItem; onClose(): void;
 }
 
 /** A button that opens a menu. */
-export function MenuButton({ items, label, search, above, className, title, children }: { items: () => MenuEntry[]; label: string; search?: string; above?: boolean; className?: string; title?: string; children: ReactNode }) {
+export function MenuButton({ items, label, search, above, className, title, onOpen, children }: { items: () => MenuEntry[]; label: string; onOpen?(): void; search?: string; above?: boolean; className?: string; title?: string; children: ReactNode }) {
   const [open, setOpen] = useState(false), button = useRef<HTMLButtonElement>(null)
-  return <><button ref={button} type="button" className={`${className ?? ''} ${open ? 'pressed' : ''}`} aria-label={label} title={title} aria-haspopup="menu" aria-expanded={open} onClick={(e) => { e.stopPropagation(); setOpen(!open) }}>{children}</button>{open && <Menu items={items()} at={button.current!} label={label} search={search} above={above} onClose={() => setOpen(false)} />}</>
+  return <><button ref={button} type="button" className={`${className ?? ''} ${open ? 'pressed' : ''}`} aria-label={label} title={title} aria-haspopup="menu" aria-expanded={open} onClick={(e) => { e.stopPropagation(); if (!open) onOpen?.(); setOpen(!open) }}>{children}</button>{open && <Menu items={items()} at={button.current!} label={label} search={search} above={above} onClose={() => setOpen(false)} />}</>
 }

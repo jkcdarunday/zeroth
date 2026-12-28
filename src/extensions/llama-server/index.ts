@@ -45,7 +45,7 @@ const extension: ProviderExtension = {
       concurrency: Math.max(1, Number(options.parallel) || 1),
       async listModels(signal) {
         const { data } = await host.getJson<{
-          data: { id: string; meta?: { n_ctx?: number } | null; architecture?: { input_modalities?: string[] } }[]
+          data: { id: string; status?: unknown; meta?: { n_ctx?: number } | null; architecture?: { input_modalities?: string[] } }[]
         }>(`${baseUrl}/v1/models`, { headers, signal })
         const props = await host.getJson<{
           default_generation_settings?: { n_ctx?: number; params?: Record<string, unknown> }
@@ -60,6 +60,8 @@ const extension: ProviderExtension = {
           audio: own?.modalities?.audio ?? m.architecture?.input_modalities?.includes('audio'),
           video: own?.modalities?.video ?? m.architecture?.input_modalities?.includes('video'),
           tools: true,
+          // A router reports a status for each model, and does look at the name.
+          ...(own && !m.status && { only: true }),
           sampling: usual(own?.default_generation_settings?.params),
         }))
       },

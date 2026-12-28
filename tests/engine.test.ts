@@ -194,6 +194,21 @@ it('says once after an update that notes about tools may be outdated', async () 
   expect(t.messages.find((m) => m.text === 'more')!.context).toContain('may be outdated')
 })
 
+it('names the model that a server with a single one really runs', async () => {
+  let has = [{ id: 'old', only: true }]
+  registry.register({ apiVersion: 1, id: 'single', name: 'single', options: [], create: () => ({ listModels: async () => has, async *chat() { yield { type: 'finish', reason: 'stop' } } }) })
+  engine.settings.providers.push({ id: 's', kind: 'single', name: 's', options: {} } as never)
+  const mine = await engine.createThread(workspace), other = await engine.createThread(workspace), at = other.model
+  engine.updateThread(mine.id, { model: { providerId: 's', model: 'old' } }); engine.settings.defaultModel = { providerId: 's', model: 'old' }
+  has = [{ id: 'new', only: true }]
+  await engine.listModels('s')
+  expect(engine.getThread(mine.id).model!.model).toBe('new'); expect(engine.settings.defaultModel.model).toBe('new'); expect(engine.getThread(other.id).model).toEqual(at)
+  expect(events).toContainEqual({ type: 'model-changed', threads: [mine.id], model: 'new' })
+  has = [{ id: 'a', only: false }]
+  await engine.listModels('s')
+  expect(engine.getThread(mine.id).model!.model).toBe('new')
+})
+
 it('restores threads after a restart', async () => {
   script = ['answer']
   const { t, done } = await run('persist me')

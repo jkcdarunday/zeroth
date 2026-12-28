@@ -51,6 +51,8 @@ export interface ModelInfo {
   audio?: boolean
   video?: boolean
   tools?: boolean
+  /** The server answers with this one, whatever model is asked for. */
+  only?: boolean
   /** What to use until the user says otherwise, where the whole window would be too much for most computers. */
   usualContext?: number
   /** What the server uses when a request does not say. */
@@ -696,6 +698,8 @@ export type EngineEvent =
   | { type: 'approval'; request: ApprovalRequest }
   | { type: 'approval-resolved'; id: string }
   | { type: 'error'; threadId: string; message: string }
+  /** The server runs another model than these threads name, so they name that one now. */
+  | { type: 'model-changed'; threads: string[]; model: string }
   | { type: 'browser'; threadId: string; state: BrowserState }
   | { type: 'browser-activity'; threadId: string }
   | { type: 'ssh-ask'; id: string; host: string; prompt: string }
