@@ -45,7 +45,7 @@ import { findImports, takeImports } from './importer'
 import { Languages } from './languages'
 import { Memories, redact } from './memories'
 import { Recaps } from './recaps'
-import { installExtension, shippedExtensions } from './providers/install'
+import { installExtension, renewExtensions, shippedExtensions } from './providers/install'
 import { findServers, serverAt } from './findServers'
 import { newestLlama } from './llamaCpp'
 import { Models } from './models'
@@ -125,6 +125,7 @@ export async function createHost(data: string, ui: HostUi): Promise<Host> {
   })
   for (const ext of ui.extensions ?? builtinExtensions) registry.register(ext)
   const extensionsDir = path.join(data, 'extensions')
+  if (ui.shipped) await renewExtensions(ui.shipped, extensionsDir)
   await registry.loadExternal(extensionsDir, settings.enabledExtensions)
   /** Last reverted patch per thread, so a wrong click can be taken back. */
   const reverted = new Map<string, string>()

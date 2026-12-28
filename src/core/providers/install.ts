@@ -34,6 +34,19 @@ export async function prune(dir: string, own = `${process.platform}-${process.ar
   }
 }
 
+/** An installed extension is a copy, which a new version of the app leaves as it was. Its own files are renewed where it needs the same packages as before. */
+export async function renewExtensions(from: string, to: string): Promise<void> {
+  for (const { id } of await shippedExtensions(from)) {
+    const here = path.join(from, id), there = path.join(to, id), same = async (f: string) => (await readFile(path.join(here, f), 'utf8')) === (await readFile(path.join(there, f), 'utf8'))
+    try {
+      if (await same('zeroth.json') || !(await same('package-lock.json')) || !(await same('package.json'))) continue
+      // The manifest comes last, so that a renewal that broke off is done again.
+      const files = (await readdir(here, { withFileTypes: true })).filter((f) => f.isFile()).map((f) => f.name).sort((a, b) => Number(a === 'zeroth.json') - Number(b === 'zeroth.json'))
+      for (const f of files) { await writeFile(path.join(there, `${f}.new`), await readFile(path.join(here, f))); await rename(path.join(there, `${f}.new`), path.join(there, f)) }
+    } catch (e) { if ((e as NodeJS.ErrnoException).code !== 'ENOENT') console.error(`extension ${id}: could not be renewed`, e) }
+  }
+}
+
 /** Built up next to its place, so that a failure leaves nothing half done. */
 export async function installExtension(from: string, to: string, id: string, signal?: AbortSignal) {
   const temp = path.join(to, `.${id}.new`), place = path.join(to, id)

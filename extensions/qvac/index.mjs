@@ -87,6 +87,7 @@ export default {
     { key: 'model', label: 'Model', type: 'text', placeholder: 'A GGUF file, an address, or a QVAC model name; several with commas', choices: MODELS.map(([value, label]) => ({ value, label })) },
     { key: 'projection', label: 'Image part of the model (mmproj)', type: 'text', placeholder: 'Only needed for files of your own' },
     { key: 'context', label: 'Context size (tokens)', type: 'number', default: 32768 },
+    { key: 'idle', label: 'Free the memory after', type: 'number', default: 15, note: 'Minutes without a request; 0 is never' },
     { key: 'cache', label: 'Keep read conversations on disk, for faster answers', type: 'boolean', default: true },
   ],
 
@@ -115,7 +116,12 @@ export default {
       }) }
       return mine
     }
+    /** Requests under way, and the clock that runs while there are none. */
+    let working = 0, clock
+    const minutes = Number(options.idle ?? 15)
+    const rest = () => { clearTimeout(clock); if (minutes > 0 && !working && held) { clock = setTimeout(() => { if (!working) void drop() }, minutes * 60_000); clock.unref?.() } }
     const drop = async () => {
+      clearTimeout(clock)
       const id = await held?.loading.catch(() => undefined)
       held = undefined
       if (!id) return
@@ -181,7 +187,7 @@ export default {
         const { here, bytes, title, about, quant } = await info(name)
         return { id: path.basename(name), name: title, about, bytes: bytes || undefined, context: ctxSize, vision: !!eyes(name), state: held?.name === name ? held.id ? 'loaded' : 'loading' : 'stored', note: here || !bytes ? quant : 'not downloaded yet', removable: here }
       })),
-      async load(id, { signal } = {}) { for await (const _ of ready(id, signal ?? new AbortController().signal)); known.clear() },
+      async load(id, { signal } = {}) { working++; try { for await (const _ of ready(id, signal ?? new AbortController().signal)); known.clear() } finally { working--; rest() } },
       unload: drop,
       async remove(id) {
         const name = names.find((n) => path.basename(n) === id), sdk = await qvac(), rest = names.filter((n) => n !== name)
@@ -229,12 +235,13 @@ export default {
       },
 
       async *chat(req, signal) {
+        working++; clearTimeout(clock)
         try { yield* this.answer(req, signal) } catch (e) {
           // Refused before anything was written, so asking again is safe.
           if (!/reasoning_effort is unsupported/.test(e?.message) || plain.has(req.model)) throw e
           plain.add(req.model)
           yield* this.answer(req, signal)
-        }
+        } finally { working--; rest() }
       },
 
       async *answer(req, signal) {
