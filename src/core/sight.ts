@@ -14,6 +14,8 @@ export function fit(width: number, height: number, s: Sight): Shown {
   const scale = Math.min(1, (s.points === 'square' ? SIDE : s.width) / width, (s.points === 'square' ? SIDE : s.height) / height)
   return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)), ...(s.points === 'square' && { side: SIDE }) }
 }
+/** For the user, who is shown the picture without the frame. */
+export const partOf = ({ width, height, side }: Shown) => (side && (width < side || height < side) ? { part: { width, height, side } } : {})
 /** What the model is told along with the picture. The words were measured with Qwen 4. */
 export const hint = (p: Shown, s: Sight) => (s.points === 'norm1000' ? 'x and y are normalized to 0-1000, from the top left.' : `The picture is ${p.side ?? p.width}x${p.side ?? p.height}; x and y are pixels of it.`)
 /** Where a point of the model lies, as shares of what was shown. */

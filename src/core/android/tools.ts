@@ -1,5 +1,5 @@
 import type { AndroidHand } from '../../shared/android'
-import { type Shown, type Sight, fit, hint, shareOf } from '../sight'
+import { type Shown, type Sight, fit, hint, partOf, shareOf } from '../sight'
 import { locate } from '../tools/paths'
 import { authorizeWrite, readable } from '../tools/workspace'
 import { mkdir } from 'node:fs/promises'
@@ -71,7 +71,7 @@ export function androidTools(phone: Phone, sight: () => Sight, shell: boolean, w
     if (!picture) return { text: head + text }
     const g = sight(), into = fit(size.width, size.height, g), shot = await phone.ask<{ base64: string }>('shot', { quality: 85, ...into }, ctx.signal)
     shown = { ...into, of: size }
-    return { text: `${head}${hint(into, g)}\n${text}`, images: [{ mime: 'image/jpeg', base64: shot.base64 }] }
+    return { text: `${head}${hint(into, g)}\n${text}`, images: [{ mime: 'image/jpeg', base64: shot.base64, ...partOf(into) }] }
   }
   /** Whether the user had to be asked, which takes time in which the screen can change. */
   const allow = async (ctx: ToolContext, app: string | undefined, what: string): Promise<boolean> => {

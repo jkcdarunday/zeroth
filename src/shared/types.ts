@@ -63,7 +63,7 @@ export interface ModelSettings extends Sampling { contextWindow?: number; /** Wh
 export interface ModelRef { providerId: string; model: string }
 
 /** A picture, or a recording or film for models that take those. */
-export interface ImageData { mime: string; base64: string; name?: string }
+export interface ImageData { mime: string; base64: string; name?: string; /** What it shows, from the top left, when the rest is only there to make it a square for the model. */ part?: { width: number; height: number; side: number } }
 export interface ToolCall { id: string; name: string; args: Record<string, unknown>; parseError?: string; /** Came through use_tool, see tools/light.ts. */ via?: true }
 
 export type Role = 'user' | 'assistant' | 'tool'

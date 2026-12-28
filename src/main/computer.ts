@@ -2,7 +2,7 @@ import { desktopCapturer, nativeImage, screen } from 'electron'
 import { type Tool, type ToolContext, type ToolResult, optNum, str } from '../core/tools/types'
 import type { ImageData } from '../shared/types'
 import { locate } from '../core/tools/paths'
-import { type Shown, type Sight, fit, hint, shareOf } from '../core/sight'
+import { type Shown, type Sight, fit, hint, partOf, shareOf } from '../core/sight'
 import { framed } from './framed'
 import { programs } from './programs'
 import type { Box, Button, Desktop, Direction, Win } from './desktop'
@@ -100,7 +100,7 @@ export function computerTools(desk: Desktop, sight: () => Sight, watch: Watcher,
     const told = `${closeUp ? 'The picture shows only one window. ' : ''}${hint(shown, s)}`
     const at = last && { x: (last.x - of.x) / of.width, y: (last.y - of.y) / of.height }
     watch.seen({ mime: 'image/jpeg', base64: plain.toJPEG(70).toString('base64') }, near ? `${near.app}: ${near.title}` : current ? `${current.app}: ${current.title}` : '', at && at.x >= 0 && at.x <= 1 && at.y >= 0 && at.y <= 1 ? at : undefined)
-    return { text: `${note}${told}\nWindows, topmost first:\n${list.join('\n') || '(none)'}`, images: [{ mime: 'image/png', base64: image.toPNG().toString('base64') }] }
+    return { text: `${note}${told}\nWindows, topmost first:\n${list.join('\n') || '(none)'}`, images: [{ mime: 'image/png', base64: image.toPNG().toString('base64'), ...partOf(shown) }] }
   }
   const point = (args: Record<string, unknown>, kx = 'x', ky = 'y') => {
     const x = optNum(args, kx), y = optNum(args, ky)

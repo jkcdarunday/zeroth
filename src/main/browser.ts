@@ -1,6 +1,6 @@
 import { setTimeout as sleep } from 'node:timers/promises'
 import { type Certificate, type ContextMenuParams, type DownloadItem, nativeImage, session } from 'electron'
-import { type Shown, type Sight, USUAL, fit, shareOf } from '../core/sight'
+import { type Shown, type Sight, USUAL, fit, partOf, shareOf } from '../core/sight'
 import { framed } from './framed'
 import type { ImageData, PageDialog, PageView, Rect, SiteRight, SiteRule, SiteTool } from '../shared/types'
 import { type PageDriver, type PageEvents, isWeb } from './driver'
@@ -538,7 +538,7 @@ export class AgentBrowser {
       const shown = fit(page.w, page.h, sight ?? { points: 'pixel', ...USUAL })
       if (sight) this.shown = { ...shown, page }
       const image = framed(nativeImage.createFromBuffer(Buffer.from(data, 'base64')), shown)
-      return { image: { mime: 'image/jpeg', base64: image.toJPEG(85).toString('base64') }, shown }
+      return { image: { mime: 'image/jpeg', base64: image.toJPEG(85).toString('base64'), ...partOf(shown) }, shown }
     } finally {
       if (this.cursorOn) await this.page('overlay(true)').catch(() => {})
     }

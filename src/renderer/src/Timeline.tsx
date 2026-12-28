@@ -11,7 +11,7 @@ import { Diagram, PageBlock } from './Blocks'
 import { escape, langName, langOf, paint, paintLines } from './code'
 import { Made, madeIn } from './Made'
 import { MenuButton } from './Menu'
-import { pictureOf, view as viewPictures } from './Viewer'
+import { cut, pictureOf, view as viewPictures } from './Viewer'
 import { LookContext } from './look'
 import { type AppActions, McpApp } from './McpApp'
 
@@ -422,7 +422,7 @@ const ToolRow = memo(({ call, result, image, child, childRunning, onOpenThread, 
       {result?.review && <small className="reviewed" title="The model judged this action, because the thread is set to approve for you">Approved for you: {result.review}</small>}
       {child && <button className="card" onClick={() => onOpenThread(child.id)}><span className={`dot ${childRunning ? 'running' : ''}`} />{childRunning ? 'Watch the subagent' : 'See what the subagent did'}</button>}
       {call.name === 'present_plan' && result && <button className="card" onClick={onShowPlan}>Read the plan</button>}
-      {shots?.map((s, i) => <button key={i} className="shot" title="Look at it closely" onClick={() => viewPictures(shots.map((x) => pictureOf(x, file || summarize(call))), i)}><img src={`data:${s.mime};base64,${s.base64}`} alt="What the model saw" /></button>)}
+      {shots?.map((s, i) => <button key={i} className="shot" title="Look at it closely" onClick={() => viewPictures(shots.map((x) => pictureOf(x, file || summarize(call))), i)}><img src={`data:${s.mime};base64,${s.base64}`} style={cut(s.part)} alt="What the model saw" /></button>)}
       {tail && <pre className="output">{tail.length > look.outputLines && `… ${tail.length - look.outputLines} more\n`}{covered(tail.slice(-look.outputLines).join('\n'))}</pre>}
       {open && <pre>{call.name === 'edit_file' ? <Diff lang={langOf(file)} text={covered(`${prefix(call.args.old_text, '-')}\n${prefix(call.args.new_text, '+')}`)} /> : call.name === 'write_file' ? <Diff lang={langOf(file)} text={covered(prefix(call.args.content, '+'))} /> : covered(JSON.stringify(call.args, null, 2))}{result ? `\n\n${covered(result.text)}` : ''}</pre>}
     </div>
