@@ -19,7 +19,7 @@ export const defaults = (ext?: ExtensionInfo) => Object.fromEntries((ext?.option
 export function Models({ draft, set, state, models, onReload }: PageProps & { state: AppState; models: ModelsByProvider; onReload(): void }) {
   const { extensions, extensionsDir } = state
   const [open, setOpen] = useState<string>(), [busy, setBusy] = useState<string>(), [said, setSaid] = useState<string>()
-  const pack = (id: string, what: 'install' | 'remove') => { setBusy(id); setSaid(undefined); void api.changeExtension(id, what).then(() => setSaid(what === 'install' ? 'It is ready, and is listed under Servers.' : undefined), (e: Error) => setSaid(e.message)).finally(() => setBusy(undefined)) }
+  const pack = (id: string, what: 'install' | 'remove') => { setBusy(id); setSaid(undefined); void api.changeExtension(id, what).then(() => setSaid(what === 'install' ? 'It is ready, and is listed under Servers. Get a model for it under Manage models.' : undefined), (e: Error) => setSaid(e.message)).finally(() => setBusy(undefined)) }
   const change = (id: string, p: Partial<ProviderConfig>) => set({ providers: draft.providers.map((x) => (x.id === id ? { ...x, ...p } : x)) })
   const usable = extensions.filter((e) => e.enabled && !e.error), external = extensions.filter((e) => e.source === 'external')
   const now = draft.providers.find((p) => p.id === open)
@@ -44,7 +44,7 @@ export function Models({ draft, set, state, models, onReload }: PageProps & { st
       </Section>
       <Section title="Provider extensions" note={<>Extensions connect other runtimes. An enabled one can do anything you can on this computer, so only enable ones you trust. Switching one on or off here applies after a restart. Others can be put in the folder <code>{extensionsDir}</code></>}>
         {!external.length && !state.shipped.length && <small className="nothing">None there.</small>}
-        {state.shipped.filter((s) => !external.some((e) => e.id === s.id)).map((s) => <Row key={s.id} label={s.name} note={s.description}><button type="button" disabled={!!busy} onClick={() => pack(s.id, 'install')}>{busy === s.id ? 'Installing…' : s.size ? `Install (${s.size})` : 'Install'}</button></Row>)}
+        {state.shipped.filter((s) => s.runs && !external.some((e) => e.id === s.id)).map((s) => <Row key={s.id} label={s.name} note={s.description}><button type="button" disabled={!!busy} onClick={() => pack(s.id, 'install')}>{busy === s.id ? 'Installing…' : s.size ? `Install (${s.size})` : 'Install'}</button></Row>)}
         {external.map((e) => <Row key={e.id} label={`${e.name} ${e.version ?? ''}`} bad={!!e.error} note={e.error ? `Failed to load: ${e.error}` : e.description}>{state.shipped.some((s) => s.id === e.id) && <button type="button" disabled={!!busy} onClick={() => { if (confirm(`Remove ${e.name}? Models that it downloaded stay on this computer.`)) pack(e.id, 'remove') }}>{busy === e.id ? 'Working…' : 'Remove'}</button>}<Switch on={draft.enabledExtensions.includes(e.id)} onChange={(on) => set({ enabledExtensions: on ? [...draft.enabledExtensions, e.id] : draft.enabledExtensions.filter((i) => i !== e.id) })} /></Row>)}
         {said && <small role="status">{said}</small>}
       </Section>

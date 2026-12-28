@@ -83,7 +83,8 @@ export default {
   id: 'qvac',
   name: 'QVAC',
   options: [
-    { key: 'model', label: 'Model', type: 'text', default: 'QWEN3_600M_INST_Q4', placeholder: 'A GGUF file, an address, or a QVAC model name; several with commas', choices: MODELS.map(([value, label]) => ({ value, label })) },
+    // Without a usual one, since that would look ready to use before it is downloaded.
+    { key: 'model', label: 'Model', type: 'text', placeholder: 'A GGUF file, an address, or a QVAC model name; several with commas', choices: MODELS.map(([value, label]) => ({ value, label })) },
     { key: 'projection', label: 'Image part of the model (mmproj)', type: 'text', placeholder: 'Only needed for files of your own' },
     { key: 'context', label: 'Context size (tokens)', type: 'number', default: 32768 },
     { key: 'cache', label: 'Keep read conversations on disk, for faster answers', type: 'boolean', default: true },

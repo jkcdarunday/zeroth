@@ -58,7 +58,7 @@ it('installs an extension that comes along, and keeps the old one when that fail
   await mkdir(path.join(from, 'echo'), { recursive: true })
   await writeFile(path.join(from, 'echo', 'zeroth.json'), JSON.stringify({ id: 'echo', name: 'Echo', version: '1.0.0', apiVersion: 1, main: 'index.mjs', size: '1 KB' }))
   await writeFile(path.join(from, 'echo', 'index.mjs'), code('echo'))
-  expect(await shippedExtensions(from)).toEqual([{ id: 'echo', name: 'Echo', size: '1 KB', description: undefined }])
+  expect(await shippedExtensions(from)).toEqual([{ id: 'echo', name: 'Echo', size: '1 KB', description: undefined, runs: true }])
   await installExtension(from, to, 'echo')
   const r = new ProviderRegistry()
   await r.loadExternal(to, []); expect(r.list()).toMatchObject([{ id: 'echo', enabled: false }])

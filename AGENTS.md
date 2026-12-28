@@ -73,6 +73,7 @@ same address inside the container.
 - `native` helpers: desktop and command runner with sandbox for Windows in C, built by `scripts/native.sh`; desktop for macOS in Objective-C, built on a Mac by `scripts/mac.sh`; `android/Helper.java` runs in the phone
 - `src/main` window, IPC, `computer.ts` (desktop use; `desktopX11.ts`, `desktopKde.ts` with `dbus.ts`, `desktopSway.ts`, `desktopWindows.ts` and `desktopMac.ts` with `desktopHelper.ts`), browser (`browser.ts`, `browserTools.ts`, `pageScript.ts`; pages through `driver.ts` or `chrome.ts`), `recorder.ts`,
   `extensions.ts`, `passwordTools.ts`, `computerHistory.ts`, `updates.ts`
+- `src/renderer/src/RunHere.tsx` leads from no server to a first model, QVAC first; `ModelParts.tsx` what it shares with the Models page
 - `src/renderer/src/Place.tsx` full pages next to the sidebar; use it for new places instead of a dialog
 - `src/renderer` React UI; also served to phones, where `webBridge.ts` stands in for IPC and `isRemote` is true
 - `tests` vitest; the engine is tested with a scripted fake provider

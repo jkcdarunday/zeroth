@@ -55,9 +55,9 @@ What the core relies on:
 
 `extensions/qvac` is a full example of an external one. It runs models inside Zeroth through `@qvac/sdk`, without a server.
 
-Settings, Model providers, "Provider extensions" has a button that installs it (about 750 MB) and adds it to the servers. Pick a
-model there from the list, or write a file, an address or another name from QVAC's list; several with commas. The first use of a
-model downloads it. Models with `MULTIMODAL` in their name get their image part by themselves.
+The welcome page and the Models page suggest it and install it (about 750 MB), as does Settings, Model providers, "Provider
+extensions". Get models for it on the Models page. In the settings of the server you can also write a file, an address or another name from
+QVAC's list; several with commas. The first use of such a model downloads it. Models with `MULTIMODAL` in their name get their image part by themselves.
 
 An extension that comes with Zeroth gets such a button when it has a folder in `extensions` with `zeroth.json` (`size` is shown
-on the button, `needs` names packages that must be there afterwards) and a `package-lock.json`.
+on the button, `needs` names packages that must be there afterwards, `systems` the computers it runs on, such as `linux-x64`) and a `package-lock.json`.

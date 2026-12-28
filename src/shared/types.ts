@@ -32,7 +32,7 @@ export interface ExtensionInfo {
 }
 
 /** An extension that comes with Zeroth and gets its packages when the user wants it. */
-export interface ShippedExtension { id: string; name: string; description?: string; size?: string }
+export interface ShippedExtension { id: string; name: string; description?: string; size?: string; /** There is a build for this computer. */ runs: boolean }
 
 /** How a model expresses points in an image: real pixels, or a 0-1000 grid. */
 /** How a model says where in a picture something is. In a square of 1000 by 1000 both ways are the same. */

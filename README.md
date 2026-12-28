@@ -8,7 +8,7 @@
 
 Zeroth gives a local model a project to work in, a browser, an Android phone and a terminal. You watch what it does, step in when you like, and decide what it may touch.
 
-Works with **llama.cpp**, **Ollama**, **[QVAC](https://github.com/tetherto/qvac)** and any server with the OpenAI interface.
+Works with **[QVAC](https://github.com/tetherto/qvac)**, **llama.cpp**, **Ollama** and any server with the OpenAI interface.
 
 [Install](#install) · [First steps](#first-steps) · [What it does](#what-it-does) · [Safety](#safety) · [Docs](#docs) · [Build it](#build-it-yourself)
 
@@ -79,8 +79,8 @@ Zeroth looks for new versions once a day and asks before it fetches one. If your
 
 ## First steps
 
-1. **Have a model.** Zeroth finds a running [llama-server](https://github.com/ggml-org/llama.cpp), [Ollama](https://ollama.com), LM Studio, vLLM or similar by itself. If you have none, it can fetch llama.cpp and a model that fits your computer: **Models** in the side bar.
-   With [QVAC](https://qvac.tether.io), models run inside Zeroth, without a server: **Settings → Model providers → Provider extensions**, install it (about 750 MB), then pick a model on the Models page.
+1. **Have a model.** With [QVAC](https://qvac.tether.io), models run inside Zeroth, without a server. The welcome page installs it (about 750 MB) and suggests models that fit your computer; later you find both under **Models**.
+   Zeroth also finds a running [llama-server](https://github.com/ggml-org/llama.cpp), [Ollama](https://ollama.com), LM Studio, vLLM or similar by itself. If you have none, it can fetch llama.cpp too.
 2. **Open a folder** as a project, or just start a chat.
 3. **Ask for something**, for example:
    - "Find out why the tests fail, and fix it."

@@ -389,20 +389,26 @@ export async function createHost(data: string, ui: HostUi): Promise<Host> {
     },
     changeExtension: async (id, what) => {
       if (managed.enabledExtensions) throw new Error('An administrator decides which extensions are used here.')
-      if (!ui.shipped || !(await shippedExtensions(ui.shipped)).some((x) => x.id === id)) throw new Error(`"${id}" does not come with Zeroth.`)
+      const it = ui.shipped ? (await shippedExtensions(ui.shipped)).find((x) => x.id === id) : undefined
+      if (!it) throw new Error(`"${id}" does not come with Zeroth.`)
+      if (what === 'install' && !it.runs) throw new Error(`${it.name} does not run on this kind of computer.`)
       if (changing) throw new Error('Another extension is being changed.')
       changing = true
-      try {
-        if (what === 'install') await installExtension(ui.shipped, extensionsDir, id)
-        else { await registry.forget(id); await rm(path.join(extensionsDir, id), { recursive: true, force: true }) }
+      const take = async () => {
+        if (what === 'install') await registry.loadExternal(extensionsDir, [...engine.settings.enabledExtensions, id])
+        // Read only now, as an installation takes minutes in which settings may change.
         const s = engine.settings, others = s.enabledExtensions.filter((x) => x !== id)
         const next = { ...s, enabledExtensions: what === 'install' ? [...others, id] : others }
-        if (what === 'install') await registry.loadExternal(extensionsDir, next.enabledExtensions)
         const ext = registry.list().find((x) => x.id === id)
-        if (what === 'install' && !s.providers.some((p) => p.kind === id)) next.providers = [...s.providers, { id: `p${Date.now().toString(36)}`, name: ext?.name ?? id, kind: id, options: Object.fromEntries((ext?.options ?? []).flatMap((o) => (o.default === undefined ? [] : [[o.key, o.default]]))) }]
+        // In front, as it was chosen just now: new threads take the first server that has a model.
+        if (what === 'install' && !s.providers.some((p) => p.kind === id)) next.providers = [{ id: `p${Date.now().toString(36)}`, name: ext?.name ?? id, kind: id, options: Object.fromEntries((ext?.options ?? []).flatMap((o) => (o.default === undefined ? [] : [[o.key, o.default]]))) }, ...s.providers]
         if (what === 'remove') next.providers = s.providers.filter((p) => p.kind !== id)
         await api.saveSettings(next)
         emit({ type: 'resync' })
+      }
+      try {
+        if (what === 'install') await models.extension(id, it.name, async (signal) => { await installExtension(ui.shipped!, extensionsDir, id, signal); await take() })
+        else { await registry.forget(id); await rm(path.join(extensionsDir, id), { recursive: true, force: true }); await take() }
       } finally { changing = false }
     },
     modelsState: () => models.state(),

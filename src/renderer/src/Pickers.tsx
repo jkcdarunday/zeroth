@@ -43,11 +43,11 @@ export function ModelPicker({ thread, models, onPick }: { thread: Thread; models
     const last = all.length > 6 ? recent().flatMap((k) => all.filter((m) => key(m) === k)) : []
     const away = servers.filter(({ id }) => models[id] && !models[id].models.length)
     return [
+      ...(all.length || isRemote || inEditor ? [] : [{ label: 'Let Zeroth run models', note: 'With QVAC or llama.cpp, without a server', icon: <Box />, run: () => manageModels() }, '-' as const]),
       ...(last.length ? [{ title: 'Used last' }, ...last.map(entry(true))] : []),
       ...servers.filter(({ id }) => models[id]?.models.length).flatMap(({ id, name }): MenuEntry[] => [{ title: name, own: true }, ...all.filter((m) => m.providerId === id).map(entry())]),
       ...(away.length ? [all.length > 0 && '-' as const, { title: 'Not available' }, ...away.map(({ id, name }): MenuEntry => ({ label: name, own: true, off: true, on: !chosen && thread.model?.providerId === id, note: models[id]!.error?.slice(0, 120) ?? 'No models' })),
         { label: 'Look again', icon: <RefreshCw />, run: () => window.dispatchEvent(new Event(LOOK_AGAIN)) }] : []),
-      ...(all.length || away.length ? [] : [{ label: 'Set up a model server in the settings', off: true } as const]),
       ...(isRemote || inEditor ? [] : ['-' as const, { label: 'Manage models', icon: <Box />, run: () => manageModels() }]),
     ]
   }

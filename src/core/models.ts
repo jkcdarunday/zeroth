@@ -95,21 +95,24 @@ export class Models {
     const s = this.d.settings()
     await this.d.save({ ...s, providers: s.providers.map((p) => (p.id === id ? { ...p, options: { ...p.options, ...change } } : p)) })
   }
-  private begin(key: string, of: Pick<Download, 'providerId' | 'id' | 'name'>, job: (step: (done: number, total: number) => void, signal: AbortSignal) => Promise<void>) {
-    if (this.downloads.get(key)?.state === 'running') return
+  private begin(key: string, of: Pick<Download, 'providerId' | 'id' | 'name'>, job: (step: (done: number, total: number) => void, signal: AbortSignal) => Promise<void>): Promise<void> {
+    if (this.downloads.get(key)?.state === 'running') return Promise.resolve()
     const d: Download & { stop: AbortController } = { key, ...of, done: 0, total: 0, state: 'running', stop: new AbortController() }
     this.downloads.delete(key)
     this.downloads.set(key, d)
     let told = 0
     const tell = () => { told = Date.now(); this.d.emit({ type: 'downloads', downloads: this.list() }) }
     tell()
-    void job((done, total) => { d.done = done; d.total = total; if (Date.now() - told > 400) tell() }, d.stop.signal)
-      .then(() => { d.state = 'done' }, (e: Error) => { if (d.stop.signal.aborted) this.downloads.delete(key); else { d.state = 'failed'; d.error = e.message } })
+    const run = job((done, total) => { d.done = done; d.total = total; if (Date.now() - told > 400) tell() }, d.stop.signal)
+    void run.then(() => { d.state = 'done' }, (e: Error) => { if (d.stop.signal.aborted) this.downloads.delete(key); else { d.state = 'failed'; d.error = e.message } })
       .then(() => { tell(); this.changed() })
+    return run
   }
+  /** Listed among the downloads, so that it can be followed and stopped anywhere. */
+  extension = (id: string, name: string, job: (signal: AbortSignal) => Promise<void>) => this.begin(`extension:${id}`, { id, name }, (_, signal) => job(signal))
   get(id: string, model: string, name: string) {
     const fetch = this.needs(id, 'download')
-    this.begin(`${id} ${model}`, { providerId: id, id: model, name: name.slice(0, 200) }, async (step, signal) => this.options(id, await fetch(model, step, signal)))
+    void this.begin(`${id} ${model}`, { providerId: id, id: model, name: name.slice(0, 200) }, async (step, signal) => this.options(id, await fetch(model, step, signal)))
   }
   /** Stops it, or takes a finished one off the list. */
   stop(key: string) {
@@ -119,7 +122,7 @@ export class Models {
     this.d.emit({ type: 'downloads', downloads: this.list() })
   }
   async llama(what: 'back' | 'remove' | LlamaVariant) {
-    if (what !== 'back' && what !== 'remove') return this.begin('llama.cpp', { id: 'llama.cpp', name: 'llama.cpp' }, async (step, signal) => { await getLlama(what, step, signal, this.restart) })
+    if (what !== 'back' && what !== 'remove') return void this.begin('llama.cpp', { id: 'llama.cpp', name: 'llama.cpp' }, async (step, signal) => { await getLlama(what, step, signal, this.restart) })
     // A program cannot be moved while it runs, at least on Windows.
     await this.restart()
     await (what === 'back' ? backLlama() : removeLlama())

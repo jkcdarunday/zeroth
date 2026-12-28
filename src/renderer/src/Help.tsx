@@ -8,7 +8,7 @@ const NEWS: [string, string[]][] = [
   ['Window', ['Ctrl+Z takes back archiving, renaming, pinning and changes to projects', 'Terminals across the bottom, side by side', 'The window comes back where it was']],
 ]
 const ADVICE: [string, string][] = [
-  ['No model is listed', 'Look below whether your model server answers. Its address is under Settings, Model providers. A server on another computer must listen on more than localhost.'],
+  ['No model is listed', 'Without a server, let Zeroth run models itself: Models in the side bar, QVAC. With one, look below whether it answers. Its address is under Settings, Model providers. A server on another computer must listen on more than localhost.'],
   ['The first answer takes very long', 'The server may be loading the model, or reading a long conversation again. Later answers are faster while the beginning of the conversation stays the same.'],
   ['Commands fail to reach the network', 'Commands run in a sandbox. Allow the host when you are asked, or list it under Settings, Permissions.'],
   ['The agent forgets the beginning', 'Long threads are condensed when the context is full. Raise the context limit under Settings, Configuration if your server allows more.'],
