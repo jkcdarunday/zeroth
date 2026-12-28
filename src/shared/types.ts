@@ -355,6 +355,8 @@ export interface Thread {
   took?: number
   /** Where things stand, written once it was quiet. Holds while the message `after` is the last one. */
   recap?: { text: string; after: string; at: number }
+  /** The version of the app that last worked on it. */
+  version?: string
   /** Kept byte-identical while valid so the server's prompt cache is reused. */
   systemPrompt?: { key: string; text: string; /** Instruction files that went into it. */ files?: string[]; /** Goes with the short list of tools. */ light?: boolean }
 }

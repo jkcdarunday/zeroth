@@ -179,6 +179,21 @@ it('compacts on request and keeps the visible history', async () => {
   expect(t.messages).toHaveLength(4)
 })
 
+it('says once after an update that notes about tools may be outdated', async () => {
+  script = [[{ tool: 'list_dir', args: { path: '.' } }], 'one', 'two', 'three']
+  const { t, done } = await run('hello')
+  await done
+  const before = requests.at(-1)!.messages
+  t.version = '0.0.1'
+  for (const [text, times] of [['more', 1], ['again', 1]] as const) {
+    const d = idle(); await engine.send(t.id, text); await d
+    const sent = requests.at(-1)!.messages
+    expect(sent.slice(0, before.length)).toEqual(before)
+    expect(sent.filter((m) => m.text.includes('was updated since'))).toHaveLength(times)
+  }
+  expect(t.messages.find((m) => m.text === 'more')!.context).toContain('may be outdated')
+})
+
 it('restores threads after a restart', async () => {
   script = ['answer']
   const { t, done } = await run('persist me')

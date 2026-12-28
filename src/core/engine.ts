@@ -1,3 +1,5 @@
+import { VERSION } from '../shared/version'
+import { NAME } from '../shared/brand'
 import { type Sight, sightOf } from './sight'
 import { Circles, STUCK, stuckAt } from './circles'
 import { LOCAL_HOST } from './containerPorts'
@@ -857,6 +859,9 @@ export class Engine {
       if (!opts.unattended) run.unattended = false
     } else {
       if (left) this.patch(t, left)
+      // What it noted about tools may be about faults that are gone. Said with the new message, so what the server has read stays good.
+      if (t.version !== VERSION && t.messages.some((x) => x.role === 'tool')) m = { ...m, context: [m.context, UPDATED].filter(Boolean).join('\n\n') }
+      if (t.version !== VERSION) this.patch(t, { version: VERSION })
       this.append(t, m)
       this.startRun(t, (r) => this.loop(t, r), opts.unattended)
     }
@@ -1813,6 +1818,8 @@ export class Engine {
     await this.tell(t, 'after_compact', { summary: message.text })
   }
 }
+
+const UPDATED = `[${NAME} was updated since the last message. Its tools may have changed: what was said here about tools that are missing or broken, and ways around them, may be outdated. Go by the descriptions of the tools as they are now, and try them again.]`
 
 function failGoal(): never {
   throw new Error('There is no goal to resume. Set one with /goal <what should be true when done>.')
