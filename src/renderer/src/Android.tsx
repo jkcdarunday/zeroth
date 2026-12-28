@@ -1,6 +1,6 @@
 import { Camera, ChevronLeft, Circle, LoaderCircle, Mic, MicOff, MoreHorizontal, PackagePlus, Smartphone, Square, Volume2, VolumeX } from 'lucide-react'
 import { type CSSProperties, type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from 'react'
-import type { AndroidFrame, AndroidHand, AndroidOffer, AndroidSettings, AndroidState } from '../../shared/android'
+import type { AndroidFrame, AndroidHand, AndroidOffer, AndroidSettings, AndroidState, AndroidSystem } from '../../shared/android'
 import type { ImageData } from '../../shared/types'
 import { api, bridge } from './api'
 import { MenuButton } from './Menu'
@@ -19,6 +19,9 @@ export function Android({ hand, settings, microphone, onSettings, onTerminal, on
   useEffect(() => { void api.androidState().then(setState, onError); return bridge.onEvent((e) => { if (e.type === 'android') setState(e.state) }) }, [])
   const needs = !!state && !state.ready && !state.problem && !state.setup
   useEffect(() => { setOffer(undefined); if (needs) api.androidOffer().then(setOffer, (e: Error) => setSaid(e.message)) }, [needs, settings.system])
+  // The chosen version may be missing while another one is here, such as that of Android Studio.
+  const [here, setHere] = useState<AndroidSystem>()
+  useEffect(() => { setHere(undefined); if (needs && settings.system) api.androidSystems().then((all) => setHere(all.find((x) => x.here)), () => {}) }, [needs, settings.system])
   const start = () => { setSaid(undefined); void api.androidStart().catch(() => {}) }
   if (!state) return <p className="hint">Looking…</p>
   if (state.phase === 'on') return <Screen microphone={microphone} {...{ hand, settings, onSettings, onTerminal, onMark, onError }} app={state.app} outdated={state.outdated} installing={state.installing} wants={state.wants} />
@@ -32,12 +35,13 @@ export function Android({ hand, settings, microphone, onSettings, onTerminal, on
       {state.problem && <div className="notice"><span>{state.problem.text}</span>{state.problem.command && <code translate="no">{state.problem.command}</code>}<span className="row">{state.problem.command && <button type="button" onClick={() => void navigator.clipboard.writeText(state.problem!.command!)}>Copy the command</button>}<button type="button" onClick={() => void api.androidState().then(setState, onError)}>Check again</button></span></div>}
       {(state.error ?? said) && !busy && <p className="warning" role="alert">{state.error ?? said}</p>}
       {state.setup && <><p role="status">{state.setup.what === 'Unpacking' ? 'Unpacking…' : state.setup.total ? `Fetching ${gb(state.setup.done)} of ${gb(state.setup.total)}` : 'Asking Google what is needed…'}</p><progress value={share} max={1} /><button type="button" onClick={() => void api.androidCancel()}>Stop</button></>}
+      {needs && here && <><p>The version chosen in the options is not on this computer, but {here.name} is.</p><button type="button" className="primary" onClick={() => onSettings({ system: here.id })}>Use {here.name}</button></>}
       {needs && offer && <>
         <p>{offer.more ? `${offer.image} comes from Google: ${gb(offer.bytes)} to fetch, and about ${gb(offer.disk)} on the disk.` : `${offer.image} and its emulator come from Google: ${gb(offer.bytes)} to fetch, and about ${gb(offer.disk)} on the disk.`}</p>
         {offer.arm && <p>It also runs apps made for ARM phones, as most APK files are. A smaller version without that is in the options.</p>}
         <details><summary>The licence of Google</summary><pre translate="no">{offer.licence}</pre></details>
         <small>Google allows it for developing and trying out apps. Zeroth itself has nothing to do with Google.</small>
-        <button type="button" className="primary" onClick={() => { setSaid(undefined); void api.androidSetUp().catch(onError) }}>Agree and set up</button>
+        <button type="button" className={here ? undefined : 'primary'} onClick={() => { setSaid(undefined); void api.androidSetUp().catch(onError) }}>Agree and set up</button>
       </>}
       {state.ready && !state.problem && !busy && <><button type="button" className="primary" onClick={start}>Start</button>
         <small>{state.kit!.image}<br />{state.kit!.own ? 'Fetched by Zeroth' : 'From the Android SDK on this computer, which stays as it is'}</small></>}

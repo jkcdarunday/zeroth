@@ -3,7 +3,7 @@ import path from 'node:path'
 import helper from '../../build/android/helper.jar?asset'
 import film from '../../build/android/video.jar?asset'
 import { Phone } from '../core/android/phone'
-import { androidTools } from '../core/android/tools'
+import { androidTools, noPhone } from '../core/android/tools'
 import { runProgram } from '../core/providers/program'
 import type { Sight } from '../core/sight'
 import type { Tool } from '../core/tools/types'
@@ -26,10 +26,13 @@ export function openAndroid(d: Deps) {
   let stopVideo: (() => void) | undefined
   const endVideo = () => { const stop = stopVideo; stopVideo = undefined; stop?.() }
   const tools = new Map<string, Tool[]>()
+  const missing = noPhone(() => phone.lacks, (threadId) => d.emit({ type: 'android-activity', threadId }))
   return {
     phone,
     tools(id: string): Tool[] {
-      if (!d.settings().android.on || !phone.available) return []
+      const { on } = d.settings().android
+      if (on === false) return []
+      if (!on || !phone.available) return [missing]
       const key = `${id} ${d.settings().android.shell}`
       let own = tools.get(key)
       if (!own) tools.set(key, (own = androidTools(phone, () => d.sight(id), d.settings().android.shell, {

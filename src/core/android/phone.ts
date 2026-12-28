@@ -95,6 +95,11 @@ export class Phone {
   private settling = false
   private get answers() { return this.on || this.settling }
   get available() { return !!this.kit }
+  /** Why there is no phone for the agent, in words for it. */
+  get lacks() {
+    const { problem, setup } = this.state
+    return problem ? `${problem.text}${problem.command ? ` This command does it: ${problem.command}` : ''}` : setup ? 'Android is being fetched right now.' : this.kit ? 'The user has to start it once.' : this.d.settings().system ? 'The version of Android chosen in the settings is not on this computer.' : 'Android has to be fetched from Google first.'
+  }
 
   async setUp() {
     if (this.stopSetup) return

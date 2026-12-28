@@ -21,6 +21,17 @@ export interface Watcher {
   hand(threadId: string, h: AndroidHand): void
 }
 
+/** Stands in while there is no phone, so that the agent leads to setting it up instead of looking for one with adb. */
+export const noPhone = (why: () => string, show: (threadId: string) => void): Tool => ({
+  name: 'android_open',
+  description: 'Use the Android phone inside Zeroth. It is not ready yet: this shows the user where to set it up. Unless the user says otherwise, "the phone" or "the Android device" is this one; adb does not see it.',
+  parameters: { type: 'object', properties: {} },
+  async run(_, ctx) {
+    show(ctx.threadId)
+    return { text: `The phone cannot be used yet. ${why()} The user now sees the panel "Android" beside the chat, where that is done. Tell them so and end your turn; the phone is there for your next one. Do not look for another device.` }
+  },
+})
+
 export function androidTools(phone: Phone, sight: () => Sight, shell: boolean, watch: Watcher): Tool[] {
   /** What the model was told last. Its numbers mean these, whatever is on the screen by now. */
   let told: Ref[] = []
@@ -107,7 +118,7 @@ export function androidTools(phone: Phone, sight: () => Sight, shell: boolean, w
   const tools: Tool[] = [
     {
       name: 'android_open',
-      description: 'Open an app on the Android phone of Zeroth, which is started if needed. Without app, lists the apps.',
+      description: 'Open an app on the Android phone inside Zeroth, which is started if needed. Without app, lists the apps. Unless the user says otherwise, "the phone" or "the Android device" is this one; adb does not see it.',
       parameters: { type: 'object', properties: { app: s('Its name or package, such as Settings or com.android.settings'), link: s('A link to open instead, such as https://… or geo:…') } },
       async run(args, ctx) {
         await begin(ctx); ctx.signal.throwIfAborted()

@@ -4,6 +4,9 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 
 ## Next
 
+- Asked about the phone before there is one, the agent opens the panel to set it up, instead of looking for a device with `adb`.
+- When the chosen version of Android is missing but another one is on the computer, the phone panel offers that one.
+
 ## 0.0.2 (2026-12-28)
 
 - Without a model server, Zeroth now suggests QVAC: the welcome page installs it, names the models that fit your computer and fetches one. The Models page and the list of models offer it too.
