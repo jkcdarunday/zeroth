@@ -9,6 +9,7 @@ import path from 'node:path'
 import { createInterface } from 'node:readline'
 import type { Program } from '../../extension-api'
 import { nap, ownPorts, tail } from '../../extension-api/programs'
+import { phoneAt } from './around'
 import { type AndroidFrame, type AndroidSettings, type AndroidState, SCREENS } from '../../shared/android'
 import { type Kit, armSystem, fetchKit, findKit, imageName, machineProblem, removeKit, removeSystem, systemId } from './sdk'
 import type { Look } from './screen'
@@ -176,6 +177,7 @@ export class Phone {
     await this.describe(kit, devices, name, s)
     this.port = await pairOfPorts(); const adbPort = await onePort(); this.control = await onePort()
     for (const p of [this.port, this.port + 1, this.control, adbPort]) ownPorts.add(p)
+    phoneAt(this.port + 1)
     this.env = { ANDROID_HOME: kit.sdk, ANDROID_SDK_ROOT: kit.sdk, ANDROID_AVD_HOME: devices, ANDROID_USER_HOME: path.join(this.d.folder, 'user'), ANDROID_ADB_SERVER_PORT: String(adbPort), ADB_USB: '0', ADB_MDNS: '0', ADB_EMU: '0', ANDROID_EMULATOR_WAIT_TIME_BEFORE_KILL: '20' }
     await mkdir(this.env.ANDROID_USER_HOME!, { recursive: true })
     const server = (this.server = this.d.run(kit.adb, ['server', 'nodaemon'], this.env))
@@ -290,7 +292,7 @@ export class Phone {
   private async end() {
     this.dropHelper(); clearTimeout(this.rest); clearInterval(this.place); this.hush()
     const { machine, server } = this
-    this.machine = this.server = undefined
+    this.machine = this.server = undefined; phoneAt(0)
     await Promise.all([machine?.stop(), server?.stop()])
     for (const p of [this.port, this.port + 1, this.control]) ownPorts.delete(p)
   }

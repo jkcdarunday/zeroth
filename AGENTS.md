@@ -57,7 +57,7 @@ same address inside the container.
   - `containers.ts` lasting containers of projects, with Podman or Docker; `containerPorts.ts` their servers on localhost; `devcontainer.ts` what files of the project say about them
   - `searx.ts` the search server that Zeroth runs in a container; `tools/web.ts` asks it
   - `netProxy.ts`, `hosts.ts`, `privateFiles.ts`: what commands may reach and see
-  - `android/` the phone: `sdk.ts` finds or fetches it, `phone.ts` runs it, `screen.ts` and `tools.ts` for the agent, `mouth.ts` its microphone; `src/main/android.ts` and `Android.tsx` connect and show it
+  - `android/` the phone: `sdk.ts` finds or fetches it, `phone.ts` runs it, `screen.ts` and `tools.ts` for the agent, `mouth.ts` its microphone, `around.ts` commands that would reach it with adb; `src/main/android.ts` and `Android.tsx` connect and show it
   - `sight.ts` sizes of pictures that a model points into, and the way back from its points; used by browser, desktop and phone
   - `memories.ts`, `recaps.ts`, `dots.ts` (assistants), `pages.ts`, `sites.ts`, `security.ts`, `channels.ts`, `importer.ts`, `lsp.ts`, `gitlab.ts` (`forge.ts` picks it or GitHub)
   - `vault.ts` (keys), `managed.ts` (administrator), `web.ts` (proxy, certificates), `access.ts` (what the sandbox opens), `otel.ts`

@@ -8,6 +8,8 @@ import { frames, moreArgs, phonePath, placeOf } from '../src/core/android/phone'
 import { describe as list, type Look } from '../src/core/android/screen'
 import { licenceIn, partsOf } from '../src/core/android/sdk'
 import { androidTools, wanted } from '../src/core/android/tools'
+import { goesAround, phoneAt } from '../src/core/android/around'
+import { authorizeCommand } from '../src/core/tools/workspace'
 import { processorsOf, unzip } from '../src/core/android/zip'
 import type { AndroidFrame } from '../src/shared/android'
 
@@ -105,4 +107,18 @@ it('copies the file that is meant from the phone, not the folder it is in', () =
   expect(wanted('shots/a.png', '/sdcard/DCIM/')).toEqual({ from: '/sdcard/DCIM/a.png', to: 'shots/a.png' })
   expect(wanted('b.png', '/sdcard/a.png')).toEqual({ from: '/sdcard/a.png', to: 'b.png' })
   expect(wanted('all/', '/sdcard/DCIM/')).toEqual({ from: '/sdcard/DCIM/', to: 'all/' })
+})
+it('asks before a command uses the phone with adb, and leaves other phones alone', async () => {
+  const none = async () => '000aABC\tdevice\n', ours = async () => '00167127.0.0.1:5655\tdevice\n'
+  expect(await goesAround('adb devices', ours)).toBe(false)
+  phoneAt(5655)
+  try {
+    for (const c of ['adb connect 127.0.0.1:5655', 'adb -s localhost:5655 shell ls', 'scrcpy -s emulator-5654']) expect(await goesAround(c, none), c).toBe(true)
+    expect(await goesAround('cd x && adb pull /sdcard/a.png', ours)).toBe(true); expect(await goesAround('adb pull /sdcard/a.png', none)).toBe(false)
+    expect(await goesAround('adb -s ABC install a.apk', ours)).toBe(false); expect(await goesAround('ls 127.0.0.1:5655', ours)).toBe(false)
+    const asked: unknown[] = [], go = (mode: string, outside = true, is = 'open') => authorizeCommand({ threadId: 'adb', mode, decideCommand: () => ({ is }), remembered: () => false, approve: async (title: string, _: string, r: { always?: boolean }) => { asked.push([title, r.always]) } } as never, 'adb connect 127.0.0.1:5655', outside)
+    await expect(go('auto')).rejects.toThrow('android_file to copy files'); expect(asked).toEqual([])
+    expect(await go('auto')).toBe('none'); expect(asked).toEqual([['Use adb on the phone in Zeroth', true]])
+    await go('full'); await go('auto', true, 'allow'); expect(asked).toHaveLength(1)
+  } finally { phoneAt(0) }
 })
