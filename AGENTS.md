@@ -28,6 +28,7 @@ scripts/mac.sh HOST helper | check | remove # builds the Mac helper on a Mac ove
 npm run manifests                           # Homebrew cask, winget, PKGBUILD and latest.json (updates) for release/
 docker compose exec desktop sh scripts/jetbrains.sh # the plugin for JetBrains IDEs, after a build
 node scripts/rename.mjs "New Name" --dry       # what giving the app another name would change; without --dry it does it
+scripts/repos.sh FROM TO                    # repositories for pacman, apt and dnf from the packages of a release; needs the signing key
 scripts/icons.sh                            # every size of the icon, after a change to build/icon.svg or icon-small.svg
 node scripts/version.mjs patch              # the version everywhere, see docs/RELEASING.md; `check` compares the files
 scripts/demo.sh [agent] [phone]             # records the README's GIFs again

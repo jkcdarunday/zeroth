@@ -1,0 +1,39 @@
+# Renews the repositories for pacman, apt and dnf with the packages of a release. "Release" starts it, and it can be run by hand.
+name: Package repositories
+on:
+  workflow_dispatch:
+    inputs:
+      tag: { description: 'The release, such as v0.0.1', required: true }
+permissions: { contents: read }
+concurrency: { group: packages }
+jobs:
+  repositories:
+    # The page may only be published from the main branch.
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions: { contents: write, pages: write, id-token: write }
+    environment: { name: github-pages, url: '${{ steps.pages.outputs.page_url }}' }
+    env: { GH_TOKEN: '${{ github.token }}', TAG: '${{ inputs.tag }}' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends pacman-package-manager makepkg apt-utils createrepo-c rpm gnupg libarchive-tools
+      - run: gh release download "$TAG" --dir from -p '*.deb' -p '*.rpm' -p '*.pacman'
+      - name: Make and sign them
+        env: { KEY: '${{ secrets.PACKAGES_KEY }}' }
+        run: |
+          printf '%s\n' "$KEY" | gpg --batch --quiet --import
+          sh scripts/repos.sh from to
+      # A release of its own, so that the others only show what people download by hand. The packages go first, the lists that name them after, and old packages last.
+      - name: Files for pacman and apt, and the packages of dnf
+        run: |
+          gh release view packages >/dev/null 2>&1 || gh release create packages --prerelease --latest=false --target "$GITHUB_SHA" --title 'For package managers' \
+            --notes 'pacman, apt and dnf get Zeroth from here. The README says how to set that up. For a download by hand, take the [newest release](../../releases/latest).'
+          cd to/files
+          gh release upload packages --clobber -- *.deb *.rpm *.pkg.tar.xz *.pkg.tar.xz.sig
+          gh release upload packages --clobber -- InRelease Packages Packages.gz zeroth.db zeroth.db.sig zeroth.files zeroth.files.sig
+          gh release view packages --json assets -q '.assets[].name' | while read -r f; do [ -e "$f" ] || gh release delete-asset packages "$f" --yes; done
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with: { path: to/pages }
+      - id: pages
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

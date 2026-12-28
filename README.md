@@ -20,18 +20,62 @@ Works with **llama.cpp**, **Ollama**, **[QVAC](https://github.com/tetherto/qvac)
 
 ## Install
 
-Get the newest version from **[Releases](https://github.com/jkcdarunday/zeroth/releases/latest)**.
+### Windows and macOS
+
+Download it from **[Releases](https://github.com/jkcdarunday/zeroth/releases/latest)**.
 
 | System | File | Then |
 |---|---|---|
 | **Windows** 10, 11 (x64) | `zeroth-…-setup.exe` | Windows warns about an unknown publisher: **More info → Run anyway** |
 | **macOS** 12 or newer | `zeroth-…-arm64.dmg` for Apple silicon, `zeroth-….dmg` for Intel | Drag it to Applications. If macOS blocks it: **System Settings → Privacy & Security → Open Anyway** |
-| **Debian, Ubuntu** | `zeroth_…_amd64.deb` or `_arm64.deb` | `sudo apt install ./zeroth_*.deb` |
-| **Fedora, openSUSE** | `zeroth-….x86_64.rpm` or `.aarch64.rpm` | `sudo dnf install ./zeroth-*.rpm` |
+
+These two are not signed yet, hence the warnings.
+
+### Linux
+
+Add the repository of Zeroth once, and new versions come with your normal system updates. Its packages are signed.
+
+**Arch** (x64)
+
+```sh
+curl -fsSL https://jkcdarunday.github.io/zeroth/zeroth.asc | sudo pacman-key --add -
+sudo pacman-key --lsign-key 9C9488E6367D1D9CF85E7F5B1FEE9201D06E0278
+printf '\n[zeroth]\nServer = https://github.com/jkcdarunday/zeroth/releases/download/packages\n' | sudo tee -a /etc/pacman.conf
+sudo pacman -Syu zeroth
+```
+
+**Debian, Ubuntu** (x64, ARM)
+
+```sh
+sudo curl -fsSLo /etc/apt/keyrings/zeroth.asc https://jkcdarunday.github.io/zeroth/zeroth.asc
+echo 'deb [signed-by=/etc/apt/keyrings/zeroth.asc] https://github.com/jkcdarunday/zeroth/releases/download/packages /' | sudo tee /etc/apt/sources.list.d/zeroth.list
+sudo apt update && sudo apt install zeroth
+```
+
+**Fedora** (x64, ARM)
+
+```sh
+sudo curl -fsSLo /etc/yum.repos.d/zeroth.repo https://jkcdarunday.github.io/zeroth/zeroth.repo
+sudo dnf install zeroth
+```
+
+<details><summary><b>Without the repository</b>, or on another Linux</summary>
+
+Download the file from **[Releases](https://github.com/jkcdarunday/zeroth/releases/latest)**. Names with `arm64` or `aarch64` are for ARM.
+
+| System | File | Then |
+|---|---|---|
+| **Debian, Ubuntu** | `zeroth_….deb` | `sudo apt install ./zeroth_*.deb` |
+| **Fedora** | `zeroth-….rpm` | `sudo dnf install ./zeroth-*.rpm` |
+| **openSUSE** | `zeroth-….rpm` | `sudo zypper install --allow-unsigned-rpm ./zeroth-*.rpm` |
 | **Arch** | `zeroth-….pacman` | `sudo pacman -U zeroth-*.pacman` |
 | **Other Linux** | `zeroth-….AppImage` | `chmod +x` it and run it. Commands of the agent need `bubblewrap`, `socat` and `ripgrep` |
 
-The packages are not signed yet, hence the warnings. `SHA256SUMS` in each release lets you check a download. Zeroth looks for new versions once a day and asks before it fetches one; Settings → General turns that off.
+</details>
+
+### Updates
+
+Zeroth looks for new versions once a day and asks before it fetches one. If your system updates it already, turn that off in **Settings → General**. `SHA256SUMS` in each release lets you check a download.
 
 ## First steps
 

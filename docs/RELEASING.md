@@ -29,6 +29,13 @@ Without certificates everything is built, but Windows and macOS warn about it. W
 | `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID` | For Apple's check (notarization) |
 | `WINDOWS_CERTIFICATE`, `WINDOWS_CERTIFICATE_PASSWORD` | Certificate for signing code as `.pfx`, in Base64, and its password |
 
+## Package repositories
+
+After a release, **Package repositories** puts its packages into the release `packages`, with the lists for pacman and apt, and the list for dnf on GitHub Pages. It can be run again by hand with the tag of a release. It needs
+
+- a public repository, with **Settings → Pages → Source** set to *GitHub Actions*,
+- the secret `PACKAGES_KEY`: the private GPG key, as text and without a password. Its public part is `build/packages.asc`. With another key, everyone who uses the repositories has to trust it anew.
+
 ## Good to know
 
 - **Updates need a public repository.** Zeroth asks `releases/latest/download/latest.json` without signing in, and in a private one GitHub answers that there is nothing.
