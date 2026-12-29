@@ -12,6 +12,8 @@ services:
         GID: ${ZEROTH_GID:-1000}
     image: ${ZEROTH_IMAGE:-zeroth-desktop:dev}
     shm_size: 1gb
+    # Which processors it may use, such as 0-11, to keep some free for other work. All of them if not set.
+    cpuset: ${ZEROTH_CPUS:-}
     # In memory: tests make thousands of small files, which can use up the metadata of btrfs. Only what is in it takes memory.
     tmpfs:
       - /tmp:mode=1777,exec,size=${ZEROTH_TMP:-12g}
