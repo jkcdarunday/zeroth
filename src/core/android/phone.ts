@@ -335,6 +335,7 @@ export class Phone {
     if (minutes > 0) { this.rest = setTimeout(() => { if (this.watching && this.d.seen?.() !== false) this.busy(); else if (this.on) void this.stop() }, minutes * 60_000); this.rest.unref() }
   }
 
+  private connecting?: Promise<void>
   private async connectHelper() {
     const child = spawn(this.kit!.adb, ['-s', `127.0.0.1:${this.port + 1}`, 'shell', '-T', `CLASSPATH=${HELPER} exec app_process / zeroth.Helper`], { env: { ...process.env, ...this.env }, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] })
     const waiting = new Map<number, (a: Answer) => void>(), helper = { child, waiting, n: 0 }
@@ -359,7 +360,8 @@ export class Phone {
   async ask<T = Answer>(what: string, q: object = {}, signal?: AbortSignal): Promise<T> {
     if (!this.answers) throw new Error('Android is not running.')
     this.busy()
-    if (!this.helper) await this.connectHelper()
+    // The panel and the agent can ask at the same moment, and Android lets only one helper in.
+    if (!this.helper) await (this.connecting ??= this.connectHelper().finally(() => { this.connecting = undefined }))
     const h = this.helper!, id = ++h.n
     const a = await new Promise<Answer>((ok) => {
       const late = setTimeout(() => { h.waiting.delete(id); ok({ error: 'Android did not answer in time.' }); h.child.kill() }, 20_000)
