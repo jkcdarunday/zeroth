@@ -1,6 +1,7 @@
 import { setTimeout as sleep } from 'node:timers/promises'
 import { type Certificate, type ContextMenuParams, type DownloadItem, nativeImage, session } from 'electron'
-import { type Shown, type Sight, USUAL, fit, partOf, shareOf } from '../core/sight'
+import { type Shown, type Sight, fit, partOf, shareOf } from '../core/sight'
+import { USUAL } from '../shared/picture'
 import { framed } from './framed'
 import { leadsHome } from '../core/webOnly'
 import type { ImageData, PageDialog, PageView, Rect, SiteRight, SiteRule, SiteTool } from '../shared/types'

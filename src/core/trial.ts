@@ -1,4 +1,5 @@
-import { USUAL, hint } from './sight'
+import { USUAL } from '../shared/picture'
+import { hint } from './sight'
 import { crc32, deflateSync } from 'node:zlib'
 import type { ChatRequest, StreamEvent, ToolSpec } from '../extension-api'
 import { extractTextToolCalls } from '../extension-api/toolText'

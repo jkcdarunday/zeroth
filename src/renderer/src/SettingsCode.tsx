@@ -1,3 +1,4 @@
+import { USUAL } from '../../shared/picture'
 import { contextOf } from '../../shared/context'
 import { NAME } from '../../shared/brand'
 import { ContainerSettings } from './ContainerParts'
@@ -76,7 +77,7 @@ const POINTS = { pixel: 'Pixels', norm1000: '0–1000 grid', square: 'Square pic
 const NUMBERS: [Exclude<keyof ModelSettings, 'tools' | 'points'>, string, string | undefined, number, number][] = [
   ['contextWindow', 'Context', 'Tokens a thread may hold. More needs more memory; Ollama loads the model again when this changes.', 2048, 10_000_000],
   ['temperature', 'Temperature', 'Low keeps to the likely, high surprises', 0, 5], ['topP', 'Top P', undefined, 0, 1], ['topK', 'Top K', undefined, 0, 1000], ['minP', 'Min P', undefined, 0, 1], ['repeatPenalty', 'Repeat penalty', '1 is none', 0, 3],
-  ['pictureWidth', 'Pictures, at most across', 'Of pages, the desktop and the phone, in pixels', 320, 4096], ['pictureHeight', 'Pictures, at most down', 'Qwen 4 clicked beside things in pictures higher than about 1000', 320, 4096],
+  ['pictureWidth', 'Pictures, at most across', 'Of pages, the desktop and the phone, in pixels', 320, 4096], ['pictureHeight', 'Pictures, at most down', 'Qwen 4 clicked beside things in pictures higher than about 850', 320, 4096],
 ]
 /** Settings that hold for one model wherever it is used. Empty means what the server does by itself. */
 function OneModel({ draft, set, models }: PageProps & { models: ModelsByProvider }) {
@@ -86,7 +87,7 @@ function OneModel({ draft, set, models }: PageProps & { models: ModelsByProvider
   if (!ref) return null
   const key = `${ref.providerId}/${ref.model}`, own = draft.modelSettings[key] ?? {}, info = models[ref.providerId]?.models.find((m) => m.id === ref.model)
   const put = (p: Partial<ModelSettings>) => { const next = Object.fromEntries(Object.entries({ ...own, ...p }).filter(([, v]) => v !== undefined)), { [key]: _, ...rest } = draft.modelSettings; set({ modelSettings: Object.keys(next).length ? { ...rest, [key]: next } : rest }) }
-  const usual = (k: (typeof NUMBERS)[number][0]) => (k === 'contextWindow' ? contextOf(ref, info, { ...draft, modelSettings: {} }) : k === 'pictureWidth' ? 1280 : k === 'pictureHeight' ? 1000 : info?.sampling?.[k])
+  const usual = (k: (typeof NUMBERS)[number][0]) => (k === 'contextWindow' ? contextOf(ref, info, { ...draft, modelSettings: {} }) : k === 'pictureWidth' ? USUAL.width : k === 'pictureHeight' ? USUAL.height : info?.sampling?.[k])
   return <><Section title="Settings for one model" actions={Object.keys(own).length ? <Button type="button" onClick={() => { const { [key]: _, ...rest } = draft.modelSettings; set({ modelSettings: rest }) }}>Reset</Button> : undefined} note="What is empty is left to the server.">
     <Row label="Model"><ModelPick {...{ draft, models }} value={ref} usual="Pick a model" onChange={(m) => m && setPicked(m)} /></Row>
     {!isRemote && <Row label="Try it out" note="Whether it is good enough for agent work, and how fast it is here"><Button type="button" onClick={() => setTrying(ref)}>Try it out</Button></Row>}

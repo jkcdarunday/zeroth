@@ -5,6 +5,7 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 ## Next
 
 - The first page that the agent opens is drawn for the width it is shown in. Some pages kept the layout of a much wider window, with parts out of sight.
+- Pictures of tall pages are sent a little smaller, as Qwen 4 clicked beside things in larger ones. Settings for a model can still change that.
 - A thread no longer says "This work was interrupted" for the first seconds when the model server is slow to answer.
 - While the model writes a file, the thread says which one. Before, it kept saying "Reading 99%" or "Thinking", for minutes with a long file.
 - Long answers to a question of the agent stay inside their box in a narrow window.
