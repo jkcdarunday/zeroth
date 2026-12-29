@@ -27,7 +27,7 @@ const settle = () => new Promise((r) => setTimeout(r, 900))
 
 it.skipIf(!url)('compacts on its own and still remembers', async () => {
   const filler = Array.from({ length: 260 }, (_, i) => `Line ${i}: the quick brown fox jumps over the lazy dog near marker ${i * 7}.`).join('\n')
-  a = await launch({ ...settings, maxContext: 16_000 }, { 'a.txt': filler, 'b.txt': filler.replaceAll('fox', 'cat') })
+  a = await launch({ ...settings, contextLimit: 16_000 }, { 'a.txt': filler, 'b.txt': filler.replaceAll('fox', 'cat') })
   await newThread(a.page)
   await send(a.page, 'Remember this for later: the project codename is BLUE-HERON-42. Then read a.txt fully and reply with only its last line.')
   await waitIdle(a.page)

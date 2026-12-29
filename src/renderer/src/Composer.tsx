@@ -1,3 +1,4 @@
+import { contextOf } from '../../shared/context'
 import { ArrowUp, ArrowDown, AtSign, Bot, Code, Film, CornerDownRight, FileText, Gauge, Lightbulb, LoaderCircle, Mic, Paperclip, Pencil, Plus, Repeat, Slash, Square, Target, Terminal, X } from 'lucide-react'
 import { draftOf, keepDraft } from './drafts'
 import { contextFile } from './editorContext'
@@ -43,9 +44,9 @@ const linesOf = (s: { from: number; to: number }) => (s.to > s.from ? `${s.to - 
 
 export interface ComposerHandle { insert(text: string): void; quote(text: string): void; attach(image: ImageData, text: string): void; /** Replaces a text of the same name. */ attachText(name: string, text: string, source?: boolean): void; search(): void; background(): void; focus(): void; clear(): void; pickFiles(): void; /** Starts or ends the recording of a message. */ dictate(): void; talk(): void; effort(by: number): void }
 
-export function Composer({ thread, editor, run, models, maxContext, voice, talk, comments, handle, around, keep, onKeep, onBackground, onClearComments, onSource, onStart, onSend, onError, onLine, onLineSettings, onChanges }: {
+export function Composer({ thread, editor, run, models, voice, talk, comments, handle, around, keep, onKeep, onBackground, onClearComments, onSource, onStart, onSend, onError, onLine, onLineSettings, onChanges }: {
   handle: RefObject<ComposerHandle | null>
-  thread: Thread; /** Has the same folder open. */ editor?: EditorInfo; run: { status: RunStatus }; models: ModelsByProvider; maxContext: number; /** A speech server is set up. */ voice: boolean; /** For a spoken conversation. */ talk?: () => void
+  thread: Thread; /** Has the same folder open. */ editor?: EditorInfo; run: { status: RunStatus }; models: ModelsByProvider; /** A speech server is set up. */ voice: boolean; /** For a spoken conversation. */ talk?: () => void
   /** Other things that can be mentioned. */ around?: Around; /** Goes on by itself while its plan is open. */ keep?: boolean; onKeep?(on: boolean): void; /** Sends, and starts another thread. */ onBackground?(): void; /** Goes to where a quote came from. */ onSource?(file: string, line?: number): void
   comments: ReviewComment[]; onClearComments(): void
   /** For the status line: saves it, opens its settings, shows the changes. */ onLine?(line: Settings['statusLine']): void; onLineSettings?(): void; onChanges?(): void
@@ -63,7 +64,7 @@ export function Composer({ thread, editor, run, models, maxContext, voice, talk,
   const caret = useRef<number>(undefined)
   useLayoutEffect(() => { if (caret.current !== undefined) input.current?.setSelectionRange(caret.current, caret.current); caret.current = undefined }, [text])
   const running = run.status !== 'idle', shift = useRef(false)
-  const { sendWith, followUp, formatted, smart, spell, showContext, statusLine, efforts, fullAccess, voice: speech } = useContext(LookContext), queues = followUp === 'queue'
+  const { limits, sendWith, followUp, formatted, smart, spell, showContext, statusLine, efforts, fullAccess, voice: speech } = useContext(LookContext), queues = followUp === 'queue'
   const update = (patch: Parameters<typeof api.updateThread>[1]) => api.updateThread(thread.id, patch).catch(onError)
   const [skills, setSkills] = useState<SkillInfo[]>([]), [offered, setOffered] = useState<ServerPrompt[]>([])
   const [mention, setMention] = useState<{ start: number; query: string; sign: '@' | '$' }>()
@@ -226,6 +227,7 @@ export function Composer({ thread, editor, run, models, maxContext, voice, talk,
   const goal = thread.goal
   const [editing, setEditing] = useState<string>()
   const known = thread.model && models[thread.model.providerId]?.models.find((m) => m.id === thread.model!.model)
+  const room = thread.model && known && contextOf(thread.model, known, limits)
 
   return (
     <div className="composer">
@@ -345,7 +347,7 @@ export function Composer({ thread, editor, run, models, maxContext, voice, talk,
           {editor && <button className={`context ${share ? 'on' : ''}`} aria-pressed={share} title={share ? (seen ? `Goes along with your message:\n${seen.text.slice(0, 600)}` : `Nothing of this project is open in ${editor.name}`) : `Let the agent know what is open in ${editor.name}`}
             onClick={() => { setShare(!share); localStorage.setItem('editor-context', share ? 'off' : 'on') }}><Code /><span>{editor.context?.selection && share && seen ? linesOf(editor.context.selection) : 'Editor'}</span></button>}
           <span className="grow" />
-          {showContext && thread.usage && !(statusLine.on && !statusLine.command && statusLine.items.includes('context')) && <small title="Tokens in context">{Math.round((thread.usage.promptTokens + thread.usage.outputTokens) / 1000)}k{known?.contextWindow ? ` / ${Math.round(Math.min(known.contextWindow, maxContext) / 1000)}k` : ''}</small>}
+          {showContext && thread.usage && !(statusLine.on && !statusLine.command && statusLine.items.includes('context')) && <small title="Tokens in context">{Math.round((thread.usage.promptTokens + thread.usage.outputTokens) / 1000)}k{known?.contextWindow ? ` / ${Math.round(room! / 1000)}k` : ''}</small>}
           <ModelPicker thread={thread} models={models} onPick={(model) => void update({ model })} />
           <EffortPicker thread={thread} onPick={(effort) => void update({ effort })} />
           {voice && !!navigator.mediaDevices && (typeof take === 'object'
@@ -358,7 +360,7 @@ export function Composer({ thread, editor, run, models, maxContext, voice, talk,
           {(!running || !nothing) && <button className="round primary" aria-label="Send" title={`Send${sendWith === 'mod' ? ' (Ctrl+Enter)' : ''}${running && queues ? ' after the current run' : ''}`} disabled={nothing} onClick={() => submit()}><ArrowUp /></button>}
         </div>
       </div>
-      {statusLine.on && <StatusLine thread={thread} run={run} window={Math.min(known?.contextWindow ?? maxContext, maxContext)} onChange={onLine} onSettings={onLineSettings} onChanges={onChanges} />}
+      {statusLine.on && <StatusLine thread={thread} run={run} window={room ?? 0} onChange={onLine} onSettings={onLineSettings} onChanges={onChanges} />}
     </div>
   )
 }

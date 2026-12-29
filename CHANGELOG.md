@@ -4,6 +4,7 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 
 ## Next
 
+- Threads use the whole context that your model server offers. Before, they stopped at 131,072 tokens unless you raised the limit. A limit of your own stays.
 - A "Web only" chat for finding things out: it searches and reads the web in a browser without your sign-ins, and writes into a folder of its own. It has no commands, no other files, no plugins, no memories, and does not reach your computer or its network. Choose it under the permissions of a new chat, from the commands, or on the empty window.
 - `@browser`, `@phone`, `@computer` and `@search` in a message say what the agent should use. One that is not set up yet leads to where that is done.
 - Fixed: in the lists for `@` and `/`, the entry chosen with the arrow keys looked like all the others.

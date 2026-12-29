@@ -40,9 +40,11 @@ export class Store {
     if (text === undefined) return defaults
     try {
       // `background` was off unless somebody found it, and every file has it. `keepRunning` starts anew.
-      const { sites, background: _, ...kept } = JSON.parse(text) as Partial<Settings> & { background?: boolean; sites?: { allow: string[]; block: string[] } }
+      const { sites, background: _, maxContext, ...kept } = JSON.parse(text) as Partial<Settings> & { background?: boolean; maxContext?: number; sites?: { allow: string[]; block: string[] } }
       const settings = unsealed(withDefaults(kept, defaults), this.vault)
       this.unknown = unknownSettings(kept)
+      // Until 0.0.3 every file had a limit of 131,072 tokens, whether somebody wanted one or not.
+      if (maxContext && maxContext !== 131_072 && kept.contextLimit === undefined) settings.contextLimit = maxContext
       // Until December 2026 there was one list of allowed and one of blocked sites.
       if (sites && !kept.siteRules) settings.siteRules = { ...defaults.siteRules, sites: [...sites.block.map((host) => ({ host, browse: 'block' as const })), ...sites.allow.map((host) => ({ host, browse: 'allow' as const }))] }
       return settings

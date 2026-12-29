@@ -25,6 +25,7 @@ import { Pulls } from './Pulls'
 import { localCommand } from './commands'
 import { FindInThread } from './FindInThread'
 import { FollowUps, Recap, Suggestions } from './Suggestions'
+import { contextOf } from '../../shared/context'
 import { LOOK_AGAIN, MANAGE, WEB_ONLY, manageModels } from './Pickers'
 import { RunHere } from './RunHere'
 import { LookContext, lookOf, wearLook } from './look'
@@ -427,8 +428,8 @@ export function App() {
         return patch({ model: one })
       }
       case 'status': {
-        const used = t.usage ? t.usage.promptTokens + t.usage.outputTokens : 0, size = models[t.model?.providerId ?? '']?.models.find((m) => m.id === t.model?.model)?.contextWindow
-        return setNotice([`Model ${t.model?.model ?? 'not chosen'}, thinking ${t.effort}`, `${used.toLocaleString()} tokens in context${size ? ` of ${Math.min(size, state!.settings.maxContext).toLocaleString()}` : ''}`, `Folder ${t.workspace}`, `Permissions: ${MODES[t.approvalMode]}`, `Thread ${t.id}`].join('\n'))
+        const used = t.usage ? t.usage.promptTokens + t.usage.outputTokens : 0, info = models[t.model?.providerId ?? '']?.models.find((m) => m.id === t.model?.model), size = t.model && info && contextOf(t.model, info, state!.settings)
+        return setNotice([`Model ${t.model?.model ?? 'not chosen'}, thinking ${t.effort}`, `${used.toLocaleString()} tokens in context${size ? ` of ${size.toLocaleString()}` : ''}`, `Folder ${t.workspace}`, `Permissions: ${MODES[t.approvalMode]}`, `Thread ${t.id}`].join('\n'))
       }
     }
   }
@@ -722,7 +723,7 @@ export function App() {
           {run.status === 'idle' && <Recap thread={thread} />}
           {state.settings.suggestions.followUp && run.status === 'idle' && thread.messages.at(-1)?.role === 'assistant' && <FollowUps key={`next-${thread.messages.at(-1)!.id}`} id={thread.id} onText={(x) => composer.current?.insert(x)} />}
           {beginning && !thread.temporary && !thread.webOnly && <StartStrip thread={thread} doings={doings} hosts={state.hosts} onOther={other} onMove={(p) => void start(p)} />}
-          <Composer talk={talking === thread.id ? undefined : () => setTalking(thread.id)} editor={editorFor(thread, state.editors)} voice={!!state.settings.speechServer.url} key={thread.id} handle={composer} onStart={(webOnly) => void start('', { webOnly })} thread={thread} run={run} models={models} maxContext={state.settings.maxContext} comments={pending} onClearComments={() => setComments((c) => ({ ...c, [thread.id]: [] }))} onSend={send} onError={fail}
+          <Composer talk={talking === thread.id ? undefined : () => setTalking(thread.id)} editor={editorFor(thread, state.editors)} voice={!!state.settings.speechServer.url} key={thread.id} handle={composer} onStart={(webOnly) => void start('', { webOnly })} thread={thread} run={run} models={models} comments={pending} onClearComments={() => setComments((c) => ({ ...c, [thread.id]: [] }))} onSend={send} onError={fail}
             around={{ threads: state.threads, terminals: terminals[thread.id] ?? [], pages: browsers[thread.id]?.tabs.filter((t) => t.url !== 'about:blank') ?? [], servers: state.settings.mcpServers.map((s) => s.name), settings: state.settings, onSetUp: (tool, panel) => (panel ? show('android') : openSettings(tool)) }}
             keep={state.settings.persistent} onKeep={(persistent) => void saveSettings({ persistent }).catch(fail)} onBackground={() => { void start(thread.loose ? '' : thread.project, {}); setNotice('Sent. The thread works in the background.') }} onSource={openFile}
             onLine={isRemote ? undefined : (statusLine) => void saveSettings({ statusLine }).catch(fail)} onLineSettings={() => openSettings('statusline')} onChanges={() => show('changes')} />
@@ -736,7 +737,7 @@ export function App() {
       )}
 
       {thread && second && second !== thread.id && (
-        <SecondThread editors={state.editors} voice={!!state.settings.speechServer.url} key={second} id={second} run={statuses[second] ?? { status: 'idle' }} threads={state.threads} statuses={statuses} approvals={approvals} models={models} maxContext={state.settings.maxContext}
+        <SecondThread editors={state.editors} voice={!!state.settings.speechServer.url} key={second} id={second} run={statuses[second] ?? { status: 'idle' }} threads={state.threads} statuses={statuses} approvals={approvals} models={models}
           onClose={() => setSecond(undefined)} onOpenThread={(id) => void openThread(id).catch(fail)}
           onSwap={() => { const mine = thread.id; void openThread(second).then(() => setSecond(mine), fail) }} />
       )}
@@ -745,7 +746,7 @@ export function App() {
           settings={state.settings} onSettings={(p) => void saveSettings(p).catch(fail)} onQuote={(q) => composer.current?.quote(q)} onQuoteText={quoteFrom} onVisit={visit}
           onMark={setMark} onRecordings={() => setFilms(true)} wide={wide} onWide={setWide} onOpenThread={(id) => void openThread(id).catch(fail)} thread={thread} hidden={dialogOpen} running={run.status !== 'idle'} browser={browsers[thread.id]} desktop={desktops[thread.id]} androidHand={phoneHands[thread.id]}
           terminals={terminals[thread.id] ?? []} onMention={(f) => composer.current?.insert(`@${f} `)} comments={pending} onComments={(c) => setComments((all) => ({ ...all, [thread.id]: c }))} onError={fail}
-          side={(id) => <SecondThread side editors={state.editors} voice={!!state.settings.speechServer.url} key={id} id={id} run={statuses[id] ?? { status: 'idle' }} threads={state.threads} statuses={statuses} approvals={approvals} models={models} maxContext={state.settings.maxContext} onClose={() => {}} onSwap={() => {}} onOpenThread={(x) => void openThread(x).catch(fail)} />} />
+          side={(id) => <SecondThread side editors={state.editors} voice={!!state.settings.speechServer.url} key={id} id={id} run={statuses[id] ?? { status: 'idle' }} threads={state.threads} statuses={statuses} approvals={approvals} models={models} onClose={() => {}} onSwap={() => {}} onOpenThread={(x) => void openThread(x).catch(fail)} />} />
       )}
       </div>
       {thread && dock?.open && <Dock threadId={thread.id} terminals={terminals[thread.id] ?? []} at={dock.at} onAt={(at) => setDocks((d) => ({ ...d, [thread.id]: { open: true, at } }))} onQuote={quoteFrom} onError={fail} onClose={() => setDocks((d) => ({ ...d, [thread.id]: { ...dock, open: false } }))}

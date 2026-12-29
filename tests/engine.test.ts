@@ -47,7 +47,7 @@ beforeEach(async () => {
   script = []; requests = []; events = []; waiters.length = 0
   const settings: Settings = {
     ...structuredClone(DEFAULTS), providers: [{ id: 'f', name: 'f', kind: 'fake', options: {} }], defaultModel: { providerId: 'f', model: 'm' },
-    maxContext: 100_000, requestTimeoutSec: 5, goalMaxTurns: 3, goalJudge: false, browser: { ...DEFAULTS.browser, search: '' }, privateFiles: [], trustNew: true,
+    contextLimit: 100_000, requestTimeoutSec: 5, goalMaxTurns: 3, goalJudge: false, browser: { ...DEFAULTS.browser, search: '' }, privateFiles: [], trustNew: true,
   }
   engine = make(settings, new Store(dir))
 })

@@ -11,9 +11,9 @@ import { applyEvent } from './threadState'
 import { Approvals, Timeline } from './Timeline'
 
 /** Another thread next to the main one, to watch and steer two at once. Side panels belong to the main thread. */
-export function SecondThread({ id, editors, run, threads, statuses, approvals, models, maxContext, voice, tools, side, onSwap, onClose, onOpenThread }: {
+export function SecondThread({ id, editors, run, threads, statuses, approvals, models, voice, tools, side, onSwap, onClose, onOpenThread }: {
   id: string; editors: EditorInfo[]; run: { status: RunStatus; detail?: string }; threads: ThreadMeta[]; statuses: Record<string, { status: RunStatus }>; approvals: ApprovalRequest[]
-  models: ModelsByProvider; maxContext: number; voice: boolean; /** Instead of the usual buttons, in a window of its own. */ tools?: ReactNode; /** Shown in the side panel of the thread it belongs to. */ side?: boolean; onSwap(): void; onClose(): void; onOpenThread(id: string): void
+  models: ModelsByProvider; voice: boolean; /** Instead of the usual buttons, in a window of its own. */ tools?: ReactNode; /** Shown in the side panel of the thread it belongs to. */ side?: boolean; onSwap(): void; onClose(): void; onOpenThread(id: string): void
 }) {
   const [thread, setThread] = useState<Thread>()
   const [error, setError] = useState<string>()
@@ -43,7 +43,7 @@ export function SecondThread({ id, editors, run, threads, statuses, approvals, m
       </header>}
       <Timeline thread={seen} run={run} error={error} subagents={children} actions={{ onText: (x) => composer.current?.insert(x), onContext: (n, x) => composer.current?.attachText(n, x) }} onQuote={(q) => composer.current?.quote(q)} onShowPlan={onSwap} onError={fail} onOpenThread={onOpenThread} />
       <Approvals approvals={approvals.filter((a) => a.threadId === id || own.some((t) => t.id === a.threadId))} current={id} onError={fail} />
-      <Composer editor={editorFor(thread, editors)} voice={voice} handle={composer} thread={thread} run={run} models={models} maxContext={maxContext} comments={[]} onClearComments={() => {}} onError={fail}
+      <Composer editor={editorFor(thread, editors)} voice={voice} handle={composer} thread={thread} run={run} models={models} comments={[]} onClearComments={() => {}} onError={fail}
         onSend={async (text, images, queue, files) => {
           setError(undefined)
           try {

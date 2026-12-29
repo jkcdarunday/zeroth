@@ -1,3 +1,4 @@
+import { contextOf } from '../../shared/context'
 import { NAME } from '../../shared/brand'
 import { ContainerSettings } from './ContainerParts'
 import { FoundServers } from './FoundServers'
@@ -85,7 +86,7 @@ function OneModel({ draft, set, models }: PageProps & { models: ModelsByProvider
   if (!ref) return null
   const key = `${ref.providerId}/${ref.model}`, own = draft.modelSettings[key] ?? {}, info = models[ref.providerId]?.models.find((m) => m.id === ref.model)
   const put = (p: Partial<ModelSettings>) => { const next = Object.fromEntries(Object.entries({ ...own, ...p }).filter(([, v]) => v !== undefined)), { [key]: _, ...rest } = draft.modelSettings; set({ modelSettings: Object.keys(next).length ? { ...rest, [key]: next } : rest }) }
-  const usual = (k: (typeof NUMBERS)[number][0]) => (k === 'contextWindow' ? Math.min(info?.usualContext ?? info?.contextWindow ?? 32_768, draft.maxContext) : k === 'pictureWidth' ? 1280 : k === 'pictureHeight' ? 1000 : info?.sampling?.[k])
+  const usual = (k: (typeof NUMBERS)[number][0]) => (k === 'contextWindow' ? contextOf(ref, info, { ...draft, modelSettings: {} }) : k === 'pictureWidth' ? 1280 : k === 'pictureHeight' ? 1000 : info?.sampling?.[k])
   return <><Section title="Settings for one model" actions={Object.keys(own).length ? <Button type="button" onClick={() => { const { [key]: _, ...rest } = draft.modelSettings; set({ modelSettings: rest }) }}>Reset</Button> : undefined} note="What is empty is left to the server.">
     <Row label="Model"><ModelPick {...{ draft, models }} value={ref} usual="Pick a model" onChange={(m) => m && setPicked(m)} /></Row>
     {!isRemote && <Row label="Try it out" note="Whether it is good enough for agent work, and how fast it is here"><Button type="button" onClick={() => setTrying(ref)}>Try it out</Button></Row>}

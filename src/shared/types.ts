@@ -388,8 +388,8 @@ export interface Settings {
   defaultApprovalMode: ApprovalMode
   defaultEffort: ReasoningEffort
   coordinateSpace: CoordinateSpace
-  /** Upper bound on context; also sent as num_ctx to ollama. */
-  maxContext: number
+  /** The most a thread may hold, below what the server offers. 0 leaves it to the server. */
+  contextLimit: number
   /** By server and model, as in "p1/qwen4". */
   modelSettings: Record<string, ModelSettings>
   /** `light`: whether only the basic tools are described at first. `off`: groups of tools that no agent gets. */

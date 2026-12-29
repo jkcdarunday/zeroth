@@ -12,7 +12,7 @@ export const DEFAULTS: Settings = {
   defaultApprovalMode: 'review',
   defaultEffort: 'default',
   coordinateSpace: 'pixel',
-  maxContext: 131_072, modelSettings: {}, tools: { light: 'auto', off: [] },
+  contextLimit: 0, modelSettings: {}, tools: { light: 'auto', off: [] },
   requestTimeoutSec: 600,
   goalMaxTurns: 25,
   recentWorkspaces: [],

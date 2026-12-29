@@ -33,7 +33,7 @@ export function GoalTime({ goal: g }: { goal: Goal }) {
 
 /** The line under the message box, as terminal programs have one. The user picks what it shows, or a command that writes it. */
 export function StatusLine({ thread: t, run, window: limit, sample, onChange, onSettings, onChanges }: {
-  thread: Thread; run: { status: RunStatus }; /** Tokens that fit. */ window: number
+  thread: Thread; run: { status: RunStatus }; /** Tokens that fit, 0 when that is not known. */ window: number
   /** Shown instead of a look at a project. */ sample?: StatusInfo; onChange?(line: Settings['statusLine']): void; onSettings?(): void; onChanges?(): void
 }) {
   const { statusLine: line, compactAt } = useContext(LookContext), [found, setInfo] = useState<StatusInfo>({}), info = sample && !line.command ? sample : found, running = run.status !== 'idle'
@@ -60,7 +60,7 @@ export function StatusLine({ thread: t, run, window: limit, sample, onChange, on
     model: t.model && <span translate="no">{t.model.model}</span>,
     effort: t.effort !== 'default' && <span>{t.effort === 'none' ? 'no thinking' : `${t.effort} reasoning`}</span>,
     mode: <span>{MODES[t.approvalMode]}</span>,
-    context: !!u && <span className={`with-icon ${part >= compactAt - 10 ? 'near' : ''}`} title="Context in use"><i className="meter"><i style={{ width: `${part}%` }} /></i><span translate="no">{part}% · {short(used)} / {short(limit)}</span></span>,
+    context: !!u && <span className={`with-icon ${part >= compactAt - 10 ? 'near' : ''}`} title="Context in use"><i className="meter"><i style={{ width: `${part}%` }} /></i><span translate="no">{limit ? `${part}% · ${short(used)} / ${short(limit)}` : short(used)}</span></span>,
     tokens: !!u && <span translate="no" title="Tokens read and written">↑{short(u.promptTokens)} ↓{short(u.outputTokens)}</span>,
     speed: !!u?.speed && <span translate="no" title="Tokens written per second">{u.speed < 10 ? u.speed.toFixed(1) : Math.round(u.speed)} tok/s</span>,
     cache: u?.cached !== undefined && u.promptTokens > 0 && <span title="How much of the last request the server still knew">{`${Math.round((u.cached / u.promptTokens) * 100)}% cached`}</span>,

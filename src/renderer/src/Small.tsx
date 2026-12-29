@@ -55,7 +55,7 @@ export function ThreadWindow({ id }: { id: string }) {
   return (
     <LookContext value={lookOf(state.settings)}>
       <div className="alone">
-        <SecondThread id={id} editors={state.editors} voice={!!state.settings.speechServer.url} run={statuses[id] ?? { status: 'idle' }} threads={state.threads} statuses={statuses} approvals={approvals} models={models} maxContext={state.settings.maxContext}
+        <SecondThread id={id} editors={state.editors} voice={!!state.settings.speechServer.url} run={statuses[id] ?? { status: 'idle' }} threads={state.threads} statuses={statuses} approvals={approvals} models={models}
           onOpenThread={(other) => void api.showMain(other)} onSwap={() => void api.showMain(id)} onClose={() => void api.tinyWindow({ hide: true })}
           tools={<><button className={`icon ${top ? 'on' : ''}`} aria-pressed={top} aria-label="Stay above other windows" title="Stay above other windows" onClick={() => { setTop(!top); void api.tinyWindow({ top: !top }) }}><Pin /></button><button className="icon" aria-label="Open in the main window" title="Open in the main window" onClick={() => void api.showMain(id).then(() => api.tinyWindow({ hide: true }))}><Maximize2 /></button></>} />
       </div>

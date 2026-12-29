@@ -3,6 +3,7 @@ import { NAME } from '../shared/brand'
 import { type Sight, sightOf } from './sight'
 import { Circles, STUCK, stuckAt } from './circles'
 import { LOCAL_HOST } from './containerPorts'
+import { contextOf } from '../shared/context'
 import type { ContainerSpec, Containers, Inside } from './containers'
 import { readFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
@@ -1355,9 +1356,8 @@ export class Engine {
   }
 
   async contextWindow(t: Pick<Thread, 'model' | 'planning'>): Promise<number> {
-    const ref = this.modelFor(t)!, info = await this.modelInfo(ref), own = this.own(ref).contextWindow
-    if (own) return Math.min(own, info?.contextWindow ?? own)
-    return Math.min(info?.usualContext ?? info?.contextWindow ?? 32_768, this.settings.maxContext)
+    const ref = this.modelFor(t)!
+    return contextOf(ref, await this.modelInfo(ref), this.settings)
   }
   /** What the user has set for this model. */
   private own = (ref: ModelRef): ModelSettings => this.settings.modelSettings[`${ref.providerId}/${ref.model}`] ?? {}

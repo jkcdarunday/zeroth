@@ -98,7 +98,7 @@ export function Configuration({ draft, set, state, models }: PageProps & { state
   const [tools, setTools] = useState<HelperTool[]>(), [busy, setBusy] = useState<string>(), [said, setSaid] = useState<string>()
   const known = [...new Set([...Object.keys(draft.projects), ...draft.recentWorkspaces])]
   const own = draft.projects[scope] ?? { actions: [] }, change = (p: Partial<typeof own>) => set({ projects: { ...draft.projects, [scope]: { ...own, ...p } } })
-  const number = (key: 'maxContext' | 'requestTimeoutSec' | 'goalMaxTurns' | 'compactAt' | 'retries' | 'instructionLimit', min: number, unit: string) => <Num min={min} unit={unit} value={draft[key]} onChange={(n) => set({ [key]: n })} />
+  const number = (key: 'requestTimeoutSec' | 'goalMaxTurns' | 'compactAt' | 'retries' | 'instructionLimit', min: number, unit: string) => <Num min={min} unit={unit} value={draft[key]} onChange={(n) => set({ [key]: n })} />
   const act = (what: string, job: () => Promise<string>) => { setBusy(what); setSaid(undefined); void job().then(setSaid, (e: Error) => setSaid(e.message)).finally(() => setBusy(undefined)) }
   const check = async () => { const list = await api.helperTools(); setTools(list); const gone = list.filter((t) => !t.version).map((t) => t.name); return gone.length ? `Missing: ${gone.join(', ')}.` : 'Everything is there.' }
   const kind = scope ? undefined : draft.defaultApprovalMode, image = draft.imageServer
@@ -129,7 +129,7 @@ export function Configuration({ draft, set, state, models }: PageProps & { state
           {image.api === 'openai' && <Row label="Picture model"><Text value={image.model ?? ''} placeholder="Chosen by the server" onChange={(m) => set({ imageServer: { ...image, model: m.trim() || undefined } })} /></Row>}
         </Section>
         <Section title="Limits">
-          <Row label="Context limit" note="The most a thread may hold, also when the model could take more">{number('maxContext', 4096, 'tokens')}</Row>
+          <Row label="Context limit" note="The most a thread may hold, in tokens. Empty uses all that the model server offers."><Text value={draft.contextLimit ? String(draft.contextLimit) : ''} placeholder="As the server has it" onChange={(t) => set({ contextLimit: Number(t) ? Math.max(4096, Math.round(Number(t))) : 0 })} /></Row>
           <Row label="Condense earlier messages at" note="How full the context is when the agent sums up what came before">{number('compactAt', 20, '%')}</Row>
           <Row below label="How to sum up" note="Your own words for the summary; the usual ones when empty"><Text lines={3} value={draft.compactPrompt} placeholder="For example: Keep all decisions, file names and open questions." onChange={(compactPrompt) => set({ compactPrompt })} /></Row>
           <Row label="Check goals separately" note="A second request confirms that a goal is really met"><Switch on={draft.goalJudge} onChange={(goalJudge) => set({ goalJudge })} /></Row>
