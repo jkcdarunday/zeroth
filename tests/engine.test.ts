@@ -1179,3 +1179,13 @@ it('gives a chat that only has the web nothing of this computer, nor its subagen
     expect((await engine.fork(t.id)).webOnly).toBe(true); expect((await engine.sideChat(t.id)).webOnly).toBe(true)
   } finally { more = [] }
 })
+
+it('says that it works before the model server has answered anything', async () => {
+  const t = await engine.createThread(workspace); script = ['ok']
+  let answer = () => {}
+  const slow = vi.spyOn(engine as unknown as { modelInfo(): Promise<unknown> }, 'modelInfo').mockImplementation(() => new Promise((r) => { answer = () => r(undefined) }))
+  const done = idle(); await engine.send(t.id, 'go')
+  await vi.waitFor(() => expect(slow).toHaveBeenCalled())
+  expect(events.findLast((e) => e.type === 'status')).toMatchObject({ threadId: t.id, status: 'thinking' })
+  slow.mockRestore(); answer(); await done
+})

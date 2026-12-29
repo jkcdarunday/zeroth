@@ -1181,6 +1181,8 @@ export class Engine {
     const branch = () => void repoState(t.workspace).then((r) => { if (r?.branch !== t.branch && this.threads.has(t.id)) this.patch(t, { branch: r?.branch }) }, () => {})
     if (!t.loose) branch()
     run.span = this.deps.telemetry?.start(t.parentId ? 'subagent' : 'run', { 'thread.id': t.id, model: t.model?.model, permissions: t.approvalMode, ...(this.deps.telemetry.content && { title: t.title }) }, t.parentId ? this.runs.get(t.parentId)?.span : undefined)
+    // Before the model server is asked anything, which can take seconds while it is busy.
+    this.status(t, 'thinking')
     run.done = body(run)
     if (!t.loose) void run.done.then(branch, branch)
     void run.done

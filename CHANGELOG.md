@@ -4,6 +4,7 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 
 ## Next
 
+- A thread no longer says "This work was interrupted" for the first seconds when the model server is slow to answer.
 - While the model writes a file, the thread says which one. Before, it kept saying "Reading 99%" or "Thinking", for minutes with a long file.
 - Long answers to a question of the agent stay inside their box in a narrow window.
 - Threads use the whole context that your model server offers. Before, they stopped at 131,072 tokens unless you raised the limit. A limit of your own stays.
