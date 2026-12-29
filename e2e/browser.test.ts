@@ -21,6 +21,7 @@ beforeAll(async () => {
     // Another host name makes this a different site, so it runs in its own process.
     if (req.url === '/inner') return html('<input placeholder="Card holder" id=i><button onclick="fetch(\'/framed\',{method:\'POST\',body:document.getElementById(\'i\').value}).then(()=>{document.body.append(\'thanks\')})">Pay</button><select><option>one<option>two</select>')
     if (req.url === '/long') return html('<h1>Long</h1><div style="height:5000px"></div>')
+    if (req.url === '/drawn') return html('<script>const first = innerWidth; document.write("<button>Drawn for " + first + "</button>"); setTimeout(() => document.body.append(first === innerWidth ? "It fits" : "It is " + innerWidth), 300)</script>')
     if (req.url === '/second') return html('<h1>Second page</h1>')
     html(`<h1>Shop</h1><form action="/upload" method="post" enctype="multipart/form-data"><input type="file" name="f" id="f" aria-label="Photo"><button>Send photo</button></form>
       <a href="/second" target="_blank">Open second</a> <a href="/file.txt">Get report</a>
@@ -148,4 +149,13 @@ it('does not click by an old picture after the page was resized or scrolled', as
   const all = results()
   expect(all[1]).toContain('Take a screenshot'); expect(all[3]).not.toContain('Nothing was clicked'); expect(all[5]).toContain('changed its size since the last screenshot'); expect(all[7]).not.toContain('Nothing was clicked'); expect(all[9]).toContain('was scrolled since')
   const [, width, height] = /^Saved as shots\/page\.png \((\d+)x(\d+)\)/.exec(all[2])!; expect(Number(width)).toBeGreaterThan(300); expect(Number(height)).toBeGreaterThan(300); expect(readFileSync(path.join(a.workspace, 'shots/page.png')).subarray(1, 4).toString()).toBe('PNG')
+})
+
+it('gives a page its place before it loads', async () => {
+  a = await launch(model.settings()); await newThread(a.page)
+  model.script = [[{ tool: 'browser_open', args: { url: `http://localhost:${port}/drawn` } }], [{ tool: 'browser_read', args: {} }], 'ok']
+  await send(a.page, 'open it')
+  const yes = a.page.locator('.approval').getByRole('button', { name: /in this thread|Allow once/ }).first()
+  await yes.click({ timeout: 4000 }).catch(() => {}); await a.page.waitForTimeout(1500); await waitIdle(a.page)
+  expect(model.requests.at(-1).messages.findLast((m: any) => m.role === 'tool').content).toContain('It fits')
 })

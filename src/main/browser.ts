@@ -333,7 +333,7 @@ export class AgentBrowser {
   get external() { return this.driver.external }
 
   state() {
-    return { id: this.id, external: this.external, tools: this.siteTools.length, view: this.view, ...this.driver.info(), ...this.later }
+    return { id: this.id, external: this.external, tools: this.siteTools.length, view: this.view, ...this.driver.info(), ...this.later, ...(this.coming && { url: this.coming, loading: true }) }
   }
 
   log(kind: string, text: string) {
@@ -352,7 +352,20 @@ export class AgentBrowser {
     return shown.slice(-100).map((m) => `[${m.kind}] ${m.text}`).join('\n')
   }
 
-  place(rect?: Rect) { this.driver.place(rect) }
+  place(rect?: Rect) { this.driver.place(rect); if (rect) this.placed?.() }
+  /** The address of a page that waits for its place. */
+  private coming?: string
+  private placed?: () => void
+  /** The side panel comes up with the first page. A page that loads meanwhile is drawn for another width, and Chromium need not tell it of the change. */
+  private async takePlace(url: string) {
+    if (this.external || !/^(about:blank)?$/.test(this.url)) return
+    this.coming = url
+    const there = new Promise<void>((r) => { this.placed = r })
+    this.host.changed()
+    // Nobody may be looking at this thread.
+    await Promise.race([there, sleep(400)])
+    this.coming = this.placed = undefined
+  }
   film(on: boolean) {
     if (this.driver.gone) return
     void this.cdp(on ? 'Page.startScreencast' : 'Page.stopScreencast', on ? { format: 'jpeg', quality: 55, maxWidth: 1000, maxHeight: 1000 } : {}).catch(() => {})
@@ -474,6 +487,7 @@ export class AgentBrowser {
       : /^(localhost|127\.|\[::1\])/.test(input) ? `http://${input}` : `https://${input}`
     if (!isWeb(url) && !(anything && /^(file|chrome-extension):/i.test(url))) throw new Error('Only http and https pages can be opened.')
     this.later = undefined
+    await this.takePlace(url)
     await Promise.race([
       this.driver.load(url),
       sleep(30_000),
