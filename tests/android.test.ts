@@ -7,7 +7,7 @@ import { expect, it } from 'vitest'
 import { frames, moreArgs, phonePath, placeOf } from '../src/core/android/phone'
 import { describe as list, type Look } from '../src/core/android/screen'
 import { licenceIn, partsOf } from '../src/core/android/sdk'
-import { androidTools, wanted } from '../src/core/android/tools'
+import { androidTools, wanted, fromPhone } from '../src/core/android/tools'
 import { goesAround, noOtherPhone, phoneAt } from '../src/core/android/around'
 import { authorizeCommand } from '../src/core/tools/workspace'
 import { processorsOf, unzip } from '../src/core/android/zip'
@@ -124,4 +124,13 @@ it('asks before a command uses the phone with adb, and leaves other phones alone
     expect(await go('auto')).toBe('none'); expect(asked).toEqual([['Use adb on the phone in Zeroth', true]])
     await go('full'); await go('auto', true, 'allow'); expect(asked).toHaveLength(1)
   } finally { phoneAt(0) }
+})
+
+it('finds servers of this computer from the phone', async () => {
+  const same = async (u: string) => u, moved = async (u: string) => u.replace(':8000', ':41000')
+  expect(await fromPhone('http://localhost:8000/a?b#c', same)).toBe('http://10.0.2.2:8000/a?b#c')
+  expect(await fromPhone('http://127.0.0.1:8000', same)).toBe('http://10.0.2.2:8000')
+  // A server in the container of the project has another port outside of it.
+  expect(await fromPhone('http://10.0.2.2:8000/', moved)).toBe('http://10.0.2.2:41000/')
+  for (const link of ['https://example.com/?u=http://localhost:1/', 'http://localhost.example.com/', 'geo:1,2']) expect(await fromPhone(link, moved)).toBe(link)
 })

@@ -43,6 +43,12 @@ export const noPhone = (why: () => string, show: (threadId: string) => void): To
   },
 })
 
+/** On the phone, localhost is the phone itself. What runs on this computer, or in the container of the project, is found under another address there. */
+export async function fromPhone(link: string, reach: (url: string) => Promise<string>): Promise<string> {
+  const local = /^(https?:\/\/)(localhost|127\.0\.0\.1|\[::1\]|10\.0\.2\.2)(?=[:/?#]|$)/i
+  if (!local.test(link)) return link
+  return (await reach(link.replace(local, '$1localhost'))).replace(local, (_, scheme: string) => `${scheme}10.0.2.2`)
+}
 export function androidTools(phone: Phone, sight: () => Sight, shell: boolean, watch: Watcher): Tool[] {
   /** What the model was told last. Its numbers mean these, whatever is on the screen by now. */
   let told: Ref[] = []
@@ -130,12 +136,14 @@ export function androidTools(phone: Phone, sight: () => Sight, shell: boolean, w
     {
       name: 'android_open',
       description: 'Open an app on the Android phone inside Zeroth, which is started if needed. Without app, lists the apps. Unless the user says otherwise, "the phone" or "the Android device" is this one; adb does not see it.',
-      parameters: { type: 'object', properties: { app: s('Its name or package, such as Settings or com.android.settings'), link: s('A link to open instead, such as https://… or geo:…') } },
+      parameters: { type: 'object', properties: { app: s('Its name or package, such as Settings or com.android.settings'), link: s('A link to open instead, such as https://… or geo:…. A page on this computer needs a server, and opens as http://localhost:PORT/…; files do not open this way') } },
       async run(args, ctx) {
         await begin(ctx); ctx.signal.throwIfAborted()
-        const link = args.link === undefined ? '' : str(args, 'link').trim()
+        let link = args.link === undefined ? '' : str(args, 'link').trim()
         if (link) {
-          if (!/^[a-z][a-z0-9+.-]*:[^\s'"\\`<>]+$/i.test(link) || /^(file|content|intent|javascript):/i.test(link)) throw new Error('That is not a link that can be opened.')
+          if (/^file:/i.test(link)) throw new Error('Files do not open as a link on the phone. For a page of the project, start a server in its folder, such as python3 -m http.server 8000, and open http://localhost:8000/… here.')
+          link = await fromPhone(link, ctx.reachUrl)
+          if (!/^[a-z][a-z0-9+.-]*:[^\s'"\\`<>]+$/i.test(link) || /^(content|intent|javascript):/i.test(link)) throw new Error('That is not a link that can be opened.')
           await ctx.approve('Open a link on Android', link)
           const out = await phone.shell(`am start -W -a android.intent.action.VIEW -d '${link}'`, 20_000, ctx.signal)
           if (/unable to resolve|Error:/i.test(out)) throw new Error('No app on the phone opens this kind of link.')
