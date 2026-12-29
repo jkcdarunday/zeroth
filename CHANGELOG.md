@@ -4,6 +4,8 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 
 ## Next
 
+## 0.0.3 (2026-12-29)
+
 - "Approve for me" knows that the phone is a virtual one, and no longer stops at harmless steps there, such as looking at the page that is being tested. It still asks before mail, messages, purchases and the like.
 - The agent finds pages of this computer on the phone at the first try: addresses on localhost lead there, also into the container of a project.
 - The first page that the agent opens is drawn for the width it is shown in. Some pages kept the layout of a much wider window, with parts out of sight.
