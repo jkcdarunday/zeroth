@@ -129,6 +129,7 @@ Plugins, skills and [MCP](https://modelcontextprotocol.io) servers · web search
 
 - **On Linux and macOS** commands run in a sandbox (`bubblewrap`, Seatbelt): they can change the project and nothing else, and have no network, until you allow more.
 - **On Windows** the sandbox is weaker and off until you turn it on. It only holds back writing outside the project, not reading or the network. Let it ask first there, or work in WSL.
+- **Web only** is a kind of chat for research. It has no commands and none of your files or sign-ins, so a page that tries to mislead the model finds nothing to take.
 - **Approve for me** is on at first: what goes beyond the project is judged by your model in a request of its own, which sees only your words and the action. Unless it clearly says yes, you are asked, and always for `sudo`, `git push`, uploads and anything that names keys or passwords.
 - Per thread you can also choose to only read, ask every time, ask for everything beyond the project, or full access. **Settings → General** sets what new threads start with, and a project can have its own.
 - Web pages, repositories and MCP servers count as strangers. A project's hooks and servers run only after you trust it.

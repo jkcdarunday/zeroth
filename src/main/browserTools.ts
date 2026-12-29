@@ -19,6 +19,7 @@ const isLocal = (host: string) => /^(localhost|127\.\d+\.\d+\.\d+|\[::1\])$/.tes
 /** Every other site than this computer is approved once per thread. Files count as what they are. */
 async function authorize(ctx: ToolContext, b: AgentBrowser, url = b.url, justApproved?: string) {
   if (!/^file:/i.test(url)) return askSite(ctx, url, b.external, justApproved)
+  if (ctx.webOnly) throw new Error('This chat opens web pages only. Read its files with read_file.')
   if (b.external) throw new Error('Files can only be opened in the built-in browser.')
   await locate(ctx.workspace, fileURLToPath(url), ctx.folders)
   if (ctx.access(fileURLToPath(url)) === 'none') throw new Error('The user does not let agents read this file.')

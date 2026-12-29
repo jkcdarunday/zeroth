@@ -13,6 +13,8 @@ export interface Remember { origin?: string; /** The site that can be allowed or
 
 export interface ToolContext {
   threadId: string
+  /** See webOnly.ts. */
+  webOnly?: boolean
   workspace: string
   /** Further folders of the project, with the same rights as the workspace. */
   folders: string[]

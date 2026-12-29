@@ -266,14 +266,15 @@ export async function createHost(data: string, ui: HostUi): Promise<Host> {
     projectInfo: (project) => git.repoState(project).catch(() => undefined),
     createThread: async (workspace, opts) => {
       if (!workspace) {
-        const { temporary } = opts ?? {}
+        const { temporary, webOnly } = opts ?? {}
         const { chatsFolder } = engine.settings, own = path.join(path.isAbsolute(chatsFolder) ? chatsFolder : path.join(data, 'chats'), randomUUID().slice(0, 8))
         await mkdir(own, { recursive: true })
-        return engine.createThread(own, { loose: true, temporary })
+        return engine.createThread(own, { loose: true, temporary, webOnly })
       }
       if (!path.isAbsolute(workspace) || !(await stat(workspace).catch(() => undefined))?.isDirectory()) throw new Error(`Not a folder: ${workspace}`)
       engine.settings.recentWorkspaces = [workspace, ...engine.settings.recentWorkspaces.filter((w) => w !== workspace)].slice(0, 10)
       await store.saveSettings(engine.settings)
+      if (opts?.webOnly) throw new Error('A chat that only has the web cannot work in a project.')
       return engine.createThread(workspace, opts)
     },
     moveTo: async (id, project) => {

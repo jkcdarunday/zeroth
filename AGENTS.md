@@ -56,6 +56,7 @@ same address inside the container.
   - `move.ts` threads to another computer; `editorLink.ts` editors; `catalogue.ts` lists of plugins; `pdf.ts`; `windows.ts` finding programs there
   - `containers.ts` lasting containers of projects, with Podman or Docker; `containerPorts.ts` their servers on localhost; `devcontainer.ts` what files of the project say about them
   - `searx.ts` the search server that Zeroth runs in a container; `tools/web.ts` asks it
+  - `webOnly.ts` chats that have only the web: the list of their tools, and which addresses are private
   - `netProxy.ts`, `hosts.ts`, `privateFiles.ts`: what commands may reach and see
   - `android/` the phone: `sdk.ts` finds or fetches it, `phone.ts` runs it, `screen.ts` and `tools.ts` for the agent, `mouth.ts` its microphone, `around.ts` commands that would reach it with adb; `src/main/android.ts` and `Android.tsx` connect and show it
   - `sight.ts` sizes of pictures that a model points into, and the way back from its points; used by browser, desktop and phone
@@ -95,6 +96,7 @@ same address inside the container.
 - **New `Api` methods** go in `host.ts` unless they need a desktop, and are closed to phones until listed in `remoteControl.ts`.
 - **`src/core` also runs on SSH machines**, where node-pty and Electron do not exist.
 - Commands of the agent need `authorizeCommand`, `sandboxArgv` and `commandEnv` together, with the same box. Stopping one in a container needs `endJob` as well.
+- **Chats with only the web** (`t.webOnly`) get nothing of the user. Tools reach them only through the list in `webOnly.ts`; whatever else goes into a prompt or a tool of theirs (instructions, skills, files, sessions) has to look at `webOnly` too.
 - **Points in pictures:** send pictures only through `fit` and `hint` of `sight.ts`, and refuse points when what was shown has moved since.
 - **Android:** never use the usual adb server or a phone plugged in; go through `Phone`. Nothing of Google's SDK is shipped.
 - **MCP views** (`McpApp.tsx`) are pages of strangers: whatever they ask for needs an approval or the user's own click.

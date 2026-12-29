@@ -19,6 +19,7 @@ import { parseSchedule } from './schedule'
 import { type Skill, fillArguments, loadSkills, readSkill, skillsIn } from './skills'
 import { exec, sandboxAvailable, shellArgv } from './tools/sandbox'
 import type { Terminals } from './terminals'
+import { forWebOnly, ownFile } from './webOnly'
 import type { Worktrees } from './worktrees'
 import { COMPACT_PROMPT, compactionCut, estimateTokens, modelMessages } from './context'
 import { goalAuditText, goalContinueText, goalStartText, parseGoalCommand, planContinueText } from './goal'
@@ -205,7 +206,7 @@ export class Engine {
   listThreads(): ThreadMeta[] {
     return [...this.threads.values()]
       .sort((a, b) => b.updatedAt - a.updatedAt)
-      .map(({ id, title, project, updatedAt, pinned, archived, unread, parentId, parentCall, loose, worktree, createdAt, side, temporary, lasting, role, phase, branch, messages }) => ({ branch, lasting, role, phase, id, title, project, createdAt, updatedAt, pinned, archived, unread, parentId, parentCall, loose, side, temporary, worktree: !!worktree, empty: side ? messages.at(-1)?.synthetic === 'moved' || !messages.length : !messages.length }))
+      .map(({ id, title, project, updatedAt, pinned, archived, unread, parentId, parentCall, loose, worktree, createdAt, side, temporary, webOnly, lasting, role, phase, branch, messages }) => ({ branch, lasting, role, phase, id, title, project, createdAt, updatedAt, pinned, archived, unread, parentId, parentCall, loose, side, temporary, worktree: !!worktree, empty: side ? messages.at(-1)?.synthetic === 'moved' || !messages.length : !messages.length }))
   }
 
   search(text: string): { id: string; excerpt?: string }[] {
@@ -241,7 +242,7 @@ export class Engine {
     return t
   }
 
-  async createThread(project: string, opts: { worktree?: boolean; base?: string; withChanges?: boolean; /** Off for code of other people, which a setup script would run. */ setup?: boolean; loose?: boolean; temporary?: boolean; start?: ThreadStart } = {}): Promise<Thread> {
+  async createThread(project: string, opts: { worktree?: boolean; base?: string; withChanges?: boolean; /** Off for code of other people, which a setup script would run. */ setup?: boolean; loose?: boolean; temporary?: boolean; webOnly?: boolean; start?: ThreadStart } = {}): Promise<Thread> {
     const now = Date.now()
     const id = randomUUID()
     project = path.resolve(project)
@@ -249,7 +250,7 @@ export class Engine {
       ? await this.worktrees.create(id, project, { base: opts.base, withChanges: opts.withChanges ?? false })
       : { workspace: project }
     const t: Thread = {
-      id, title: 'New thread', project, ...place, loose: opts.loose ?? (this.isChat(project) || undefined), start: opts.start, ...(opts.temporary && { temporary: true, memories: 'off' as const }), queued: [], createdAt: now, updatedAt: now,
+      id, title: 'New thread', project, ...place, loose: opts.loose ?? (this.isChat(project) || undefined), start: opts.start, ...(opts.temporary && { temporary: true, memories: 'off' as const }), ...(opts.webOnly && { webOnly: true, memories: 'off' as const }), queued: [], createdAt: now, updatedAt: now,
       ...this.defaults(project),
       messages: [], compactedUpTo: 0, plan: [], allowedOrigins: [],
     }
@@ -297,6 +298,8 @@ export class Engine {
     if (this.runs.has(id)) throw new Error('Wait for the current run to finish before moving the thread.')
     if (t.worktree) throw new Error('This thread works in a separate copy. Move it back to its project folder first.')
     if (t.parentId) throw new Error('A subagent moves only with its thread.')
+    // What pages left in it would come along to where there is something to take.
+    if (t.webOnly) throw new Error('This chat only has the web, so it stays where it is. Start an ordinary thread and take over what you need.')
     await this.deps.terminals.closeThread(id)
     this.patch(t, { project, workspace: project, loose: undefined, turnTree: undefined, findings: undefined })
     if (t.messages.length) this.append(t, { role: 'user', synthetic: 'moved', text: `[The workspace is now ${project}. Files from before stay where they were. Use this location from now on. Terminals were closed.]` })
@@ -504,6 +507,8 @@ export class Engine {
     const t = this.getThread(id)
     if (this.runs.has(id)) throw new Error('Wait for the current run to finish before moving the thread.')
     if (t.parentId) throw new Error('A subagent moves only with its thread.')
+    // What pages left in it would come along to where there is something to take.
+    if (t.webOnly) throw new Error('This chat only has the web, so it stays where it is. Start an ordinary thread and take over what you need.')
     await this.wake(id)
     const files = await packFiles(id, t.workspace, there, t.worktree?.base)
     return structuredClone({ thread: carry(t), files })
@@ -638,7 +643,7 @@ export class Engine {
     }
     return usual
   }
-  private serverNames = (t: Thread) => { const only = this.roleOf.get(t.id)?.servers; return this.deps.mcp.names(t.project).filter((n) => !only || only.includes(n)) }
+  private serverNames = (t: Thread) => { if (t.webOnly) return []; const only = this.roleOf.get(t.id)?.servers; return this.deps.mcp.names(t.project).filter((n) => !only || only.includes(n)) }
 
   setRecap(id: string, recap: Thread['recap']) { this.patch(this.getThread(id), { recap }) }
   private patch(t: Thread, patch: Partial<Omit<Thread, 'messages'>>) {
@@ -843,10 +848,10 @@ export class Engine {
     return [...this.settings.hooks, ...this.enabledPlugins(t.project).flatMap((p) => p.pack?.hooks ?? []), ...(this.trustedPack(t.project)?.hooks ?? [])]
   }
   private skillDirs = (project?: string) => [...this.enabledPlugins(project).flatMap((p) => p.places.skills), ...(this.deps.skillDirs ?? [])]
-  private roles = (t: Thread) => loadRoles(t.workspace, [...this.enabledPlugins(t.project).flatMap((p) => p.places.agents), ...(this.deps.agentDirs ?? [])], this.trusts(t.project))
+  private roles = (t: Thread) => t.webOnly ? loadRoles(t.workspace, [], false) : loadRoles(t.workspace, [...this.enabledPlugins(t.project).flatMap((p) => p.places.agents), ...(this.deps.agentDirs ?? [])], this.trusts(t.project))
 
   allSkills = async (workspace: string, trusted = true, project?: string): Promise<Skill[]> => (await loadSkills(workspace, this.skillDirs(project), trusted)).map((s) => { const of = this.plugins.find((p) => (s.dir ?? s.file)?.startsWith(p.dir + path.sep)); return of ? { ...s, plugin: of.name } : s })
-  skills = async (t: Thread): Promise<Skill[]> => { const only = this.roleOf.get(t.id)?.skills; return (await this.allSkills(t.workspace, this.trusts(t.project), t.project)).filter((s) => !this.settings.skillsOff.includes(s.name) && !this.settings.projects[t.project]?.skillsOff?.includes(s.name) && (!only || only.includes(s.name))) }
+  skills = async (t: Thread): Promise<Skill[]> => { if (t.webOnly) return []; const only = this.roleOf.get(t.id)?.skills; return (await this.allSkills(t.workspace, this.trusts(t.project), t.project)).filter((s) => !this.settings.skillsOff.includes(s.name) && !this.settings.projects[t.project]?.skillsOff?.includes(s.name) && (!only || only.includes(s.name))) }
   private hook = async (t: Thread, event: HookEvent, input: { tool?: string; args?: Record<string, unknown>; [k: string]: unknown }, signal = new AbortController().signal): Promise<HookOutput> =>
     runHooks(await this.hooksFor(t, event), event, { threadId: t.id, workspace: t.workspace, ...input }, t.workspace, signal)
   /** For moments where a hook is only told; its failure is shown but stops nothing. */
@@ -959,7 +964,7 @@ export class Engine {
     const child: Thread = o.again ?? {
       id: randomUUID(), title, project: t.project, workspace: t.workspace, queued: [], createdAt: now, updatedAt: now,
       model: await this.roleModel(role, this.settings.subagentModel ?? t.model), effort: role.effort ?? t.effort,
-      approvalMode: t.approvalMode, messages: [], compactedUpTo: 0, plan: [], allowedOrigins: [...t.allowedOrigins], parentId: t.id, parentCall: o.callId, role: role.name, phase: o.phase,
+      approvalMode: t.approvalMode, messages: [], compactedUpTo: 0, plan: [], allowedOrigins: [...t.allowedOrigins], ...(t.webOnly && { webOnly: true, memories: 'off' as const }), parentId: t.id, parentCall: o.callId, role: role.name, phase: o.phase,
     }
     // Checked each time: the main thread's permissions may have been lowered since.
     child.approvalMode = role.readOnly || t.planning ? 'read-only' : t.approvalMode
@@ -993,7 +998,7 @@ export class Engine {
   }
 
   /** Further folders of the thread's project. */
-  folders = (t: Thread): string[] => [...new Set([...(this.settings.projects[t.project]?.folders ?? []), ...opened(this.fileRules(t), t.workspace), ...this.grants(t).filter((g) => g.kind === 'folder' && g.write).map((g) => g.value)])].filter((f) => path.isAbsolute(f))
+  folders = (t: Thread): string[] => t.webOnly ? [] : [...new Set([...(this.settings.projects[t.project]?.folders ?? []), ...opened(this.fileRules(t), t.workspace), ...this.grants(t).filter((g) => g.kind === 'folder' && g.write).map((g) => g.value)])].filter((f) => path.isAbsolute(f))
   profileOf = (t: Thread) => this.settings.profiles.find((p) => p.id === this.topOf(t).profile)
   private ownFile = (project: string) => (this.trusts(project) && !this.isChat(project) ? projectFile(project) : { rules: [], files: [] })
   private fileRules = (t: Thread) => [...this.settings.fileRules, ...(this.profileOf(t)?.files ?? []), ...this.ownFile(t.project).files]
@@ -1032,7 +1037,7 @@ export class Engine {
   private isChat = (project: string) => [...this.threads.values()].some((x) => x.project === project && x.loose)
   /** Who answers what a thread has to ask. A helper that only reads is held to that by `modeOf`; its questions are answered as in the main thread. */
   private asksAs = (t: Thread) => { const top = this.topOf(t); return t !== top && t.approvalMode === 'read-only' && !top.planning ? top.approvalMode : t.approvalMode }
-  private modeOf = (t: Thread) => (t.planning || this.settings.lockdown ? 'read-only' as const : t.approvalMode)
+  private modeOf = (t: Thread) => (t.planning || this.settings.lockdown ? 'read-only' as const : t.webOnly && t.approvalMode === 'full' ? 'auto' as const : t.approvalMode)
 
   private async box(t: Thread, approve: ToolContext['approve'], run?: Run): Promise<Box> {
     const inside = this.modeOf(t) === 'read-only' ? undefined : this.containerFor(t)
@@ -1331,6 +1336,10 @@ export class Engine {
     return t.systemPrompt?.light ? lightTools(all, { goal: !!t.goal, planning: !!t.planning || !!t.planDoc }) : all
   }
   private allTools(t: Thread): Tool[] {
+    const all = this.everyTool(t)
+    return t.webOnly ? all.filter((x) => forWebOnly(x.name)) : all
+  }
+  private everyTool(t: Thread): Tool[] {
     if (this.settings.lockdown) return [...this.tools.values()].filter((x) => LOCAL.has(x.name) && !(t.parentId && MAIN_ONLY.has(x.name)))
     const role = this.roleOf.get(t.id)
     const all = [...this.tools.values(), ...(this.serverNames(t).length ? mcpTools : []), ...(this.settings.searchHere && this.deps.search ? [webSearch(this.deps.search)] : URL.canParse(this.settings.searchUrl) ? [webSearch(this.settings.searchUrl)] : []), ...(this.settings.browser.fetch ? [readWeb] : []), ...(URL.canParse(this.settings.imageServer.url) ? [imageTool(this.settings.imageServer, this.settings.photos)] : []), ...(this.settings.confetti && (!t.parentId || t.side) ? [confetti(() => this.emit({ type: 'confetti', threadId: t.id }))] : []), ...(this.deps.extraTools?.(t.id) ?? [])].filter((x) => (ALWAYS.has(x.name) || roleAllows(role, x.name)) && !switchedOff(x.name, this.settings.tools.off))
@@ -1383,7 +1392,7 @@ export class Engine {
     if (own) this.roleOf.set(t.id, own)
     else this.roleOf.delete(t.id)
     const skills = await this.skills(t)
-    const mcpServers = this.serverNames(t), wishes = [this.settings.instructions.trim(), styleText(this.settings)].filter(Boolean).join('\n\n'), persona = this.deps.persona?.(t)
+    const mcpServers = this.serverNames(t), wishes = [t.webOnly ? '' : this.settings.instructions.trim(), styleText(this.settings)].filter(Boolean).join('\n\n'), persona = this.deps.persona?.(t)
     const { room, light } = await this.room(t)
     // A long AGENTS.md may take a seventh of a small context.
     const limit = Math.min(this.settings.instructionLimit, light && room ? Math.floor(room / 2) : Infinity), browser = this.allTools(t).some((x) => x.name === 'browser_open')
@@ -1391,7 +1400,7 @@ export class Engine {
     const key = JSON.stringify([t.workspace, t.approvalMode, skills.map((s) => [s.name, s.description]), roles.map((r) => r.name), mcpServers, wishes, this.folders(t), t.parentId ? 0 : own, this.trusts(t.project), ...(persona ? [persona.key] : []), ...(light ? ['light', limit] : []), ...(browser ? [] : ['no browser']), ...(inside ? [inside.image, inside.net] : [])])
     if (t.systemPrompt?.key === key) return
     const { instructionNames: names } = this.settings
-    t.systemPrompt = { key, ...(light && { light }), ...(await buildSystemPrompt(t, { folders: this.folders(t), instructions: wishes, skills, roles, mcpServers, role: persona ? { name: 'assistant', prompt: persona.text } as AgentRole : own, trusted: this.trusts(t.project), helper: !!t.parentId, global: await globalInstructions(this.deps.instructionDirs ?? []), rules: { names, limit }, light, browser, container: inside && { image: inside.image, net: inside.net } })) }
+    t.systemPrompt = { key, ...(light && { light }), ...(await buildSystemPrompt(t, { folders: this.folders(t), instructions: wishes, skills, roles, mcpServers, role: persona ? { name: 'assistant', prompt: persona.text } as AgentRole : own, trusted: this.trusts(t.project), helper: !!t.parentId, global: await globalInstructions(t.webOnly ? [] : this.deps.instructionDirs ?? []), rules: { names, limit }, light, browser, container: inside && { image: inside.image, net: inside.net } })) }
     this.emit({ type: 'thread-patch', threadId: t.id, patch: { systemPrompt: t.systemPrompt } })
     this.save(t)
   }
@@ -1500,10 +1509,11 @@ export class Engine {
     this.status(t, 'tool', call.name)
     const ctx: ToolContext = {
       threadId: t.id,
+      webOnly: t.webOnly,
       workspace: t.workspace,
       folders: this.folders(t),
       mode: this.modeOf(t),
-      access: (abs) => accessOf(this.fileRules(t), t.workspace, abs) ?? (this.grants(t).some((g) => g.kind === 'folder' && !g.write && (abs === g.value || abs.startsWith(g.value + path.sep))) ? 'read' : undefined),
+      access: (abs) => (t.webOnly && !ownFile(t.workspace, abs) ? 'none' : undefined) ?? accessOf(this.fileRules(t), t.workspace, abs) ?? (this.grants(t).some((g) => g.kind === 'folder' && !g.write && (abs === g.value || abs.startsWith(g.value + path.sep))) ? 'read' : undefined),
       inside: this.modeOf(t) !== 'read-only' && !!this.containerOf(t),
       box: () => this.box(t, ctx.approve, run),
       signal,

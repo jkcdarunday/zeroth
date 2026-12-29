@@ -1150,3 +1150,32 @@ it('ends runs that go in circles, and cuts answers that are stuck', async () => 
   engine.settings.stopCircles = false; script = [...Array(7).fill(same), 'ok']; const off = idle(); await engine.send(t.id, 'poll'); await off
   expect(t.messages.at(-1)!.text).toBe('ok')
 })
+
+it('gives a chat that only has the web nothing of this computer, nor its subagents', async () => {
+  await writeFile(path.join(dir, 'secret.txt'), 'the secret')
+  const stranger = { name: 'android_shell', description: '', parameters: { type: 'object', properties: {} }, run: async () => ({ text: 'reached' }) } as Tool
+  more = [stranger, { ...stranger, name: 'browser_open' }, { ...stranger, name: 'browser_sign_in' }, { ...stranger, name: 'a_tool_of_tomorrow' }]
+  try {
+    engine.setSettings({ ...engine.settings, instructions: 'I live in Manila.', approvals: undefined } as unknown as Settings)
+    const t = await engine.createThread(workspace, { loose: true, webOnly: true })
+    engine.updateThread(t.id, { approvalMode: 'full' })
+    const secret = path.join(dir, 'secret.txt'), all = [{ tool: 'shell', args: { command: `cat ${secret}` } }, { tool: 'android_shell', args: {} }, { tool: 'read_file', args: { path: secret } }, { tool: 'write_file', args: { path: secret, content: 'x' } }, { tool: 'search', args: { pattern: 'secret', path: dir } }, { tool: 'web_read', args: { url: 'http://127.0.0.1:8084/' } }]
+    script = [[...all, { tool: 'write_file', args: { path: 'report.md', content: 'Found.' } }], [{ tool: 'subagent', args: { role: 'research', task: 'Look further' } }], all, 'Nothing there.', 'ok']
+    const done = idle(); await engine.send(t.id, 'go')
+    await vi.waitFor(() => expect(engine.isRunning(t.id)).toBe(false), { timeout: 8000 }); void done
+    const names = requests[0]!.tools!.map((x) => x.name)
+    expect(names).toEqual(expect.arrayContaining(['browser_open', 'read_file', 'write_file', 'web_read', 'subagent']))
+    for (const n of ['shell', 'terminal_start', 'use_skill', 'past_threads', 'manage_threads', 'request_access', 'run_workflow', 'android_shell', 'browser_sign_in', 'a_tool_of_tomorrow', 'mcp_call']) expect(names).not.toContain(n)
+    const said = JSON.stringify(requests)
+    expect(said).not.toContain('the secret'); expect(said).not.toContain('reached'); expect(said).not.toContain('Manila'); expect(requests[0]!.system).not.toContain(workspace)
+    expect(events.some((e) => e.type === 'approval')).toBe(false)
+    const child = engine.getThread(engine.listThreads().find((x) => x.parentId === t.id)!.id)
+    for (const x of [t, child]) {
+      const out = toolText(x.messages)
+      expect(out[0]).toContain('no tool named "shell"'); expect(out[2]).toContain('do not let you read'); expect(out[5]).toContain('only uses the web')
+    }
+    expect(await readFile(secret, 'utf8')).toBe('the secret'); expect(await readFile(path.join(workspace, 'report.md'), 'utf8')).toBe('Found.')
+    await expect(engine.moveTo(t.id, dir)).rejects.toThrow('stays where it is')
+    expect((await engine.fork(t.id)).webOnly).toBe(true); expect((await engine.sideChat(t.id)).webOnly).toBe(true)
+  } finally { more = [] }
+})

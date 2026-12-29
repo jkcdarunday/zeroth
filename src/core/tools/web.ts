@@ -1,5 +1,6 @@
 import { siteKey, siteName } from '../hosts'
 import { pdfText } from '../pdf'
+import { refuseHome } from '../webOnly'
 import { type Tool, type ToolContext, optNum, str } from './types'
 
 /** Asks a SearXNG server: one of the user, or the one that Zeroth runs, which may have to start first. */
@@ -29,8 +30,11 @@ export async function askSite(ctx: ToolContext, url: string, ownChrome = false, 
   const { protocol, hostname, origin } = new URL(url)
   if (protocol === 'about:') return
   if (!/^https?:$/.test(protocol)) throw new Error('Only web pages can be used.')
+  if (ctx.webOnly && ownChrome) throw new Error('This chat has a browser of its own and cannot use that of the user.')
   const access = ctx.siteAccess(url, ownChrome)
   if (access === 'block') throw new Error(`The user has blocked ${hostname}. Do not try to reach it another way.`)
+  // It knows nothing that a site could be told, so there is no need to ask for each.
+  if (ctx.webOnly) return refuseHome(url)
   if (isLocal(hostname) || access === 'allow') return
   if (justApproved && URL.canParse(justApproved) && new URL(justApproved).origin === origin) return
   await ctx.approve(`Use ${hostname} in ${ownChrome ? 'your own browser' : 'the browser'}`, url, { origin: siteKey(origin, ownChrome), ...(!ownChrome && { site: siteName(url) }) })

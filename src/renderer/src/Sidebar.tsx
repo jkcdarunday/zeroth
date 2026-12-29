@@ -1,4 +1,4 @@
-import { Archive, Bot, Box, LibraryBig, NotebookPen, PanelsTopLeft, ShieldCheck, AtSign, Bell, Check, ChevronDown, ChevronRight, CircleHelp, Clock, Ellipsis, Folder, FolderOpen, FolderPlus, GitBranch, GitPullRequest, GripVertical, Keyboard, LayoutGrid, ListFilter, MailCheck, MessageCircle, PawPrint, Pin, PinOff, Search, Server, Settings, SlidersHorizontal, SquarePen } from 'lucide-react'
+import { Archive, Bot, Globe, Box, LibraryBig, NotebookPen, PanelsTopLeft, ShieldCheck, AtSign, Bell, Check, ChevronDown, ChevronRight, CircleHelp, Clock, Ellipsis, Folder, FolderOpen, FolderPlus, GitBranch, GitPullRequest, GripVertical, Keyboard, LayoutGrid, ListFilter, MailCheck, MessageCircle, PawPrint, Pin, PinOff, Search, Server, Settings, SlidersHorizontal, SquarePen } from 'lucide-react'
 import { useRef, useState } from 'react'
 import type { HostInfo } from '../../shared/api'
 import type { ApprovalRequest, RunStatus, SidebarEntry, ThreadMeta } from '../../shared/types'
@@ -161,7 +161,7 @@ function ThreadRow({ thread: t, active, state, renaming, onRenamed, onMenu, doin
           onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { e.currentTarget.value = t.title; e.currentTarget.blur() } }}
           onBlur={(e) => { onRenamed(); const title = e.target.value.trim(); if (title && title !== t.title) go(api.updateThread(t.id, { title })) }} />
       ) : (
-        <Button className="open" translate="no" title={label ? `${t.title}: ${label}` : t.title} onClick={() => d.open(t.id)} onDoubleClick={() => d.rename(t.id)} icon={t.temporary && <MessageCircle className="tiny" />}
+        <Button className="open" translate="no" title={label ? `${t.title}: ${label}` : t.title} onClick={() => d.open(t.id)} onDoubleClick={() => d.rename(t.id)} icon={t.webOnly ? <Globe className="tiny" /> : t.temporary && <MessageCircle className="tiny" />}
           end={<>
             {t.worktree && <span className="copy" title="Works in its own copy of the project"><GitBranch /></span>}
             {state ? <span className={`dot ${state}`} /> : <time>{ago(t.updatedAt)}</time>}

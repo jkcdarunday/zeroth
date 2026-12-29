@@ -13,6 +13,8 @@ import { Recorder } from './recorder'
 export interface TabsDeps {
   emit(e: EngineEvent): void
   workspace(): string
+  /** For a chat that only has the web, see core/webOnly.ts. */
+  webOnly(): boolean
   tempDir: string
   /** Where recordings go, or nothing when they are switched off. */
   recordings(): string | undefined
@@ -106,8 +108,9 @@ export class BrowserTabs implements TabHost {
 
   add(make?: (events: PageEvents) => PageDriver): AgentBrowser {
     if (this.tabs.length >= MAX_TABS) throw new Error(`There are already ${MAX_TABS} tabs. Close one first.`)
-    const tab = new AgentBrowser(make ?? embeddedPage(this.window, browserSession(), () => this.deps.settings().desktopWidth), this)
+    const tab = new AgentBrowser(make ?? embeddedPage(this.window, browserSession(this.deps.webOnly() ? this.threadId : undefined), () => this.deps.settings().desktopWidth), this)
     tab.driver.contents?.on('found-in-page', (_e, r) => { this.found = { at: r.activeMatchOrdinal, of: r.matches }; this.changed() })
+    if (this.deps.webOnly()) tab.driver.contents?.setWebRTCIPHandlingPolicy('disable_non_proxied_udp')
     tab.offerTools = this.deps.settings().siteTools
     this.tabs.push(tab)
     this.select(tab.id)
@@ -211,7 +214,7 @@ export class BrowserTabs implements TabHost {
 
   private unsaved?: { origin: string; username: string; password: string }
   signedIn(_tab: AgentBrowser, origin: string, username: string, password: string) {
-    if (!this.deps.settings().passwords) return
+    if (!this.deps.settings().passwords || this.deps.webOnly()) return
     void this.deps.data.isNew(origin, username, password).then((yes) => { if (yes) { this.unsaved = { origin, username, password }; this.changed() } }, () => {})
   }
   async answerLogin(answer: 'save' | 'never' | 'later') {
@@ -237,7 +240,7 @@ export class BrowserTabs implements TabHost {
     try { await this.whenFree(signal) } finally { this.signIn = undefined; this.changed() }
   }
 
-  visited(url: string, title: string) { this.deps.data.visited(url, title) }
+  visited(url: string, title: string) { if (!this.deps.webOnly()) this.deps.data.visited(url, title) }
   private found?: { at: number; of: number }
   private sought = ''
   find(text: string, back = false) {

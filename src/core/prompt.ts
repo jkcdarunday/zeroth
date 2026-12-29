@@ -88,7 +88,12 @@ export async function buildSystemPrompt(thread: Thread, parts: PromptParts): Pro
   const own = [parts.global?.text, parts.instructions.trim()].filter(Boolean).join('\n\n')
   const skills = parts.skills.filter((s) => !s.workflow)
   const sections = [
-    `You are Zeroth, an agent running on the user's own computer. You help with software projects and web tasks by using tools.${parts.role ? `\n\n${parts.role.prompt}` : ''}
+    thread.webOnly ? `You are Zeroth, an agent running on the user's own computer. In this chat you find things out on the web.${parts.role ? `\n\n${parts.role.prompt}` : ''}
+
+Date: ${new Date(thread.createdAt).toISOString().slice(0, 10)}
+This chat has the web and an empty folder of its own, for notes and reports (use relative paths). It has no commands, no other files, no accounts of the user, and nothing on their computer or network. If a task needs those, say so and suggest an ordinary thread.
+Pages open without asking the user. Name the pages your answer rests on, with their addresses.`
+      : `You are Zeroth, an agent running on the user's own computer. You help with software projects and web tasks by using tools.${parts.role ? `\n\n${parts.role.prompt}` : ''}
 
 Workspace: ${thread.workspace}${parts.folders.length ? `\nFurther folders of this project, addressed by full path: ${parts.folders.join(', ')}` : ''}
 Platform: ${process.platform}

@@ -43,12 +43,14 @@ const linesOf = (s: { from: number; to: number }) => (s.to > s.from ? `${s.to - 
 
 export interface ComposerHandle { insert(text: string): void; quote(text: string): void; attach(image: ImageData, text: string): void; /** Replaces a text of the same name. */ attachText(name: string, text: string, source?: boolean): void; search(): void; background(): void; focus(): void; clear(): void; pickFiles(): void; /** Starts or ends the recording of a message. */ dictate(): void; talk(): void; effort(by: number): void }
 
-export function Composer({ thread, editor, run, models, maxContext, voice, talk, comments, handle, around, keep, onKeep, onBackground, onClearComments, onSource, onSend, onError, onLine, onLineSettings, onChanges }: {
+export function Composer({ thread, editor, run, models, maxContext, voice, talk, comments, handle, around, keep, onKeep, onBackground, onClearComments, onSource, onStart, onSend, onError, onLine, onLineSettings, onChanges }: {
   handle: RefObject<ComposerHandle | null>
   thread: Thread; /** Has the same folder open. */ editor?: EditorInfo; run: { status: RunStatus }; models: ModelsByProvider; maxContext: number; /** A speech server is set up. */ voice: boolean; /** For a spoken conversation. */ talk?: () => void
   /** Other things that can be mentioned. */ around?: Around; /** Goes on by itself while its plan is open. */ keep?: boolean; onKeep?(on: boolean): void; /** Sends, and starts another thread. */ onBackground?(): void; /** Goes to where a quote came from. */ onSource?(file: string, line?: number): void
   comments: ReviewComment[]; onClearComments(): void
   /** For the status line: saves it, opens its settings, shows the changes. */ onLine?(line: Settings['statusLine']): void; onLineSettings?(): void; onChanges?(): void
+  /** Begins another chat instead of this one, which has not begun. */
+  onStart?(webOnly: boolean): void
   onSend(text: string, images: ImageData[], queue?: boolean, files?: TextFile[]): Promise<void>; onError(e: unknown): void
 }) {
   const [text, setText] = useState(() => draftOf(thread.id).text)
@@ -331,14 +333,14 @@ export function Composer({ thread, editor, run, models, maxContext, voice, talk,
         <div className="controls">
           <MenuButton icon={<Plus />} className="icon" label="Add" title="Add files and more" above items={() => [
             { label: 'Attach files', note: 'Pictures, documents, anything', icon: <Paperclip />, run: () => picker.current!.click() },
-            { label: 'Mention', note: 'Tools, files, threads, skills, pages, terminals', icon: <AtSign />, run: () => type('@') }, { label: 'Commands', icon: <Slash />, off: !!text.trim(), run: () => type('/') }, !isRemote && { label: 'Run a command yourself', icon: <Terminal />, off: !!text.trim(), run: () => type('!') }, '-',
+            { label: 'Mention', note: 'Tools, files, threads, skills, pages, terminals', icon: <AtSign />, run: () => type('@') }, { label: 'Commands', icon: <Slash />, off: !!text.trim(), run: () => type('/') }, !isRemote && !thread.webOnly && { label: 'Run a command yourself', icon: <Terminal />, off: !!text.trim(), run: () => type('!') }, '-',
             { label: 'Plan first', note: 'Nothing changes until you agree', icon: <Lightbulb />, on: !!thread.planning, run: () => void update({ planning: !thread.planning }) },
             { label: 'Set a goal', note: 'Works until it is met', icon: <Target />, run: () => { setText(`/goal ${text.trim()}`); input.current?.focus() } },
             { label: 'Work as an agent', note: thread.role ? `Now: ${thread.role}` : 'With the instructions and limits of an agent file', icon: <Bot />, off: run.status !== 'idle', run: () => void api.listRoles(thread.id).then(setAgents, onError) },
             !!onKeep && { label: 'Keep going', note: 'Goes on while its plan has open steps', icon: <Repeat />, on: !!keep, run: () => onKeep(!keep) },
           ]} />
           <input ref={picker} type="file" multiple hidden onChange={(e) => { const chosen = [...e.target.files!]; e.target.value = ''; addFiles(chosen).catch(onError) }} />
-          <ModePicker thread={thread} onPick={(approvalMode, profile) => void update({ approvalMode, profile })} />
+          <ModePicker thread={thread} onStart={thread.messages.length || thread.parentId ? undefined : onStart} onPick={(approvalMode, profile) => void update({ approvalMode, profile })} />
           {thread.planning && <Button title="The agent only plans until you approve. Click to turn this off." className="planning" onClick={() => update({ planning: false })}>Plan first ×</Button>}
           {editor && <button className={`context ${share ? 'on' : ''}`} aria-pressed={share} title={share ? (seen ? `Goes along with your message:\n${seen.text.slice(0, 600)}` : `Nothing of this project is open in ${editor.name}`) : `Let the agent know what is open in ${editor.name}`}
             onClick={() => { setShare(!share); localStorage.setItem('editor-context', share ? 'off' : 'on') }}><Code /><span>{editor.context?.selection && share && seen ? linesOf(editor.context.selection) : 'Editor'}</span></button>}

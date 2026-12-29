@@ -2,7 +2,7 @@ import { Mark } from './Mark'
 import { ContainerTag } from './ContainerParts'
 import type { AndroidHand } from '../../shared/android'
 import type { ContainerChoice } from '../../shared/types'
-import { ChevronDown, FolderOpen, GitBranch, LayoutList, PanelRight, Plus, SquarePen } from 'lucide-react'
+import { ChevronDown, FolderOpen, GitBranch, Globe, LayoutList, PanelRight, Plus, SquarePen } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { AppState, NewThreadOptions } from '../../shared/api'
 import type { ModelRef, DesktopView, ApprovalRequest, BrowserState, DeepLink, ImageData, EngineEvent, ModelInfo, RunStatus, Settings, TerminalInfo, TextFile, Thread } from '../../shared/types'
@@ -25,7 +25,7 @@ import { Pulls } from './Pulls'
 import { localCommand } from './commands'
 import { FindInThread } from './FindInThread'
 import { FollowUps, Recap, Suggestions } from './Suggestions'
-import { LOOK_AGAIN, MANAGE, manageModels } from './Pickers'
+import { LOOK_AGAIN, MANAGE, WEB_ONLY, manageModels } from './Pickers'
 import { RunHere } from './RunHere'
 import { LookContext, lookOf, wearLook } from './look'
 import { play } from './sounds'
@@ -306,7 +306,7 @@ export function App() {
     leave()
     const all = state?.settings, to = project ?? (thread ? (thread.loose ? '' : thread.project) : all?.recentWorkspaces.find((p) => !hostName(p)) ?? '')
     const from = thread && !thread.messages.length && !thread.parentId && !prefill.current ? thread : undefined
-    if (from && !opts && !from.temporary && (to === '' ? from.loose : !from.loose && from.project === to)) return composer.current?.focus()
+    if (from && !opts && !from.temporary && !from.webOnly && (to === '' ? from.loose : !from.loose && from.project === to)) return composer.current?.focus()
     const t = await create(to, opts, from)
     if (!t) return
     // One thread that has not begun is enough, unless something was typed there.
@@ -502,7 +502,7 @@ export function App() {
     undo: () => takeBack(false), redo: () => takeBack(true), fullscreen: () => void api.windowDo('fullscreen').catch(fail), quit, help: () => setHelp(true), library: () => setShelf(true),
     searchSent: () => composer.current?.search(), background: () => composer.current?.background(),
     window: () => { if (thread) void api.popOut(thread.id).catch(fail) }, quick: () => void api.quickChat().catch(fail),
-    chat: () => void start(''), temporary: () => void start('', { temporary: true }), folder: () => setPrompting({}), keys: () => openSettings('shortcuts'),
+    chat: () => void start(''), web: () => void start('', { webOnly: true }), temporary: () => void start('', { temporary: true }), folder: () => setPrompting({}), keys: () => openSettings('shortcuts'),
     reopen: () => { const id = closed.current.findLast((x) => threads?.some((t) => t.id === x) && !openTabs.includes(x)); if (id) { closed.current = closed.current.filter((x) => x !== id); void openThread(id).catch(fail) } },
     closeOthers: () => { if (thread) { closed.current.push(...openTabs.filter((x) => x !== thread.id)); setOpenTabs([thread.id]) } },
     find: () => { if (thread) setFinding((f) => f ?? { n: 0, by: 1 }); document.querySelector<HTMLInputElement>('.chat .find input')?.select() },
@@ -527,7 +527,7 @@ export function App() {
     browser: () => toggle('browser'), changes: () => toggle('changes'), files: () => toggle('files'), terminal: () => toggle('terminal'), plan: () => toggle('plan'), overview: () => setSummary((x) => !x),
   }
   const commands: Command[] = [
-    ...(Object.keys(SHORTCUTS) as ShortcutId[]).filter((id) => id !== 'palette' && !/^thread\d/.test(id) && (thread || ['new', 'temporary', 'settings', 'pulls', 'scheduled', 'chat', 'folder', 'keys', 'skills', 'servers', 'importing', 'sidebar', 'undo', 'redo', 'fullscreen', 'quit', 'help', 'reopen', 'search', 'attention', 'allRead', 'larger', 'smaller', 'sameSize'].includes(id)))
+    ...(Object.keys(SHORTCUTS) as ShortcutId[]).filter((id) => id !== 'palette' && !/^thread\d/.test(id) && (thread || ['new', 'web', 'temporary', 'settings', 'pulls', 'scheduled', 'chat', 'folder', 'keys', 'skills', 'servers', 'importing', 'sidebar', 'undo', 'redo', 'fullscreen', 'quit', 'help', 'reopen', 'search', 'attention', 'allRead', 'larger', 'smaller', 'sameSize'].includes(id)))
       .map((id) => ({ label: id in ICONS && id !== 'new' && id !== 'side' ? `Show ${SHORTCUTS[id][0].toLowerCase()}` : SHORTCUTS[id][0], keys: keysOf(id, own) || undefined, quick: id === 'new' || id === 'folder', icon: id === 'new' ? <SquarePen /> : id === 'folder' ? <FolderOpen /> : id in ICONS && id !== 'side' ? ICONS[id as PaneKind] : undefined, run: actionOf[id] })),
     ...(thread ? [
       { label: 'Move this thread to another computer', run: () => setMoving(true) },
@@ -700,7 +700,7 @@ export function App() {
             <div className="heading">
               {renaming === 'head' ? <input autoFocus aria-label="Name of this thread" defaultValue={thread.title} onFocus={(e) => e.target.select()} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { e.currentTarget.value = ''; e.currentTarget.blur() } }} onBlur={(e) => { setRenaming(undefined); const title = e.target.value.trim(); if (title) patch({ title }) }} />
                 : !beginning && meta && <MenuButton arrow className="title-button" label="Actions for this thread" title={`${thread.title}\n${thread.workspace}`} items={() => threadMenu(meta, { ...doings, rename: () => setRenaming('head') })}><strong translate="no">{thread.title}</strong></MenuButton>}
-              {thread.worktree && <span className="tag"><GitBranch />separate copy</span>}{contained && <ContainerTag thread={thread} image={contained} busy={run.status !== 'idle'} onVisit={visit} onError={fail} onTerminal={(outside) => void api.terminalStart(thread.id, undefined, outside).then((t) => show('terminal', t.id), fail)} onSettings={() => doings.configure(thread.project)} />}{thread.temporary && <span className="tag" title="It is never written to disk, and gone when Zeroth ends">temporary</span>}
+              {thread.worktree && <span className="tag"><GitBranch />separate copy</span>}{contained && <ContainerTag thread={thread} image={contained} busy={run.status !== 'idle'} onVisit={visit} onError={fail} onTerminal={(outside) => void api.terminalStart(thread.id, undefined, outside).then((t) => show('terminal', t.id), fail)} onSettings={() => doings.configure(thread.project)} />}{thread.temporary && <span className="tag" title="It is never written to disk, and gone when Zeroth ends">temporary</span>}{thread.webOnly && <span className="tag" title={WEB_ONLY}><Globe />web only</span>}
             </div>
             <div className="tabs">
               {actions.map((a) => <Button key={a.name} className="action" title={a.command} onClick={() => api.terminalStart(thread.id, a.name).then((t) => show('terminal', t.id), fail)}>{a.name}</Button>)}
@@ -710,9 +710,9 @@ export function App() {
           </header>
           {finding && <FindInThread version={thread.messages} step={finding} onClose={() => setFinding(undefined)} />}
           {summary && !beginning && <Overview thread={thread} running={run.status !== 'idle'} children={state.threads.filter((t) => t.parentId === thread.id).map((meta) => ({ meta, running: (statuses[meta.id]?.status ?? 'idle') !== 'idle' }))} terminals={terminals[thread.id] ?? []} tasks={state.settings.tasks.filter((t) => t.threadId === thread.id)} onShow={show} onThread={(id) => void openThread(id).catch(fail)} onVisit={visit} />}
-          {beginning && <div className="greeting"><Mark /><h1>{thread.temporary ? 'A chat that leaves nothing behind' : thread.lasting ? <>What should <span translate="no">{thread.title}</span> do for you?</> : thread.loose ? <>What do you want to know?</> : <>What should we do in <ProjectPicker className="project-name" thread={thread} doings={doings} onOther={other} onMove={(p) => void start(p)}><span translate="no">{projectName(state.settings, thread.project)}</span></ProjectPicker>?</>}</h1>{noModel && <RunHere settings={state.settings} shipped={state.shipped} onSave={saveSettings} onChoose={(id) => manageModels(id)} />}</div>}
+          {beginning && <div className="greeting"><Mark /><h1>{thread.webOnly ? 'What should I look up?' : thread.temporary ? 'A chat that leaves nothing behind' : thread.lasting ? <>What should <span translate="no">{thread.title}</span> do for you?</> : thread.loose ? <>What do you want to know?</> : <>What should we do in <ProjectPicker className="project-name" thread={thread} doings={doings} onOther={other} onMove={(p) => void start(p)}><span translate="no">{projectName(state.settings, thread.project)}</span></ProjectPicker>?</>}</h1>{noModel && <RunHere settings={state.settings} shipped={state.shipped} onSave={saveSettings} onChoose={(id) => manageModels(id)} />}</div>}
           <Timeline onShowChanges={() => show('changes')} thread={thread} run={run} error={error} subagents={children} actions={appActions} onMark={setMark} onQuote={(q) => composer.current?.quote(q)} onShowPlan={() => show('plan')} onError={fail} onOpenThread={(id) => void openThread(id).catch(fail)} />
-          {beginning && !thread.temporary && <Suggestions key={`ideas-${thread.id}`} id={thread.id} onText={(x) => { composer.current?.insert(x) }} onOpen={(id) => void openThread(id).catch(fail)} />}
+          {beginning && !thread.temporary && !thread.webOnly && <Suggestions key={`ideas-${thread.id}`} id={thread.id} onText={(x) => { composer.current?.insert(x) }} onOpen={(id) => void openThread(id).catch(fail)} />}
           <Trust key={thread.project} project={thread.project} check={`${thread.id} ${run.status === 'idle'}`} known={thread.loose || state.settings.trustNew ? 'yes' : state.settings.projects[thread.project]?.trust} onTrust={(trust) => void saveSettings({ projects: { ...state.settings.projects, [thread.project]: { actions: [], ...state.settings.projects[thread.project], trust } } }).catch(fail)} onError={fail} />
           {notice && <div className="aside"><div><span className="lines">{notice}</span><Button aria-label="Dismiss" onClick={() => setNotice(undefined)}>×</Button></div></div>}
           {aside?.thread === thread.id && (
@@ -721,8 +721,8 @@ export function App() {
           <Approvals approvals={approvals.filter((a) => family.has(a.threadId))} current={thread.id} onError={fail} />
           {run.status === 'idle' && <Recap thread={thread} />}
           {state.settings.suggestions.followUp && run.status === 'idle' && thread.messages.at(-1)?.role === 'assistant' && <FollowUps key={`next-${thread.messages.at(-1)!.id}`} id={thread.id} onText={(x) => composer.current?.insert(x)} />}
-          {beginning && !thread.temporary && <StartStrip thread={thread} doings={doings} hosts={state.hosts} onOther={other} onMove={(p) => void start(p)} />}
-          <Composer talk={talking === thread.id ? undefined : () => setTalking(thread.id)} editor={editorFor(thread, state.editors)} voice={!!state.settings.speechServer.url} key={thread.id} handle={composer} thread={thread} run={run} models={models} maxContext={state.settings.maxContext} comments={pending} onClearComments={() => setComments((c) => ({ ...c, [thread.id]: [] }))} onSend={send} onError={fail}
+          {beginning && !thread.temporary && !thread.webOnly && <StartStrip thread={thread} doings={doings} hosts={state.hosts} onOther={other} onMove={(p) => void start(p)} />}
+          <Composer talk={talking === thread.id ? undefined : () => setTalking(thread.id)} editor={editorFor(thread, state.editors)} voice={!!state.settings.speechServer.url} key={thread.id} handle={composer} onStart={(webOnly) => void start('', { webOnly })} thread={thread} run={run} models={models} maxContext={state.settings.maxContext} comments={pending} onClearComments={() => setComments((c) => ({ ...c, [thread.id]: [] }))} onSend={send} onError={fail}
             around={{ threads: state.threads, terminals: terminals[thread.id] ?? [], pages: browsers[thread.id]?.tabs.filter((t) => t.url !== 'about:blank') ?? [], servers: state.settings.mcpServers.map((s) => s.name), settings: state.settings, onSetUp: (tool, panel) => (panel ? show('android') : openSettings(tool)) }}
             keep={state.settings.persistent} onKeep={(persistent) => void saveSettings({ persistent }).catch(fail)} onBackground={() => { void start(thread.loose ? '' : thread.project, {}); setNotice('Sent. The thread works in the background.') }} onSource={openFile}
             onLine={isRemote ? undefined : (statusLine) => void saveSettings({ statusLine }).catch(fail)} onLineSettings={() => openSettings('statusline')} onChanges={() => show('changes')} />
@@ -730,7 +730,7 @@ export function App() {
       ) : (
         <main className="chat empty">
           <h1>What are we working on?</h1>
-          <div className="row"><Button icon={<Plus />} kind="primary" onClick={() => void start()}>New thread</Button><Button onClick={() => void start('')}>Chat without a project</Button></div>
+          <div className="row"><Button icon={<Plus />} kind="primary" onClick={() => void start()}>New thread</Button><Button onClick={() => void start('')}>Chat without a project</Button><Button title="It has the web, and nothing of this computer" onClick={() => void start('', { webOnly: true })}>Web only</Button></div>
           {error && <p className="error">{error}</p>}
         </main>
       )}

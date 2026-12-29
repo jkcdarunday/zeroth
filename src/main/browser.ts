@@ -2,6 +2,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { type Certificate, type ContextMenuParams, type DownloadItem, nativeImage, session } from 'electron'
 import { type Shown, type Sight, USUAL, fit, partOf, shareOf } from '../core/sight'
 import { framed } from './framed'
+import { leadsHome } from '../core/webOnly'
 import type { ImageData, PageDialog, PageView, Rect, SiteRight, SiteRule, SiteTool } from '../shared/types'
 import { type PageDriver, type PageEvents, isWeb } from './driver'
 import { pageAgent } from './pageScript'
@@ -58,7 +59,12 @@ let nextId = 1
 /** Certificates seen lately, by host, for the panel about a page. */
 export const certificates = new Map<string, Certificate>()
 
-let sessionReady = false
+const ready = new Set<string>()
+let proxy: Electron.ProxyConfig | undefined
+/** For the browser of the user and those of chats that only have the web. */
+export const setBrowserProxy = (p: Electron.ProxyConfig) => { proxy = p; browserSession(); return Promise.all([...ready].map((r) => session.fromPartition(r).setProxy(p))) }
+/** What sites left in the browser of a chat that only has the web. */
+export const clearAlone = (id: string) => { if (ready.has(`zeroth-web-${id}`)) void browserSession(id).clearStorageData() }
 export interface SessionDeps {
   /** Asks sites not to sell or share data. */
   privacy(): boolean
@@ -74,10 +80,12 @@ export interface SessionDeps {
 const RIGHTS: Record<string, SiteRight> = { geolocation: 'location', notifications: 'notifications', 'clipboard-read': 'clipboard' }
 let deps: SessionDeps | undefined
 export const setSessionDeps = (d: SessionDeps) => { deps = d }
-export function browserSession() {
-  const ses = session.fromPartition(PARTITION)
-  if (!sessionReady) {
-    sessionReady = true
+/** The browser of the user, with their sign-ins. With `alone`, the id of a chat that only has the web, one that starts empty, is never saved, and does not reach this computer or its network. */
+export function browserSession(alone?: string) {
+  const partition = alone ? `zeroth-web-${alone}` : PARTITION, ses = session.fromPartition(partition)
+  if (!ready.has(partition)) {
+    ready.add(partition)
+    if (proxy) void ses.setProxy(proxy)
     // An ordinary Chromium. Many sites treat unknown additions to the name as an outdated browser.
     ses.setUserAgent(ses.getUserAgent().replace(/ (?!AppleWebKit|Chrome|Safari)[\w.-]+\/\S+/g, '').replace(/(Chrome\/\d+)[\d.]*/, '$1.0.0.0'))
     ses.setPermissionRequestHandler((wc, permission, allow, details) => {
@@ -94,7 +102,13 @@ export function browserSession() {
       if (!kinds.length || !origin || !deps) return allow(false)
       deps.media(origin, kinds, wc?.id).then(allow, () => allow(false))
     })
-    ses.webRequest.onBeforeRequest({ urls: ['http', 'https', 'ws', 'wss'].flatMap((s) => ['localhost', '127.0.0.1', '[::1]', '0.0.0.0'].map((h) => `${s}://${h}/*`)) }, (d, done) => {
+    // Everything passes here, also what a page loads by itself and where a redirect leads.
+    if (alone) ses.webRequest.onBeforeRequest((d, done) => {
+      if (/^(data|blob|about|devtools|chrome|chrome-extension):/i.test(d.url)) return done({}) // The last two show PDFs.
+      if (!/^(https?|wss?):/i.test(d.url)) return done({ cancel: true })
+      leadsHome(d.url, async (host) => (await ses.resolveHost(host)).endpoints.map((e) => e.address)).then((home) => done({ cancel: home }), () => done({ cancel: true }))
+    })
+    else ses.webRequest.onBeforeRequest({ urls: ['http', 'https', 'ws', 'wss'].flatMap((s) => ['localhost', '127.0.0.1', '[::1]', '0.0.0.0'].map((h) => `${s}://${h}/*`)) }, (d, done) => {
       if (!deps) return done({})
       deps.reach(d.url, d.webContentsId).then((url) => done(url === d.url ? {} : { redirectURL: url }), () => done({}))
     })

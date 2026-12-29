@@ -334,6 +334,8 @@ export interface Thread {
   start?: ThreadStart
   /** Never written to disk, and gone when Zeroth ends. */
   temporary?: boolean
+  /** Has the web and a folder of its own, and nothing else of this computer. Holds from the start to the end. */
+  webOnly?: boolean
   /** The conversation of an assistant that stays. */
   lasting?: boolean
   /** Holds only a review of another thread. */
@@ -365,7 +367,7 @@ export interface Thread {
 export interface BoardPost { n: number; from: string; to?: string; text: string; at: number }
 /** A separate copy to work in, and what it starts from. */
 export interface ThreadStart { worktree?: boolean; base?: string; withChanges?: boolean }
-export type ThreadMeta = Pick<Thread, 'branch' | 'id' | 'title' | 'project' | 'createdAt' | 'updatedAt' | 'side' | 'temporary' | 'lasting' | 'pinned' | 'archived' | 'unread' | 'parentId' | 'parentCall' | 'loose' | 'role' | 'phase'> & { worktree: boolean; /** Nothing was said yet. */ empty?: boolean }
+export type ThreadMeta = Pick<Thread, 'branch' | 'id' | 'title' | 'project' | 'createdAt' | 'updatedAt' | 'side' | 'temporary' | 'webOnly' | 'lasting' | 'pinned' | 'archived' | 'unread' | 'parentId' | 'parentCall' | 'loose' | 'role' | 'phase'> & { worktree: boolean; /** Nothing was said yet. */ empty?: boolean }
 
 export type FontStyle = 'medium' | 'bold' | 'italic'
 export interface Colours { accent?: string; background?: string; text?: string; contrast?: number }

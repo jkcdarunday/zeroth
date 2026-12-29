@@ -15,7 +15,7 @@ export interface HostInfo { name: string; status: 'off' | 'connecting' | 'on'; e
 export interface RemoteInfo { running: boolean; error?: string; addresses: string[]; /** Devices have to be told to trust its certificate. */ ownAuthority?: boolean }
 export interface RepoInfo { branch?: string; branches: string[]; staged: number; ahead: number; hasRemote: boolean; defaultBranch?: string; lastCommit?: string; log?: { id: string; title: string; at: number; who: string }[] }
 export interface Changes { repo?: RepoInfo; diff: string }
-export interface NewThreadOptions extends ThreadStart { /** Decided now, carried out with the first message. */ start?: ThreadStart; temporary?: boolean }
+export interface NewThreadOptions extends ThreadStart { /** Decided now, carried out with the first message. */ start?: ThreadStart; temporary?: boolean; /** Only for chats without a project. */ webOnly?: boolean }
 export interface TextHit { file: string; line: number; text: string }
 export type GitAction =
   | { type: 'stage' | 'unstage' | 'revert'; scope: ReviewScope; file?: string; patch?: string }

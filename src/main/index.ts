@@ -34,7 +34,7 @@ import { PasswordTools } from './passwordTools'
 import { BrowserTabs } from './browserTabs'
 import { browserTools } from './browserTools'
 import { BrowserData, readPasswordCsv, siteOf } from './browserData'
-import { browserSession, certificates, setSessionDeps } from './browser'
+import { browserSession, certificates, clearAlone, setBrowserProxy, setSessionDeps } from './browser'
 import { Hush } from './hush'
 import { Chrome } from './chrome'
 import { offerDevices } from './devices'
@@ -163,7 +163,7 @@ async function main() {
     // A thread on another computer has no files here, and its agent no hand in this browser.
     const threadOf = () => (remotes.hostOf(id) ? ({ ...remotes.meta(id)!, workspace: path.join(data, 'downloads') } as unknown as Thread) : engine.getThread(id))
     if (!b) browsers.set(id, (b = new BrowserTabs(id, window, {
-      emit, workspace: () => threadOf().workspace, tempDir: path.join(data, 'downloads'), recordings: () => (engine.settings.recordBrowser && !remotes.hostOf(id) ? filmsOf(id) : undefined), confirm: (title, detail) => engine.confirm(id, title, detail),
+      emit, workspace: () => threadOf().workspace, webOnly: () => !!threadOf().webOnly, tempDir: path.join(data, 'downloads'), recordings: () => (engine.settings.recordBrowser && !remotes.hostOf(id) ? filmsOf(id) : undefined), confirm: (title, detail) => engine.confirm(id, title, detail),
       data: browserData, settings: () => engine.settings.browser, working: () => busy.has(id), downloadRule: (url) => engine.siteAccess(threadOf(), url, false, 'download'), openOutside: openUrl,
       browseRule: (url) => engine.siteAccess(threadOf(), url, false, 'browse'), right: rightOf,
     })))
@@ -287,7 +287,7 @@ async function main() {
     taskFailed: (task, error) => { if (Notification.isSupported()) new Notification({ title: `${task.name} did not run`, body: error }).show() },
     shown: (id) => { if (browserData.tabsOf(id).length) browserFor(id); browsers.get(id)?.changed() },
     openFile: (file, line) => editors.open(file, line),
-    deleted: (id) => { closeBrowser(id); browserData.keepTabs(id, []); desktops.delete(id); android.forget(id) },
+    deleted: (id) => { closeBrowser(id); clearAlone(id); browserData.keepTabs(id, []); desktops.delete(id); android.forget(id) },
   })
   const { engine } = host
   // Until this is known the agent has no phone. It needs the settings, so it cannot be done any earlier.
@@ -594,7 +594,7 @@ async function main() {
     keepQuick: (quickAt) => { engine.setSettings({ ...engine.settings, quickAt }); emit({ type: 'settings', settings: engine.settings }) },
   })
   // Pages in the built-in browser go the same way as the app.
-  const viaProxy = () => browserSession().setProxy(engine.settings.proxy ? { proxyRules: engine.settings.proxy, proxyBypassRules: '<local>;localhost;127.0.0.1;[::1]' } : { mode: 'system' })
+  const viaProxy = () => setBrowserProxy(engine.settings.proxy ? { proxyRules: engine.settings.proxy, proxyBypassRules: '<local>;localhost;127.0.0.1;[::1]' } : { mode: 'system' })
   if (engine.settings.proxy) await viaProxy()
   if (engine.settings.browser.extensions.length) await addons.apply()
   const known = (method: string): method is keyof Api => Object.hasOwn(own, method) || Object.hasOwn(host.api, method)

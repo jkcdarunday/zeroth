@@ -34,7 +34,7 @@ export function threadMenu(t: ThreadMeta, d: Doings): MenuEntry[] {
     ] },
     '-',
     { label: t.unread ? 'Mark as read' : 'Mark as unread', letter: 'U', icon: t.unread ? <MailOpen /> : <Mail />, run: () => go(api.updateThread(t.id, { unread: !t.unread })) },
-    !isRemote && { label: 'Move to project', icon: <FolderInput />, off: !others.length || t.worktree, items: others.map((p) => ({ label: projectName(d.settings, p), note: p, own: true, icon: <Folder />, run: () => go(api.moveTo(t.id, p).then(() => d.say(`Moved to ${projectName(d.settings, p)}.`))) })) },
+    !isRemote && { label: 'Move to project', icon: <FolderInput />, off: !others.length || t.worktree || t.webOnly, items: others.map((p) => ({ label: projectName(d.settings, p), note: p, own: true, icon: <Folder />, run: () => go(api.moveTo(t.id, p).then(() => d.say(`Moved to ${projectName(d.settings, p)}.`))) })) },
     '-',
     !isRemote && { label: 'Save as a page to share', icon: <Share />, items: [
       { label: 'Questions and answers', run: () => share(t.id, d, false) }, { label: 'With the steps in between', run: () => share(t.id, d, true) },
