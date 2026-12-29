@@ -84,7 +84,7 @@ it.skipIf(!existsSync(codium) || !existsSync(vsix))('works in a real editor', as
   after.push(() => browser!.close())
   const win = browser!.contexts()[0]!.pages()[0]!
   await win.locator('.monaco-editor').first().waitFor({ timeout: 30_000 })
-  await win.locator('.activitybar [aria-label^="zeroth"]').first().click()
+  await win.locator('.activitybar [aria-label^="zeroth" i]').first().click()
   let chat: Frame | undefined
   await expect.poll(async () => { for (const f of win.frames()) if (await f.locator('.sidebar .new, .app').count().catch(() => 0)) chat = f; return !!chat }, { timeout: 30_000 }).toBe(true)
   // A new thread in the folder of the editor; the app sees it too.

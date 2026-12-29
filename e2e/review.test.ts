@@ -32,7 +32,7 @@ it('reviews an isolated thread: comment, revert, stage, commit, apply to the pro
   expect(readFileSync(path.join(a.workspace, 'app.js'), 'utf8')).toBe(body)
 
   await openPane(page, 'Changes')
-  await page.getByText('2 files').waitFor()
+  await page.getByText('2 files changed').waitFor()
   const line = page.locator('.line.add', { hasText: '"two"' })
   await line.hover()
   await line.getByRole('button', { name: 'Comment on line' }).click()
