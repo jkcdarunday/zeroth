@@ -12,9 +12,9 @@ Works with **[QVAC](https://github.com/tetherto/qvac)**, **llama.cpp**, **Ollama
 
 [Install](#install) · [First steps](#first-steps) · [What it does](#what-it-does) · [Safety](#safety) · [Docs](#docs) · [Build it](#build-it-yourself)
 
-<img src="docs/media/agent.gif" alt="An agent writes a focus timer, tries it in the built-in browser, finds that a second task replaces the first and fixes that. Then it opens the page on an Android phone, adds a task there and starts the timer" width="100%">
+<img src="docs/media/agent.gif" alt="An agent writes a focus timer with a task list. It adds tasks and starts the timer in the built-in browser, then does the same on an Android phone" width="100%">
 
-<sub>Recorded in the app. The model's replies are scripted to keep it short; everything on the screen really happens.</sub>
+<sub>A real run with Qwen 4 (35B A3B) on llama.cpp, on one computer. It took 1 minute and 42 seconds. Waiting for the model is shown 10 times as fast, the rest at its real speed.</sub>
 
 </div>
 
@@ -98,6 +98,8 @@ The browser sits beside the chat, with a cursor that shows where the agent is. T
 ### Uses an Android phone
 
 <img src="docs/media/phone.gif" alt="An agent opens the settings of an Android phone and turns on dark theme" width="100%">
+
+<sub>Also Qwen 4. Waiting for the model is shown 10 times as fast, the rest at its real speed.</sub>
 
 A phone from Google's emulator, set up from the side panel, for you and the agent. It installs apps, taps, types and reads the screen. Before it uses an app for the first time it needs a yes, from you or from **Approve for me**. So far this has been tried on Linux.
 

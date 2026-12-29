@@ -25,7 +25,7 @@ The module's default export is a `ProviderExtension`:
 - `options`: the fields shown in Settings. The UI is generated from them, so a runtime can ask for a model path or a
   GPU layer count without UI changes.
 - `create(options, host)`: returns `listModels()` and `chat(req, signal)`, optionally `queueKey`, `concurrency` and `dispose()`.
-- `chat` yields events: `text`, `reasoning`, `tool_call` (complete calls only), `usage`, `finish`. `usage` can
+- `chat` yields events: `text`, `reasoning`, `tool_call` (complete calls only), `writing` (optional, while a call is still being written), `usage`, `finish`. `usage` can
   also carry `cachedTokens` and `outputPerSecond`, which the status line shows. `progress` says how
   much of the prompt has been read, before anything is written; with `what: 'loading'` or `'download'` it speaks of the model instead.
 - `req.sampling` holds what the user has set for this model, such as `temperature`. Leave the rest to the runtime. `listModels` can
