@@ -72,6 +72,7 @@ export async function* openaiChat(
       if (tc.id) entry.id = tc.id
       if (tc.function?.name) entry.name += tc.function.name
       if (tc.function?.arguments) entry.args += tc.function.arguments
+      yield { type: 'writing', call: index, tool: entry.name, delta: tc.function?.arguments ?? '' }
     }
     if (choice.finish_reason) finish = choice.finish_reason
   }

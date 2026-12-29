@@ -160,6 +160,12 @@ const confetti = (burst: () => void): Tool => ({
 const FLEETING = /fetch failed|ECONN|Nothing is running at|Connection closed by|EPIPE|socket hang up|terminated|other side closed|returned (408|425|429|5\d\d)/i
 const same = (a?: ModelRef, b?: ModelRef) => a?.model === b?.model && a?.providerId === b?.providerId
 
+/** The file that a call is about to write, from the part of its arguments that is there. */
+export function fileOf(tool: string, args: string): string | undefined {
+  const named = (key: string) => { const m = new RegExp(`"${key}"\\s*:\\s*("(?:[^"\\\\]|\\\\.)*")`).exec(args); try { return m ? String(JSON.parse(m[1]!)) : undefined } catch { return undefined } }
+  return ['write_file', 'edit_file', 'make_document'].includes(tool === 'use_tool' ? named('name') ?? '' : tool) ? named('path') : undefined
+}
+
 export class Engine {
   private threads = new Map<string, Thread>()
   private runs = new Map<string, Run>()
@@ -1440,6 +1446,7 @@ export class Engine {
       const span = this.deps.telemetry?.start('model request', { model: ref.model, 'messages.count': messages.length, effort: t.effort }, run.span)
       counted = (o) => span?.end(o)
       const stream = api.chat({ model: ref.model, system, messages, tools: specs, effort: t.effort, contextWindow, ...this.sampling(ref) }, AbortSignal.any([signal, enough.signal]))
+      let call: { at: number; args: string; told?: boolean } | undefined
       let first = 0, checked = 0, read: number | undefined, doing: string | undefined
       for await (const e of stream) {
         if (e.type === 'progress') {
@@ -1450,6 +1457,16 @@ export class Engine {
         if (e.type !== 'usage' && e.type !== 'finish' && !first) { first = Date.now(); if (read !== undefined) this.status(t, transient ? 'compacting' : 'thinking') }
         if (e.type === 'reasoning') thinking ||= Date.now()
         else if (thinking) { thought(); if (!transient) this.emit({ type: 'message', threadId: t.id, message: { ...message } }) }
+        if (e.type === 'writing') {
+          if (call?.at !== e.call) call = { at: e.call, args: '' }
+          if (call.told || transient) continue
+          call.args += e.delta
+          const file = fileOf(e.tool, call.args)
+          if (file) this.status(t, 'writing', file)
+          // The path comes first, or not at all.
+          call.told = !!file || call.args.length > 2000
+          continue
+        }
         if (e.type === 'text') message.text += e.delta
         else if (e.type === 'reasoning') message.reasoning = (message.reasoning ?? '') + e.delta
         else if (e.type === 'tool_call') (message.toolCalls ??= []).push(unwrap(e.call, (n) => known.has(n)))

@@ -9,6 +9,8 @@ export class FakeModel {
   requests: any[] = []
   /** Shares of the prompt to report as read before the next answer, as llama-server does. */
   reading: number[] = []
+  /** Writes its calls in pieces, as real servers do. */
+  slowly = false
   /** What it says when it decides for the user, in "Approve for me". */
   verdict = ''
   url = ''
@@ -31,6 +33,7 @@ export class FakeModel {
       const send = (o: object) => res.write(`data: ${JSON.stringify(o)}\n\n`)
       for (const share of this.reading.splice(0)) { send({ choices: [{ delta: {} }], prompt_progress: { total: 1000, cache: 0, processed: share * 1000 } }); await new Promise((x) => setTimeout(x, 700)) }
       if (typeof r === 'string') for (const w of r.split(/(?<= )/)) { send({ choices: [{ delta: { content: w } }] }); await new Promise((x) => setTimeout(x, 5)) }
+      else if (this.slowly) for (const [index, c] of r.entries()) for (const [i, part] of (JSON.stringify(c.args).match(/[^]{1,12}/g) ?? ['']).entries()) { send({ choices: [{ delta: { tool_calls: [{ index, ...(i ? {} : { id: `c${this.n++}` }), function: { ...(i ? {} : { name: c.tool }), arguments: part } }] } }] }); await new Promise((x) => setTimeout(x, 150)) }
       else r.forEach((c, index) => send({ choices: [{ delta: { tool_calls: [{ index, id: `c${this.n++}`, function: { name: c.tool, arguments: JSON.stringify(c.args) } }] } }] }))
       send({ choices: [{ delta: {}, finish_reason: 'stop' }], usage: { prompt_tokens: raw.length >> 2, completion_tokens: 10 } })
       res.end('data: [DONE]\n\n')

@@ -24,7 +24,7 @@ const useCover = () => (useContext(LookContext).streamer ? cover : (s: string) =
 const FILE_TOOLS = new Set(['read_file', 'write_file', 'edit_file', 'make_document', 'generate_image'])
 
 const LABEL: Record<RunStatus, string> = {
-  idle: '', queued: 'Waiting for the model server', thinking: 'Working', tool: 'Running', approval: 'Waiting for your approval',
+  idle: '', queued: 'Waiting for the model server', thinking: 'Working', writing: 'Writing', tool: 'Running', approval: 'Waiting for your approval',
   compacting: 'Condensing earlier messages', setup: 'Running the setup script', download: 'Downloading the model', loading: 'Loading the model',
 }
 
@@ -135,7 +135,7 @@ export function Timeline({ thread, run, error, subagents, actions, onError, onOp
           )
         })}
         {run.status !== 'idle' && run.status !== 'approval' && (
-          <div className="status"><span className="dot running" />{run.status === 'queued' && run.detail ? run.detail : run.status === 'thinking' && run.detail ? `Reading ${run.detail}%` : LABEL[run.status]}{(run.status === 'compacting' || run.status === 'download' || run.status === 'loading') && run.detail ? ` ${run.detail}%` : ''}{run.status === 'tool' && run.detail ? ` ${run.detail}` : ''}</div>
+          <div className="status"><span className="dot running" />{run.status === 'queued' && run.detail ? run.detail : run.status === 'thinking' && run.detail ? `Reading ${run.detail}%` : LABEL[run.status]}{(run.status === 'compacting' || run.status === 'download' || run.status === 'loading') && run.detail ? ` ${run.detail}%` : ''}{(run.status === 'tool' || run.status === 'writing') && run.detail ? ` ${run.detail}` : ''}</div>
         )}
         {error && <div className="error"><span>{error}</span>{run.status === 'idle' && thread.messages.length > 0 && <Button onClick={() => api.retry(thread.id).catch(onError)}>Try again</Button>}</div>}
         {!error && run.status === 'idle' && thread.planDoc?.status !== 'waiting' && brokenOff(thread.messages) && <div className="broken"><span>This work was interrupted.</span><Button onClick={() => api.retry(thread.id).catch(onError)}>Go on</Button></div>}

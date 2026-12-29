@@ -33,6 +33,8 @@ export interface ChatRequest {
 export type StreamEvent =
   | { type: 'text' | 'reasoning'; delta: string }
   | { type: 'tool_call'; call: ToolCall }
+  /** A call that is still being written, which can take minutes for a long file. `call` counts them, `delta` is a piece of its arguments. The whole one follows as `tool_call`. */
+  | { type: 'writing'; call: number; tool: string; delta: string }
   /** `cachedTokens` is the part of the prompt that the server still knew. */
   | { type: 'usage'; promptTokens: number; outputTokens: number; cachedTokens?: number; outputPerSecond?: number }
   /** How much of the prompt has been read, while nothing is written yet. Without the part that was cached. */

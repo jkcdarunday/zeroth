@@ -4,6 +4,7 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 
 ## Next
 
+- While the model writes a file, the thread says which one. Before, it kept saying "Reading 99%" or "Thinking", for minutes with a long file.
 - Long answers to a question of the agent stay inside their box in a narrow window.
 - Threads use the whole context that your model server offers. Before, they stopped at 131,072 tokens unless you raised the limit. A limit of your own stays.
 - A "Web only" chat for finding things out: it searches and reads the web in a browser without your sign-ins, and writes into a folder of its own. It has no commands, no other files, no plugins, no memories, and does not reach your computer or its network. Choose it under the permissions of a new chat, from the commands, or on the empty window.

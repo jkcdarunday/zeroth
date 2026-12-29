@@ -688,7 +688,7 @@ export interface ApprovalRequest {
 export interface AgentQuestion { question: string; options: string[]; multiple: boolean }
 export type ApprovalDecision = 'once' | 'session' | 'always' | 'deny' | 'site' | 'block'
 
-export type RunStatus = 'idle' | 'queued' | 'thinking' | 'tool' | 'approval' | 'compacting' | 'setup' | 'download' | 'loading'
+export type RunStatus = 'idle' | 'queued' | 'thinking' | 'writing' | 'tool' | 'approval' | 'compacting' | 'setup' | 'download' | 'loading'
 
 /** Everything the UI learns about a run arrives as one of these. */
 export type EngineEvent =

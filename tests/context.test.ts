@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { expect, it } from 'vitest'
 import { DEFAULTS } from '../src/core/defaults'
+import { fileOf } from '../src/core/engine'
 import { Store } from '../src/core/store'
 import { contextOf } from '../src/shared/context'
 
@@ -18,4 +19,8 @@ it('drops the limit that every old file had, and keeps one that was chosen', asy
   const read = async (kept: object) => { await writeFile(path.join(dir, 'settings.json'), JSON.stringify(kept)); return (await new Store(dir).loadSettings(DEFAULTS)).contextLimit }
   expect(await read({ maxContext: 131_072 })).toBe(0); expect(await read({ maxContext: 60_000 })).toBe(60_000); expect(await read({ maxContext: 60_000, contextLimit: 0 })).toBe(0)
   await rm(dir, { recursive: true })
+})
+it('names the file of a call that is still being written', () => {
+  expect(fileOf('write_file', '{"path":"a \\"b\\".txt","content":"x')).toBe('a "b".txt'); expect(fileOf('write_file', '{"path":"inde')).toBeUndefined()
+  expect(fileOf('shell', '{"path":"x"}')).toBeUndefined(); expect(fileOf('use_tool', '{"name":"edit_file","arguments":{"path":"c.ts"')).toBe('c.ts')
 })

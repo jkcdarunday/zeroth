@@ -36,8 +36,9 @@ it('has settings for one model, gives it fewer tools, and opens a page through t
 it('shows how far the server has read, and edits a file in spite of wrong indentation', async () => {
   a = await launch(model.settings(), { 'app.py': 'def a():\n    if x:\n        return 1\n' })
   const { page } = a; await newThread(page)
-  model.reading = [.1, .42]; model.script = [[{ tool: 'edit_file', args: { path: 'app.py', old_text: 'if x:\n    return 1', new_text: 'if x:\n    return 2' } }], 'Changed.']
+  model.slowly = true; model.reading = [.1, .42]; model.script = [[{ tool: 'edit_file', args: { path: 'app.py', old_text: 'if x:\n    return 1', new_text: 'if x:\n    return 2' } }], 'Changed.']
   await send(page, 'Change it'); await page.getByText('Reading 42%').waitFor({ timeout: 8000 }); await page.screenshot({ path: '.artifacts/tour/local-4.png' })
+  await page.getByText('Writing app.py').waitFor({ timeout: 8000 }); expect(await page.getByText(/^Reading/).count()).toBe(0); model.slowly = false
   await page.getByText('Changed.', { exact: true }).waitFor({ timeout: 12_000 }); expect(await page.getByText(/^Reading/).count()).toBe(0)
   expect(readFileSync(path.join(a.workspace, 'app.py'), 'utf8')).toBe('def a():\n    if x:\n        return 2\n')
 })
