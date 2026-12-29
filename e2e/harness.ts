@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { homedir, tmpdir } from 'node:os'
 import path from 'node:path'
 import { type ElectronApplication, type Page, _electron, chromium } from 'playwright-core'
 
@@ -16,8 +16,14 @@ export const stopDisplay = () => void xvfb?.kill()
 
 export interface App { app: ElectronApplication; page: Page; data: string; workspace: string; close(): Promise<void>; restart(): Promise<void> }
 
+/** Phones take several GB, which is too much where the temporary folder is in memory. What a run left that was cut off goes first. */
+function onDisk(): string {
+  const home = path.join(homedir(), '.cache/zeroth-tests'); mkdirSync(home, { recursive: true })
+  for (const f of readdirSync(home)) if (Date.now() - statSync(path.join(home, f)).mtimeMs > 6 * 3600_000) rmSync(path.join(home, f), { recursive: true, force: true })
+  return home
+}
 export async function launch(settings: object, files: Record<string, string> = {}, port?: number, args: string[] = [], prepare?: (data: string) => void): Promise<App> {
-  const data = mkdtempSync(path.join(tmpdir(), 'hk-e2e-data-'))
+  const data = mkdtempSync(path.join('android' in settings ? onDisk() : tmpdir(), 'hk-e2e-data-'))
   const outer = mkdtempSync(path.join(tmpdir(), 'hk-e2e-ws-')), workspace = path.join(outer, process.env.E2E_PROJECT ?? '')
   mkdirSync(workspace, { recursive: true })
   writeFileSync(path.join(data, 'settings.json'), JSON.stringify({ recentWorkspaces: [workspace], trustNew: true, welcomed: true, ...settings }))

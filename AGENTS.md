@@ -79,6 +79,7 @@ same address inside the container.
 - `src/renderer/src/Place.tsx` full pages next to the sidebar; use it for new places instead of a dialog
 - `src/renderer` React UI; also served to phones, where `webBridge.ts` stands in for IPC and `isRemote` is true
 - `tests` vitest; the engine is tested with a scripted fake provider
+- `/tmp` of the Docker desktop is in memory and `tests/tidy.ts` empties what a run leaves there. Tests with `android` in their settings keep their files on the disk (`~/.cache/zeroth-tests`); run one phone at a time
 - `e2e` drives the built app; `live-*` tests there and in `tests` need `LIVE_LLAMA=http://127.0.0.1:8084`, one at a time; those of web search need `LIVE_SEARCH=1`
 
 ## Things that break easily

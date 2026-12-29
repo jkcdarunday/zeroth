@@ -22,7 +22,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     # containers of projects, without a daemon; file capabilities instead of setuid, which this container does not honour
     podman crun uidmap slirp4netns fuse-overlayfs libcap2-bin \
     # packaging (electron-builder deb/AppImage)
-    fakeroot dpkg rpm libarchive-tools file \
+    fakeroot dpkg rpm libarchive-tools file zstd \
     # the plugin for JetBrains, and Android
     openjdk-17-jdk-headless \
     # builds the desktop helper of the Windows package

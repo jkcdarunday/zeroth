@@ -12,6 +12,9 @@ services:
         GID: ${ZEROTH_GID:-1000}
     image: ${ZEROTH_IMAGE:-zeroth-desktop:dev}
     shm_size: 1gb
+    # In memory: tests make thousands of small files, which can use up the metadata of btrfs. Only what is in it takes memory.
+    tmpfs:
+      - /tmp:mode=1777,exec,size=${ZEROTH_TMP:-12g}
     # Needed so bubblewrap (agent command sandbox) and Chromium's renderer sandbox can create
     # user namespaces in here. This weakens container isolation: treat it as a dev box, not a jail.
     security_opt:
