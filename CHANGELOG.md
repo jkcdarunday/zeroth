@@ -27,6 +27,10 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 - Tables with many columns can be scrolled sideways, instead of breaking every word.
 - The sidebar steps aside when the window gets narrow, and closes with a click beside it.
 - Fixed: Escape in an open list of the settings closed the settings as well.
+- What goes wrong in the library, scheduled tasks and other places is shown there. Before, it was written at the end of the thread behind them. It can be closed, and offers "Try again" only where there is something to try again.
+- The numbers beside the choices of a question are keys now, as long as no message is being written.
+- Opened steps show what a tool was asked to do as plain lines instead of JSON.
+- The welcome keeps its buttons in sight in small windows, and "Back" is no longer where "Continue" just was.
 - "What's new" in the help shows this list. It was out of date.
 - The storage page counts fetched programs on their own instead of as "Other".
 

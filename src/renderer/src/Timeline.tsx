@@ -203,6 +203,14 @@ export function Approvals({ approvals, current, onError }: { approvals: Approval
     : <Approval key={a.id} a={a} fromChild={a.threadId !== current} onError={onError} />))}</div>
 }
 
+/** What a tool was asked to do, for people to read. */
+function given(name: string, args: Record<string, unknown>) {
+  const { command, ...rest } = args
+  if (name === 'update_plan' && Array.isArray(args.steps)) return args.steps.map((s: { step?: string; status?: string }) => `${s.status === 'completed' ? '✓' : s.status === 'in_progress' ? '›' : '·'} ${s.step}`).join('\n')
+  const lines = Object.entries(typeof command === 'string' ? rest : args).map(([k, v]) => `${k}: ${typeof v === 'string' ? v : Array.isArray(v) && v.every((x) => typeof x !== 'object') ? v.join(', ') : JSON.stringify(v, null, 2)}`)
+  return [...(typeof command === 'string' ? [`$ ${command}`] : []), ...lines].join('\n')
+}
+
 /** One question or several at once, each with suggested answers and room for another. */
 function Question({ a, onError }: { a: ApprovalRequest; onError(e: unknown): void }) {
   const list = a.questions ?? [{ question: a.title, options: a.options ?? [], multiple: false }], alone = list.length === 1 && !list[0]!.multiple
@@ -216,8 +224,17 @@ function Question({ a, onError }: { a: ApprovalRequest; onError(e: unknown): voi
     setPicked(next)
     if (alone) send(next); else if (!q.multiple && !last) setAt(at + 1)
   }
+  // The numbers beside the choices are keys, as long as no message is being written.
+  const form = useRef<HTMLFormElement>(null), byKey = useRef((_: KeyboardEvent) => {})
+  byKey.current = (e) => {
+    const at = e.target as HTMLElement, choice = /^[1-9]$/.test(e.key) && q.options[Number(e.key) - 1]
+    if (!choice || e.repeat || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || !form.current?.closest('.chat')?.contains(at)) return
+    if (at.closest('input') || (at instanceof HTMLTextAreaElement && at.value)) return
+    e.preventDefault(); pick(choice)
+  }
+  useEffect(() => { const press = (e: KeyboardEvent) => byKey.current(e); window.addEventListener('keydown', press); return () => window.removeEventListener('keydown', press) }, [])
   return (
-    <form className="approval question" onSubmit={(e) => { e.preventDefault(); if (last) send(); else setAt(at + 1) }}>
+    <form ref={form} className="approval question" onSubmit={(e) => { e.preventDefault(); if (last) send(); else setAt(at + 1) }}>
       <h3>{q.question}{list.length > 1 && <small> {at + 1} of {list.length}</small>}{left !== undefined && <small title="Then it decides by itself"> {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</small>}</h3>
       {q.options.length > 0 && <div className="choices" role={q.multiple ? 'group' : 'radiogroup'} aria-label={q.question}>{q.options.map((o, i) => <button type="button" key={o} role={alone ? undefined : q.multiple ? 'checkbox' : 'radio'} aria-checked={alone ? undefined : picked[at]!.includes(o)} className={picked[at]!.includes(o) ? 'on' : ''} onClick={() => pick(o)}><small aria-hidden>{i + 1}</small>{o}</button>)}</div>}
       <div className="row">
@@ -437,7 +454,7 @@ const ToolRow = memo(({ call, result, image, child, childRunning, onOpenThread, 
       {call.name === 'present_plan' && result && <Button className="card" onClick={onShowPlan}>Read the plan</Button>}
       {shots?.map((s, i) => <button key={i} className="shot" title="Look at it closely" onClick={() => viewPictures(shots.map((x) => pictureOf(x, file || summarize(call))), i)}><img src={`data:${s.mime};base64,${s.base64}`} style={cut(s.part)} alt="What the model saw" /></button>)}
       {tail && <pre className="output">{tail.length > look.outputLines && `… ${tail.length - look.outputLines} more\n`}{covered(tail.slice(-look.outputLines).join('\n'))}</pre>}
-      {open && <pre>{call.name === 'edit_file' ? <Diff lang={langOf(file)} text={covered(`${prefix(call.args.old_text, '-')}\n${prefix(call.args.new_text, '+')}`)} /> : call.name === 'write_file' ? <Diff lang={langOf(file)} text={covered(prefix(call.args.content, '+'))} /> : covered(JSON.stringify(call.args, null, 2))}{result ? `\n\n${covered(result.text)}` : ''}</pre>}
+      {open && <pre>{call.name === 'edit_file' ? <Diff lang={langOf(file)} text={covered(`${prefix(call.args.old_text, '-')}\n${prefix(call.args.new_text, '+')}`)} /> : call.name === 'write_file' ? <Diff lang={langOf(file)} text={covered(prefix(call.args.content, '+'))} /> : covered(given(call.name, call.args))}{result ? `\n\n${covered(result.text)}` : ''}</pre>}
     </div>
   )
 })

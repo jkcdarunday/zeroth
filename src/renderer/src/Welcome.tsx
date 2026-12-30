@@ -57,7 +57,7 @@ export function Welcome({ settings, models, extensions, shipped, away, onSave, o
         <div className="row"><Button onClick={() => done(() => onFolder())}>Open a folder</Button><Button onClick={() => done(() => onChat())}>Just chat</Button></div></>}
       </div>
       {place > 1 && <Coming settings={settings} onChoose={() => setAt('Your models')} />}
-      <footer className="row"><Button className="flat" onClick={() => done()}>Skip</Button><span className="grow" />{place > 0 && <Button onClick={() => setAt(steps[place - 1]!)}>Back</Button>}{place < steps.length - 1 && <Button kind="primary" onClick={() => setAt(steps[place + 1]!)}>Continue</Button>}</footer>
+      <footer className="row"><Button className="flat" onClick={() => done()}>Skip</Button>{place > 0 && <Button onClick={() => setAt(steps[place - 1]!)}>Back</Button>}<span className="grow" />{place < steps.length - 1 && <Button kind="primary" onClick={() => setAt(steps[place + 1]!)}>Continue</Button>}</footer>
     </div>
   )
 }

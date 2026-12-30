@@ -2,7 +2,7 @@ import { Mark } from './Mark'
 import { ContainerTag } from './ContainerParts'
 import type { AndroidHand } from '../../shared/android'
 import type { ContainerChoice } from '../../shared/types'
-import { ChevronDown, FolderOpen, GitBranch, Globe, LayoutList, PanelRight, Plus, SquarePen } from 'lucide-react'
+import { ChevronDown, FolderOpen, GitBranch, Globe, LayoutList, PanelRight, Plus, SquarePen, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { AppState, NewThreadOptions } from '../../shared/api'
 import type { ModelRef, DesktopView, ApprovalRequest, BrowserState, DeepLink, ImageData, EngineEvent, ModelInfo, RunStatus, Settings, TerminalInfo, TextFile, Thread } from '../../shared/types'
@@ -65,6 +65,7 @@ import { ANYWHERE, SHORTCUTS, type ShortcutId, actionFor, comboOf, keysOf } from
 import { applyEvent } from './threadState'
 import { Approvals, FILE, Markdown, Timeline } from './Timeline'
 import { toBox, typedOutside } from './focus'
+import { Trouble } from './Trouble'
 
 export type ModelsByProvider = Record<string, { models: ModelInfo[]; error?: string }>
 
@@ -76,7 +77,9 @@ export function App() {
   const [thread, setThread] = useState<Thread>()
   const [statuses, setStatuses] = useState<Record<string, { status: RunStatus; detail?: string }>>({})
   const [approvals, setApprovals] = useState<ApprovalRequest[]>([])
-  const [error, setError] = useState<string>()
+  /** `error` ended the work of the agent, `trouble` is what else went wrong here. */
+  const [error, setError] = useState<string>(), [trouble, setTrouble] = useState<string>()
+  const clearErrors = useCallback(() => { setError(undefined); setTrouble(undefined) }, [])
   const [models, setModels] = useState<ModelsByProvider>({}), [phoneHands, setPhoneHands] = useState<Record<string, AndroidHand>>({})
   const [settingsOpen, setSettingsOpen] = useState(false), [modelsAt, setModelsAt] = useState<string>()
   /** The folder of a new thread is being typed. */
@@ -154,7 +157,7 @@ export function App() {
   const [desktops, setDesktops] = useState<Record<string, DesktopView>>({})
   const current = useRef<string | undefined>(undefined)
 
-  const fail = useCallback((e: unknown) => setError((e as Error).message), [])
+  const fail = useCallback((e: unknown) => setTrouble((e as Error).message), [])
 
   const loadModels = useCallback((settings: Settings) => {
     for (const p of settings.providers) {
@@ -207,7 +210,7 @@ export function App() {
     setTerminals((x) => ({ ...x, [id]: open }))
     setPanel(id, (p) => sync(sync(p, 'terminal', atBottom.current ? [] : open.map((x) => x.id)), 'browser', (pages.current[id]?.tabs ?? []).map((x) => String(x.id))))
     setStatuses((s) => ({ ...s, [id]: { status } }))
-    setError(undefined)
+    clearErrors()
     if (t.unread) void api.updateThread(id, { unread: false })
   }, [setPanel])
   /** Goes to a thread, away from the library and the like: for what the user does. */
@@ -275,7 +278,7 @@ export function App() {
         case 'confetti': if (mine && document.documentElement.dataset.motion !== 'on') setParty((n) => n + 1); break
         case 'appshot': if (composer.current) composer.current.attach(e.image, ''); else fail(new Error('Open a thread first, then send the window again.')); setNotice(`Added a picture of ${e.title}.`); break
         case 'link': onLink.current(e.link); break
-        case 'resync': api.getState().then((s) => { setState(s); setApprovals(s.approvals); loadModels(s.settings); setError(undefined); if (current.current) return showThread(current.current) }).catch(fail); break
+        case 'resync': api.getState().then((s) => { setState(s); setApprovals(s.approvals); loadModels(s.settings); clearErrors(); if (current.current) return showThread(current.current) }).catch(fail); break
         case 'hosts': setState((s) => s && { ...s, hosts: e.hosts }); break
         case 'models': window.dispatchEvent(new Event(LOOK_AGAIN)); break
         case 'model-changed': if (current.current && e.threads.includes(current.current)) setNotice(`The server now runs ${e.model}, so this thread uses it.`); break
@@ -331,7 +334,7 @@ export function App() {
   const pending = (thread && comments[thread.id]) ?? []
   const send = async (text: string, images: Parameters<typeof api.send>[2], queue?: boolean, files?: TextFile[]) => {
     if (!thread) return
-    setError(undefined)
+    clearErrors()
     // Slash commands are handled by the harness and must arrive as typed.
     const local = localCommand(text)
     if (local) return void (await carryOut(thread, local.name, local.rest).catch((e: Error) => { fail(e); throw e }))
@@ -646,7 +649,7 @@ export function App() {
     if (file && state?.settings.openMade && !isRemote && innerWidth > 1000 && (!panel.open || itemAt(panel)?.kind === 'new' || itemAt(panel)?.kind === 'file')) show('file', file.path)
   }, [status, thread?.id])
 
-  if (!state) return <div className="boot">{error ?? 'Starting…'}</div>
+  if (!state) return <div className="boot">{trouble ?? 'Starting…'}</div>
   const run = thread ? statuses[thread.id] ?? { status: 'idle' as const } : { status: 'idle' as const }
   // Native page views sit above the DOM, so they must hide while a dialog is open.
   const dialogOpen = settingsOpen || !!sshAsk.length || !!prompting || !!palette || scheduled || pulls || !!place || films || !!mark || !!viewing || help || shelf || !state.settings.welcomed
@@ -726,7 +729,8 @@ export function App() {
           <Timeline onShowChanges={() => show('changes')} thread={thread} run={run} error={error} subagents={children} actions={appActions} onMark={setMark} onQuote={(q) => composer.current?.quote(q)} onShowPlan={() => show('plan')} onError={fail} onOpenThread={(id) => void openThread(id).catch(fail)} />
           {beginning && !thread.temporary && !thread.webOnly && <Suggestions key={`ideas-${thread.id}`} id={thread.id} onText={(x) => { composer.current?.insert(x) }} onOpen={(id) => void openThread(id).catch(fail)} />}
           <Trust key={thread.project} project={thread.project} check={`${thread.id} ${run.status === 'idle'}`} known={thread.loose || state.settings.trustNew ? 'yes' : state.settings.projects[thread.project]?.trust} onTrust={(trust) => void saveSettings({ projects: { ...state.settings.projects, [thread.project]: { actions: [], ...state.settings.projects[thread.project], trust } } }).catch(fail)} onError={fail} />
-          {notice && <div className="aside"><div><span className="lines">{notice}</span><Button aria-label="Dismiss" onClick={() => setNotice(undefined)}>×</Button></div></div>}
+          {trouble && !dialogOpen && <Trouble text={trouble} onClose={() => setTrouble(undefined)} />}
+          {notice && <div className="aside"><div><span className="lines">{notice}</span><button className="icon" aria-label="Dismiss" title="Dismiss" onClick={() => setNotice(undefined)}><X /></button></div></div>}
           {aside?.thread === thread.id && (
             <div className="aside"><div><strong>{aside.question}</strong><Button aria-label="Dismiss" onClick={() => setAside(undefined)}>×</Button></div>{aside.answer ? <Markdown text={aside.answer} /> : <span>Thinking about it…</span>}</div>
           )}
@@ -743,7 +747,7 @@ export function App() {
         <main className="chat empty">
           <h1>What are we working on?</h1>
           <div className="row"><Button icon={<Plus />} kind="primary" onClick={() => void start()}>New thread</Button><Button onClick={() => void start('')}>Chat without a project</Button><Button title="It has the web, and nothing of this computer" onClick={() => void start('', { webOnly: true })}>Web only</Button></div>
-          {error && <p className="error">{error}</p>}
+          {trouble && !dialogOpen && <Trouble text={trouble} onClose={() => setTrouble(undefined)} />}
         </main>
       )}
 
@@ -788,6 +792,7 @@ export function App() {
       {setup && <Welcome away={settingsOpen || place === 'models'} settings={state.settings} models={models} extensions={state.extensions} shipped={state.shipped} onSave={saveSettings} onReload={() => void api.getState().then((s) => loadModels(s.settings), fail)} onError={fail}
         onFolder={(text) => { prefill.current = text; setPrompting({}) }} onChat={(text) => { prefill.current = text; void start('') }} />}
       {party > 0 && <Confetti key={party} onDone={() => setParty(0)} />}
+      {trouble && dialogOpen && <Trouble over text={trouble} onClose={() => setTrouble(undefined)} />}
       <div className="spoken" role="status">{spoken}</div>
     </div>
     </LookContext>

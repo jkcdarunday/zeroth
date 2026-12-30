@@ -172,7 +172,7 @@ kbd { font: 12px var(--mono); color: var(--dim); }
 .card { margin: 4px 0 4px 21px; display: flex; align-items: center; gap: 8px; } .card .dot:not(.running) { display: none; }
 .tool > button.card { width: auto; background: var(--fill); border: 1px solid var(--line); padding: 4px 12px; color: var(--text); }
 .planning { border-color: var(--accent); color: var(--accent); } .menu button.on, .menu button.on:hover { background: color-mix(in srgb, var(--text) 8%, var(--raised)); }
-.aside { max-width: 780px; width: calc(100% - 36px); margin: 0 auto 8px; border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; max-height: 40vh; overflow-y: auto; } .aside > div:first-child { display: flex; justify-content: space-between; } .aside > div:first-child button { background: none; border: 0; } .aside > span { color: var(--dim); }
+.aside { max-width: 780px; width: calc(100% - 36px); margin: 0 auto 8px; border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; max-height: 40vh; overflow-y: auto; } .aside > div:first-child { display: flex; justify-content: space-between; align-items: flex-start; } .aside > div:first-child button { background: none; border: 0; } .aside > span { color: var(--dim); }
 .user details { margin-top: 6px; } .user details p { color: var(--dim); font-size: 13px; max-height: 240px; overflow-y: auto; }
 .question form input { flex: 1; } .approval h3 small { color: var(--dim); font-weight: 400; } .question .wrap { margin-bottom: 8px; }
 .tabs .action { border-color: transparent; background: var(--raised); }
