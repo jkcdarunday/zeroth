@@ -6,6 +6,7 @@ import type { Thread } from '../shared/types'
 import type { Engine } from './engine'
 import { git, repoRoot } from './git'
 import { type Tool, optNum, str } from './tools/types'
+import { titleOf } from './title'
 
 const hash = (s: string) => createHash('sha256').update(s).digest('hex').slice(0, 12)
 const WHAT = 'A finding is a real weakness that someone could use, with a path from what they control to the harm. Missing best practices, style and theoretical concerns are not findings.'
@@ -92,14 +93,14 @@ ${WHAT} Report ${o.least && o.least !== 'info' ? `only what is ${SEVERITIES.slic
     if (what === 'check') {
       const before = list.length === 1 && list[0]!.fixThread ? this.engine.listThreads().find((x) => x.id === list[0]!.fixThread) : undefined
       const t = before ? this.engine.getThread(before.id) : await this.engine.createThread(project)
-      if (!before) this.engine.updateThread(t.id, { title: list.length === 1 ? `Check: ${list[0]!.title}`.slice(0, 80) : `Check ${list.length} findings`, approvalMode: 'read-only' })
+      if (!before) this.engine.updateThread(t.id, { title: list.length === 1 ? titleOf(`Check: ${list[0]!.title}`, 80) : `Check ${list.length} findings`, approvalMode: 'read-only' })
       this.threads.set(t.id, { project, about: list.map((f) => f.id) })
       await this.engine.send(t.id, `Someone reported these weaknesses. Find out for each whether it is real in the code as it is now. Try to prove the report wrong first: read the callers, look for checks elsewhere, and try it with a small harmless command where that changes nothing. Change no files. Then give your verdict for each with security_report, action "verdict": "confirmed", "refuted", "fixed" when the code no longer has it, or "unclear", with the reason.\n\n${list.map(say).join('\n\n')}`, [], { unattended: true })
       return [{ id: t.id }]
     }
     for (const f of list.slice(0, 10)) {
       const t = await this.engine.createThread(project, { worktree: !!(await repoRoot(project)), withChanges: true })
-      this.engine.updateThread(t.id, { title: `Fix: ${f.title}`.slice(0, 80) })
+      this.engine.updateThread(t.id, { title: titleOf(`Fix: ${f.title}`, 80) })
       this.threads.set(t.id, { project, about: [f.id] })
       f.fixThread = t.id
       await this.engine.send(t.id, `Fix this weakness with the smallest change that removes its cause, not only the example. First check that it is real; if not, say so and change nothing. Look for the same mistake in other places. Add a test that fails without the fix, if the project has tests, and run them. Say what could break. Then give your verdict with security_report, action "verdict". Do not commit or push.\n\n${say(f)}`)

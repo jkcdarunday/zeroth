@@ -4,6 +4,7 @@ import type { Engine } from './engine'
 import { parseSchedule } from './schedule'
 import type { HelperAction, TaskAction, ThreadAction } from './tools/manage'
 import { type ToolContext, clip } from './tools/types'
+import { titleOf } from './title'
 
 /** How much a thread may do without the user, from least to most. */
 export const RANK: Record<ApprovalMode, number> = { 'read-only': 0, ask: 1, review: 2, auto: 2, never: 2, full: 3 }
@@ -109,7 +110,7 @@ export async function manageTasks(engine: Engine, t: Thread, o: TaskRequest, ctx
   const when = o.when && parseSchedule(`${o.when} x`).cron
   if (o.action === 'create') {
     if (!when || !o.prompt) throw new Error('"when" and "prompt" are both needed.')
-    const task: ScheduledTask = { id: randomUUID(), name: (o.name ?? o.prompt).slice(0, 60), prompt: o.prompt, cron: when, enabled: o.enabled !== false, project: t.project, ...(o.here && { threadId: t.id }), approvalMode: t.approvalMode, model: t.model }
+    const task: ScheduledTask = { id: randomUUID(), name: titleOf(o.name ?? o.prompt), prompt: o.prompt, cron: when, enabled: o.enabled !== false, project: t.project, ...(o.here && { threadId: t.id }), approvalMode: t.approvalMode, model: t.model }
     await ctx.approve(`Schedule "${task.name}"`, `When: ${o.when}\nPermissions: as in this thread (${t.approvalMode})\n\n${o.prompt}`)
     engine.setTasks([...engine.settings.tasks, task])
     return `Task ${task.id.slice(0, 8)} is scheduled.`

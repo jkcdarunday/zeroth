@@ -51,6 +51,7 @@ import { imageTool } from './tools/image'
 import { readWeb, webSearch } from './tools/web'
 import { styleText } from './style'
 import { workspaceTools } from './tools/workspace'
+import { titleOf } from './title'
 
 type NewMessage = Omit<Message, 'id' | 'createdAt'>
 export type ThreadPatch = Partial<Pick<Thread, 'title' | 'model' | 'approvalMode' | 'effort' | 'pinned' | 'unread' | 'planning' | 'findings' | 'start' | 'profile' | 'grants' | 'recap'>>
@@ -783,7 +784,7 @@ export class Engine {
     else if (command?.[1] === 'security' && this.deps.scan) text = await this.deps.scan(t, rest)
     else if (command?.[1] === 'schedule') {
       const { cron, prompt } = parseSchedule(rest)
-      this.settings.tasks = [...this.settings.tasks, { id: randomUUID(), name: prompt.slice(0, 60), prompt, cron, enabled: true, project: t.project, threadId: t.id, approvalMode: t.approvalMode }]
+      this.settings.tasks = [...this.settings.tasks, { id: randomUUID(), name: titleOf(prompt), prompt, cron, enabled: true, project: t.project, threadId: t.id, approvalMode: t.approvalMode }]
       this.deps.onSettings?.()
       return
     }
@@ -869,7 +870,7 @@ export class Engine {
     if (!t.model) throw new Error('Pick a model first.')
     if (t.title === 'New thread') {
       const base = t.goal && m.synthetic === 'goal' ? t.goal.condition : m.text
-      this.updateThread(t.id, { title: base.replace(/\s+/g, ' ').trim().slice(0, 60) || 'Image' })
+      this.updateThread(t.id, { title: titleOf(base) || 'Image' })
     }
     const run = this.runs.get(t.id), left = opts.waited ? { queued: t.queued.filter((q) => q.id !== opts.waited) } : undefined
     // Steering: the model sees it before its next step.
@@ -1169,7 +1170,7 @@ export class Engine {
     const said: NewMessage = { role: 'user', synthetic: 'command', text: `I ran a command myself: ${command}\n\n${clip(r.output.trimEnd(), 20_000) || '(no output)'}${r.code ? `\n[Exit code ${r.code}]` : ''}` }
     const run = this.runs.get(id)
     if (run) run.queue.push({ id: randomUUID(), createdAt: Date.now(), ...said })
-    else { this.append(t, said); if (t.title === 'New thread') this.updateThread(id, { title: command.slice(0, 60) }) }
+    else { this.append(t, said); if (t.title === 'New thread') this.updateThread(id, { title: titleOf(command) }) }
   }
 
   private startRun(t: Thread, body: (run: Run) => Promise<void>, unattended?: boolean): Run {
