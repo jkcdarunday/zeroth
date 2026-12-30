@@ -49,7 +49,7 @@ export function Security({ projects, onOpen, onTask, onClose }: { projects: stri
         </div>
         <div className="detail">
           <header>{(problem || note) && <span className={problem ? 'bad' : ''}>{problem ?? note}</span>}<span className="grow" />
-            <MenuButton label="More" items={() => [
+            <MenuButton arrow label="More" items={() => [
               { label: 'Look at new commits every weekday', run: watch, off: !isFull(project) && !hostName(project) }, '-',
               ...(['md', 'sarif', 'csv', 'json'] as const).map((f) => ({ label: `Save as ${{ md: 'a report', sarif: 'SARIF', csv: 'a table', json: 'JSON' }[f]}`, off: !all.length, run: () => save(f) })), '-',
               { label: 'Read in results of another tool…', run: () => { const i = document.createElement('input'); i.type = 'file'; i.accept = '.sarif,.json,.csv'; i.onchange = () => { const f = i.files?.[0]; if (f) act(f.text().then((text) => api.securityChange(project, { type: 'import', name: f.name, text })), 'Read in. Mark them and choose “Check” to have them looked at.') }; i.click() } },
@@ -81,5 +81,5 @@ export function Security({ projects, onOpen, onTask, onClose }: { projects: stri
 function Actions({ n, open, onCheck, onFix, onStatus, children }: { n: number; open: boolean; onCheck(): void; onFix(): void; onStatus(s: SecurityFinding['status']): void; children?: React.ReactNode }) {
   return <div className="row acts">{n > 1 && <b>{n} marked</b>}
     <Button kind="primary" onClick={onFix}>Fix in a copy</Button><Button onClick={onCheck}>Check</Button>
-    {open ? <MenuButton label="Close as" items={() => (['fixed', 'false-positive', 'accepted'] as const).map((s) => ({ label: STATUS[s], run: () => onStatus(s) }))}>Close as…</MenuButton> : <Button onClick={() => onStatus('open')}>Open again</Button>}{children}</div>
+    {open ? <MenuButton arrow label="Close as" items={() => (['fixed', 'false-positive', 'accepted'] as const).map((s) => ({ label: STATUS[s], run: () => onStatus(s) }))}>Close as…</MenuButton> : <Button onClick={() => onStatus('open')}>Open again</Button>}{children}</div>
 }

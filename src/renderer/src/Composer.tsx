@@ -92,7 +92,7 @@ export function Composer({ thread, editor, run, models, voice, talk, comments, h
     effort: (by) => { const list = efforts, at = list.indexOf(latest.current.effort), next = list[Math.max(0, Math.min(list.length - 1, at + by))]; if (next) void update({ effort: next }) },
   }), [efforts])
   const commands = slash ? [...COMMANDS, ...skills.map((s): [string, string] => [`/${s.name} `, s.description]), ...offered.map((p): [string, string] => [`/${p.server}:${p.name} `, [p.args.length && p.args.map((a) => (a.required ? a.name : `${a.name}?`)).join(' '), p.description].filter(Boolean).join(': ')])].filter(([c]) => c.startsWith(text) && c !== text) : []
-  const menu: Offer[] = mention ? offers : commands.map(([c, d]) => ({ key: c, group: '', icon: null, label: c, note: d, text: c }))
+  const menu: Offer[] = mention ? offers : commands.map(([c, d]) => ({ key: c, group: '', icon: null, label: commands.some(([x]) => x === c.trimEnd()) && c.endsWith(' ') ? `${c}…` : c, note: d, text: c }))
   const pick = (o: Offer) => {
     if (mention) {
       const end = mention.start + 1 + mention.query.length, put = o.text ? `${o.text} ` : ''

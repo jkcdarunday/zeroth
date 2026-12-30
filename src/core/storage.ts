@@ -16,7 +16,7 @@ const KINDS: Record<string, keyof StorageInfo['kinds']> = { threads: 'chats', ch
 
 /** What Zeroth keeps on this computer. `folders` are places outside of its own folder. */
 export async function measure(data: string, folders: { name: string; path: string; kind: keyof StorageInfo['kinds'] }[], threads: Thread[], busy: (id: string) => boolean): Promise<StorageInfo> {
-  const kinds: StorageInfo['kinds'] = { chats: 0, copies: 0, browser: 0, recordings: 0, plugins: 0, other: 0 }
+  const kinds: StorageInfo['kinds'] = { chats: 0, copies: 0, browser: 0, recordings: 0, plugins: 0, programs: 0, other: 0 }
   let own = 0
   for (const name of await readdir(data).catch(() => [])) {
     const size = await sizeOf(path.join(data, name))

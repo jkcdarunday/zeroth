@@ -235,7 +235,7 @@ export function Shortcuts({ draft, set }: PageProps) {
           }} />
           return (
             <Row key={id} className="keys" label={name} note={SHORTCUTS[id][2] || undefined}>
-              <div>{list.map((k, i) => <span key={k}>{editing?.id === id && editing.at === i ? field(i) : <><kbd>{k}</kbd><button type="button" className="icon" aria-label={`Change ${k} for ${name}`} onClick={() => setEditing({ id, at: i })}><Pencil /></button><button type="button" className="icon end" aria-label={`Remove ${k} from ${name}`} onClick={() => change(id, list.toSpliced(i, 1))}><Trash2 /></button></>}</span>)}
+              <div>{list.map((k, i) => <span key={k}>{editing?.id === id && editing.at === i ? field(i) : <><kbd>{k}</kbd><button type="button" className="icon" aria-label={`Change ${k} for ${name}`} title={`Change ${k} for ${name}`} onClick={() => setEditing({ id, at: i })}><Pencil /></button><button type="button" className="icon end" aria-label={`Remove ${k} from ${name}`} title={`Remove ${k} from ${name}`} onClick={() => change(id, list.toSpliced(i, 1))}><Trash2 /></button></>}</span>)}
                 {editing?.id === id && editing.at === list.length ? field(list.length) : <span className={list.length ? 'another' : ''}>{!list.length && <small>None</small>}<button type="button" className="icon" aria-label={`Add keys for ${name}`} title="Add keys" onClick={() => setEditing({ id, at: list.length })}>{list.length ? <Plus /> : <Pencil />}</button></span>}</div>
             </Row>
           )

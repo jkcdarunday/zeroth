@@ -24,7 +24,7 @@ export const STATUS_ITEMS: Record<StatusItem, [name: string, note: string]> = {
   goal: ['Goal', 'Turns taken, and for how long it is active'],
   plan: ['Plan', 'Steps done'],
 }
-const short = (n: number) => (n < 1000 ? String(n) : n < 100_000 ? `${(n / 1000).toFixed(1)}k` : `${Math.round(n / 1000)}k`)
+export const shortCount = (n: number) => (n < 1000 ? String(n) : n < 100_000 ? `${(n / 1000).toFixed(1)}k` : `${Math.round(n / 1000)}k`)
 /** For how long a goal is or was active. */
 export function GoalTime({ goal: g }: { goal: Goal }) {
   if (g.since === undefined && !g.active) return null
@@ -60,8 +60,8 @@ export function StatusLine({ thread: t, run, window: limit, sample, onChange, on
     model: t.model && <span translate="no">{t.model.model}</span>,
     effort: t.effort !== 'default' && <span>{t.effort === 'none' ? 'no thinking' : `${t.effort} reasoning`}</span>,
     mode: <span>{MODES[t.approvalMode]}</span>,
-    context: !!u && <span className={`with-icon ${part >= compactAt - 10 ? 'near' : ''}`} title="Context in use"><i className="meter"><i style={{ width: `${part}%` }} /></i><span translate="no">{limit ? `${part}% · ${short(used)} / ${short(limit)}` : short(used)}</span></span>,
-    tokens: !!u && <span translate="no" title="Tokens read and written">↑{short(u.promptTokens)} ↓{short(u.outputTokens)}</span>,
+    context: !!u && <span className={`with-icon ${part >= compactAt - 10 ? 'near' : ''}`} title="Context in use"><i className="meter"><i style={{ width: `${part}%` }} /></i><span translate="no">{limit ? `${part}% · ${shortCount(used)} / ${shortCount(limit)}` : shortCount(used)}</span></span>,
+    tokens: !!u && <span translate="no" title="Tokens read and written">↑{shortCount(u.promptTokens)} ↓{shortCount(u.outputTokens)}</span>,
     speed: !!u?.speed && <span translate="no" title="Tokens written per second">{u.speed < 10 ? u.speed.toFixed(1) : Math.round(u.speed)} tok/s</span>,
     cache: u?.cached !== undefined && u.promptTokens > 0 && <span title="How much of the last request the server still knew">{`${Math.round((u.cached / u.promptTokens) * 100)}% cached`}</span>,
     time: running && asked ? <span translate="no" title="Time of this run"><Ticking since={asked} /></span> : (t.took ?? 0) >= 1000 && <span translate="no" title="Time of the last run">{span(t.took!)}</span>,

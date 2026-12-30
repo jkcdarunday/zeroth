@@ -38,7 +38,7 @@ export function Channels({ draft, set }: PageProps) {
         {chat && c.listen && <Row label="New threads begin in"><Pick value={c.project} options={[['', 'No project'], ...dots.map((d): [string, string] => [`dot:${d.id}`, d.name]), ...draft.recentWorkspaces.map((p): [string, string] => [p, hostName(p) ? `${projectName(draft, p)} (${hostName(p)})` : projectName(draft, p)])]} onChange={(project) => change(c.id, { project })} /></Row>}
         {ABOUT.map(([k, label]) => <Row key={k} label={label} note={k === 'finished' ? 'Threads begun there are always told' : undefined}><Switch on={c.about.includes(k)} onChange={(on) => change(c.id, { about: on ? [...c.about, k] : c.about.filter((x) => x !== k) })} /></Row>)}
         {said?.id === c.id && <p className="hint">{said.text}</p>}
-        <Row label=""><Button type="button" onClick={() => tell(c.id, api.testChannel(c.id), 'Sent.')}>Send a test</Button><button type="button" className="icon" aria-label={`Remove ${kind.name}`} onClick={() => set({ channels: draft.channels.filter((x) => x.id !== c.id) })}><Trash2 /></button></Row>
+        <Row label=""><Button type="button" onClick={() => tell(c.id, api.testChannel(c.id), 'Sent.')}>Send a test</Button><button type="button" className="icon" aria-label={`Remove ${kind.name}`} title={`Remove ${kind.name}`} onClick={() => set({ channels: draft.channels.filter((x) => x.id !== c.id) })}><Trash2 /></button></Row>
       </details>
     })}
   </Section>

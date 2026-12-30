@@ -161,7 +161,7 @@ function Screen({ hand, settings, microphone, onSettings, onTerminal, app, outda
         <button className="icon" aria-label="Install an app" title="Install an app from an APK file. It can be dropped here too." onClick={() => install()}><PackagePlus /></button>
         <button className="icon" aria-label="Sound of the phone" aria-pressed={settings.sound} title={settings.sound ? 'Mute the phone' : 'Hear the phone'} onClick={() => onSettings({ sound: !settings.sound })}>{settings.sound ? <Volume2 /> : <VolumeX />}</button>
         <button className="icon" aria-label="Speak to the phone" aria-pressed={talking} title={talking ? 'The phone hears you. Click to stop.' : 'Let the phone hear your microphone'} onClick={() => setTalking(!talking)}>{talking ? <Mic className="live" /> : <MicOff />}</button>
-        <MenuButton icon={<MoreHorizontal />} className="icon" label="More for Android" items={() => [
+        <MenuButton icon={<MoreHorizontal />} className="icon" label="More for Android" title="More for Android" items={() => [
           { label: size && size.w > size.h ? 'Turn it upright' : 'Turn it on its side', run: () => void api.androidTurn().catch(onError) },
           { label: 'Volume up', run: () => key(24) }, { label: 'Volume down', run: () => key(25) }, { label: 'Lock or wake', run: () => key(26) },
           { label: 'Put a file on the phone', run: () => put() },

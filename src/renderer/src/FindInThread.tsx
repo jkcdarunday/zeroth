@@ -43,7 +43,7 @@ export function FindInThread({ version, step, onClose }: { /** Changes with the 
       }} />
       <small>{query && (found.length ? `${now + 1} of ${found.length}` : 'Nothing found')}</small>
       <Button type="button" onClick={() => setAt(at - 1)}>Previous</Button><Button>Next</Button>
-      <button type="button" className="icon" aria-label="Close search" onClick={onClose}><X /></button>
+      <button type="button" className="icon" aria-label="Close search" title="Close search" onClick={onClose}><X /></button>
     </form>
   )
 }

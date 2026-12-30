@@ -27,7 +27,7 @@ export function TopBar({ bare, open, threads, current, statuses, waiting, back, 
             <span key={id} className={id === current ? 'on' : ''} draggable onDragStart={() => { dragged.current = id }} onDragOver={(e) => e.preventDefault()}
               onDrop={() => { if (dragged.current && dragged.current !== id) onMove(dragged.current, id) }} onMouseDown={(e) => { if (e.button === 1) e.preventDefault() }} onAuxClick={(e) => { if (e.button === 1) onClose(id) }}>
               <Button icon={state && <i className={`dot ${state}`} />} role="tab" translate="no" aria-selected={id === current} title={`${t.title}\n${t.project}`} onClick={() => onSelect(id)}>{t.title}</Button>
-              <button className="icon" aria-label={`Close the tab of ${t.title}`} onClick={() => onClose(id)}><X /></button>
+              <button className="icon" aria-label={`Close the tab of ${t.title}`} title={`Close the tab of ${t.title}`} onClick={() => onClose(id)}><X /></button>
             </span>
           )]
         })}

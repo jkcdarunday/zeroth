@@ -14,7 +14,7 @@ const SAYS = { allow: 'Runs without asking, outside the sandbox', ask: 'Asks eve
 function FileRules({ list, onChange }: { list: FileRule[]; onChange(l: FileRule[]): void }) {
   return <>
     {list.map((r, i) => <div key={i} className="rule-line"><Text label="Path or name" value={r.path} placeholder="secrets/**, ~/data or *.pem" onChange={(path) => onChange(path.trim() ? list.with(i, { ...r, path: path.trim() }) : list.filter((_, j) => j !== i))} />
-      <Pick label="What the agent may do" value={r.access} options={ACCESS} onChange={(access: FileRule['access']) => onChange(list.with(i, { ...r, access }))} /><button type="button" className="icon" aria-label={`Remove the rule for ${r.path}`} onClick={() => onChange(list.filter((_, j) => j !== i))}><Trash2 /></button></div>)}
+      <Pick label="What the agent may do" value={r.access} options={ACCESS} onChange={(access: FileRule['access']) => onChange(list.with(i, { ...r, access }))} /><button type="button" className="icon" aria-label={`Remove the rule for ${r.path}`} title={`Remove the rule for ${r.path}`} onClick={() => onChange(list.filter((_, j) => j !== i))}><Trash2 /></button></div>)}
     <Button type="button" onClick={() => onChange([...list, { path: '', access: 'none' }])}>Add a path</Button>
   </>
 }
@@ -33,7 +33,7 @@ export function Permissions({ draft, set }: PageProps) {
       </Section>
       <Section title="Profiles" note="Permissions of your own under a name, for that menu." actions={<Button type="button" onClick={() => { const id = `p${Date.now().toString(36)}`; set({ profiles: [...draft.profiles, { id, name: 'New profile', mode: 'auto', net: draft.commandNet, hosts: [], files: [] }] }); setOpen(id) }}>Add</Button>}>
         {!draft.profiles.length && <small className="nothing">None yet.</small>}
-        {draft.profiles.map((p) => <Row key={p.id} label={<span translate="no">{p.name}</span>} note={`${MODES[p.mode]}; ${NETS[p.net].toLowerCase()}${p.files.length ? `; ${p.files.length} path rules` : ''}`}><button type="button" className="icon" aria-label={`Settings of ${p.name}`} onClick={() => setOpen(p.id)}><Settings2 /></button></Row>)}
+        {draft.profiles.map((p) => <Row key={p.id} label={<span translate="no">{p.name}</span>} note={`${MODES[p.mode]}; ${NETS[p.net].toLowerCase()}${p.files.length ? `; ${p.files.length} path rules` : ''}`}><button type="button" className="icon" aria-label={`Settings of ${p.name}`} title={`Settings of ${p.name}`} onClick={() => setOpen(p.id)}><Settings2 /></button></Row>)}
         {now && <Sheet title={now.name} onClose={() => setOpen(undefined)} actions={<Button type="button" kind="danger" onClick={() => { set({ profiles: draft.profiles.filter((x) => x.id !== open) }); setOpen(undefined) }}>Remove</Button>}>
           <Row label="Name"><Text value={now.name} onChange={(name) => change({ name: name.trim() || now.name })} /></Row>
           <Row label="Permissions"><Pick value={now.mode} options={MODES} onChange={(mode: ApprovalMode) => change({ mode })} /></Row>
@@ -51,7 +51,7 @@ export function Permissions({ draft, set }: PageProps) {
         }}><select name="action" aria-label="What to do" defaultValue="deny"><option value="deny">Block</option><option value="ask">Ask</option><option value="allow">Allow</option></select><input name="prefix" autoFocus className="grow" aria-label="Command to block" placeholder="Commands starting with, such as: git push|pull" /><select name="project" aria-label="Where"><option value="">everywhere</option>{draft.recentWorkspaces.map((w) => <option key={w} value={w}>{w}</option>)}</select>
           <input name="reason" className="grow" aria-label="Reason" placeholder="Reason, told to the agent (optional)" /><Button kind="primary">Add</Button></form>}
         {!draft.rules.length && <small className="nothing">None yet.</small>}
-        {draft.rules.map((r, i) => <Row key={i} label={<code>{r.prefix.join(' ')}</code>} note={[r.project ?? 'everywhere', r.reason].filter(Boolean).join(': ')}><Pick label="Rule" value={r.action} options={WHAT} onChange={(action: CommandRule['action']) => set({ rules: draft.rules.with(i, { ...r, action }) })} /><button type="button" className="icon" aria-label={`Remove the rule for ${r.prefix.join(' ')}`} onClick={() => set({ rules: draft.rules.filter((_, j) => j !== i) })}><Trash2 /></button></Row>)}
+        {draft.rules.map((r, i) => <Row key={i} label={<code>{r.prefix.join(' ')}</code>} note={[r.project ?? 'everywhere', r.reason].filter(Boolean).join(': ')}><Pick label="Rule" value={r.action} options={WHAT} onChange={(action: CommandRule['action']) => set({ rules: draft.rules.with(i, { ...r, action }) })} /><button type="button" className="icon" aria-label={`Remove the rule for ${r.prefix.join(' ')}`} title={`Remove the rule for ${r.prefix.join(' ')}`} onClick={() => set({ rules: draft.rules.filter((_, j) => j !== i) })}><Trash2 /></button></Row>)}
         {draft.rules.length > 0 && <Row below label="Try a command" note={said ? `${SAYS[said.is]}${said.reason ? ` (${said.reason})` : ''}` : 'See what your rules for all projects say. Nothing is run.'}><input aria-label="Command to try" value={attempt} placeholder="git push origin main" onChange={(e) => setAttempt(e.target.value)} /></Row>}
       </Section>
       {/Windows/.test(navigator.userAgent) && <Section title="Commands on Windows">
@@ -79,7 +79,7 @@ export function Permissions({ draft, set }: PageProps) {
       </Section>
       <Section title="MCP tools that run without asking">
         {!draft.mcpAllowed.length && <small className="nothing">None yet.</small>}
-        {draft.mcpAllowed.map((t) => <Row key={t} label={<code>{t}</code>}><button type="button" className="icon" aria-label={`Ask again for ${t}`} onClick={() => set({ mcpAllowed: draft.mcpAllowed.filter((x) => x !== t) })}><Trash2 /></button></Row>)}
+        {draft.mcpAllowed.map((t) => <Row key={t} label={<code>{t}</code>}><button type="button" className="icon" aria-label={`Ask again for ${t}`} title={`Ask again for ${t}`} onClick={() => set({ mcpAllowed: draft.mcpAllowed.filter((x) => x !== t) })}><Trash2 /></button></Row>)}
       </Section>
     </>
   )

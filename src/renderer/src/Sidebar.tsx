@@ -99,7 +99,7 @@ export function Sidebar({ threads: all, second, statuses, approvals, hosts, doin
                   <div className="project-row" onContextMenu={(e) => { e.preventDefault(); setMenu({ at: { x: e.clientX, y: e.clientY }, label: `Actions for ${name}`, items: projectMenu(p, all, d) }) }}>
                     <Button className="open" translate="no" title={p} aria-expanded={!shut} onClick={() => fold(p)} icon={hostName(p) ? <Server /> : shut ? <Folder /> : <FolderOpen />}
                       end={<>{settings.projects[p]?.pinned && <Pin className="tiny" />}{hostName(p) && <small className="host">{hostName(p)}</small>}</>}>{name}</Button>
-                    <button className="icon" aria-label={`Actions for ${name}`} onClick={(e) => setMenu({ at: e.currentTarget, label: `Actions for ${name}`, items: projectMenu(p, all, d) })}><Ellipsis /></button>
+                    <button className="icon" aria-label={`Actions for ${name}`} title={`Actions for ${name}`} onClick={(e) => setMenu({ at: e.currentTarget, label: `Actions for ${name}`, items: projectMenu(p, all, d) })}><Ellipsis /></button>
                     <button className="icon" aria-label={`New thread in ${name}`} title={`New thread in ${name}`} onClick={() => d.start(p)}><SquarePen /></button>
                   </div>
                   {!shut && <div className="threads">{mine.length ? some(p, mine) : <p className="none">No threads</p>}</div>}
@@ -168,7 +168,7 @@ function ThreadRow({ thread: t, active, state, renaming, onRenamed, onMenu, doin
           </>}>{t.title}</Button>
       )}
       <span className="row-actions">
-        <button className="icon" aria-label={`Actions for ${t.title}`} onClick={(e) => onMenu(e.currentTarget)}><Ellipsis /></button>
+        <button className="icon" aria-label={`Actions for ${t.title}`} title={`Actions for ${t.title}`} onClick={(e) => onMenu(e.currentTarget)}><Ellipsis /></button>
         <button className="icon" aria-label={`${t.pinned ? 'Unpin' : 'Pin'} ${t.title}`} title={t.pinned ? 'Unpin' : 'Pin'} onClick={() => go(api.updateThread(t.id, { pinned: !t.pinned }))}>{t.pinned ? <PinOff /> : <Pin />}</button>
         <button className="icon" aria-label={`Archive ${t.title}`} title="Archive" onClick={() => go(api.setArchived(t.id, true).then(() => d.removed(t.id)))}><Archive /></button>
       </span>

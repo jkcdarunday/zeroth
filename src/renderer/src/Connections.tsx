@@ -39,7 +39,7 @@ export function Connections({ draft, set, saved, hosts }: PageProps & { saved: S
             <span className={`state ${now?.status === 'on' ? 'on' : now?.error ? 'off' : ''}`}>{now?.status === 'on' ? `Connected${now.sandbox ? '' : ', without a sandbox for commands'}` : now?.status === 'connecting' ? 'Connecting…' : 'Not connected'}</span>
             {now && now.status !== 'connecting' && <Button type="button" onClick={() => (now.status === 'on' ? api.disconnectHost(h) : api.connectHost(h)).catch(() => {})}>{now.status === 'on' ? 'Disconnect' : 'Connect'}</Button>}
             {!h.startsWith('wsl:') && <Button type="button" title={`Copies “ssh ${h}”`} onClick={() => void navigator.clipboard.writeText(`ssh ${h}`)}>Copy command</Button>}
-            <button type="button" className="icon" aria-label={`Remove ${h}`} onClick={() => set({ sshHosts: draft.sshHosts.filter((x) => x !== h) })}><Trash2 /></button></Row>
+            <button type="button" className="icon" aria-label={`Remove ${h}`} title={`Remove ${h}`} onClick={() => set({ sshHosts: draft.sshHosts.filter((x) => x !== h) })}><Trash2 /></button></Row>
         })}
         {hosts.filter((h) => h.status === 'on' && !h.name.startsWith('wsl:')).map((h) => <Ports key={h.name} host={h} />)}
       </Section>

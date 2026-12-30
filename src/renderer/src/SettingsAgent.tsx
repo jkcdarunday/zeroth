@@ -38,9 +38,9 @@ function Recordings({ on }: { on: boolean }) {
     <>
       {!takes.length && <small className="nothing">{on ? 'Nothing yet.' : 'Recordings are not kept.'}</small>}
       {takes.map((t) => <Row key={t.id} label={<span translate={t.text ? 'no' : undefined}>{t.text || 'Recording saved'}</span>} note={t.error ? `${when(t.at)}: ${t.error}` : when(t.at)}>
-        <button type="button" className="icon" aria-label={playing === t.id ? 'Stop' : 'Play'} onClick={() => void listen(t.id).catch((e: Error) => setProblem(e.message))}>{playing === t.id ? <Square /> : <Play />}</button>
-        {t.text ? <button type="button" className="icon" aria-label="Copy" onClick={() => void navigator.clipboard.writeText(t.text!)}><Copy /></button> : <Button icon={<RotateCcw />} type="button" onClick={() => act(api.voiceRetry(t.id))}>Try again</Button>}
-        <button type="button" className="icon" aria-label="Delete" onClick={() => act(api.voiceForget(t.id))}><Trash2 /></button></Row>)}
+        <button type="button" className="icon" aria-label={playing === t.id ? 'Stop' : 'Play'} title={playing === t.id ? 'Stop' : 'Play'} onClick={() => void listen(t.id).catch((e: Error) => setProblem(e.message))}>{playing === t.id ? <Square /> : <Play />}</button>
+        {t.text ? <button type="button" className="icon" aria-label="Copy" title="Copy" onClick={() => void navigator.clipboard.writeText(t.text!)}><Copy /></button> : <Button icon={<RotateCcw />} type="button" onClick={() => act(api.voiceRetry(t.id))}>Try again</Button>}
+        <button type="button" className="icon" aria-label="Delete" title="Delete" onClick={() => act(api.voiceForget(t.id))}><Trash2 /></button></Row>)}
       {problem && <small className="bad">{problem}</small>}
     </>
   )

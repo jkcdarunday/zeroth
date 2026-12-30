@@ -52,7 +52,7 @@ export function Viewer({ pictures, at, onMark, onClose, onError }: { pictures: P
       <div className="viewer-stage" onWheel={(e) => scale(e.deltaY < 0 ? 1.15 : 0.87)} onClick={(e) => { if (e.target === e.currentTarget) onClose() }}>
         <img src={now.src} alt={now.name} draggable={false} style={{ ...cut(now.part), transform: `translate(${by.x}px, ${by.y}px) scale(${zoom})`, cursor: zoom > 1 ? 'grab' : 'zoom-in' }} onDoubleClick={() => (zoom === 1 ? scale(2.5) : scale(1 / zoom))}
           onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); from.current = { x: e.clientX - by.x, y: e.clientY - by.y } }} onPointerMove={drag} onPointerUp={() => (from.current = undefined)} />
-        {pictures.length > 1 && <><button className="icon prev" aria-label="Previous picture" onClick={() => go(-1)}><ChevronLeft /></button><button className="icon next" aria-label="Next picture" onClick={() => go(1)}><ChevronRight /></button></>}
+        {pictures.length > 1 && <><button className="icon prev" aria-label="Previous picture" title="Previous picture" onClick={() => go(-1)}><ChevronLeft /></button><button className="icon next" aria-label="Next picture" title="Next picture" onClick={() => go(1)}><ChevronRight /></button></>}
       </div>
     </div>
   )

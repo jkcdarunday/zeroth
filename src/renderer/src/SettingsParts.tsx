@@ -2,6 +2,7 @@ import { type ReactNode, createContext, use, useEffect, useId, useRef, useState 
 import type { Settings } from '../../shared/types'
 import { Button } from './Button'
 import { comboOf } from './shortcuts'
+import { isFull } from './places'
 
 export interface PageProps { draft: Settings; /** Applies at once. */ set(patch: Partial<Settings>): void }
 
@@ -71,7 +72,7 @@ export function GlobalKeys({ value, onChange }: { value: string; onChange(v: str
 }
 /** A folder to choose, or the usual one. */
 export function FolderPick({ value, usual, onPick, onChange }: { value: string; usual: string; onPick(): Promise<string | undefined>; onChange(v: string): void }) {
-  return <><code className="path" title={value}>{value || usual}</code>{value && <Button type="button" onClick={() => onChange('')}>Reset</Button>}<Button type="button" onClick={() => void onPick().then((f) => { if (f) onChange(f) })}>Change</Button></>
+  return <>{isFull(value || usual) ? <code className="path" title={value || usual}>{value || usual}</code> : <small>{usual}</small>}{value && <Button type="button" onClick={() => onChange('')}>Reset</Button>}<Button type="button" onClick={() => void onPick().then((f) => { if (f) onChange(f) })}>Change</Button></>
 }
 
 /** A window over the settings, for things with a list of their own. */

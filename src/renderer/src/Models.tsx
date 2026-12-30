@@ -50,7 +50,7 @@ export function Models({ setup, at, settings, shipped, onSave, onSettings, onUse
       note={<>{m.about && <span>{m.about}</span>}<span>{[held || (working && 'Loading…'), m.bytes && gb(m.bytes), m.vision && 'sees pictures', m.note].filter(Boolean).join(' · ')}</span>{tried && <span className="tried"><i className={`dot ${tried.verdict === 'good' ? 'good' : tried.verdict === 'fair' ? 'waiting' : 'bad'}`} />{[VERDICT[tried.verdict!], tried.speed && `${Math.round(tried.speed)} tok/s`].filter(Boolean).join(' · ')}</span>}</>}>
       {live && s.can.unload && <Button type="button" disabled={working} onClick={() => act(key, () => api.modelAct(s.id, 'unload', m.id))}>Unload</Button>}
       <Button type="button" onClick={() => onUse(ref)}>{setup ? 'Use' : 'New thread'}</Button>
-      <MenuButton icon={<MoreHorizontal />} className="icon" label={`More for ${m.name ?? m.id}`} items={() => [
+      <MenuButton icon={<MoreHorizontal />} className="icon" label={`More for ${m.name ?? m.id}`} title={`More for ${m.name ?? m.id}`} items={() => [
         { label: 'Try it out', run: () => setTrying(ref) },
         { label: 'Use for new threads', on: isUsual(ref), run: () => void onSave({ defaultModel: ref }).catch((e: Error) => setProblem(e.message)) },
         ...(m.state === 'stored' && s.can.load ? [{ label: 'Load into memory now', run: () => act(key, () => api.modelAct(s.id, 'load', m.id)) }] : []),

@@ -24,13 +24,13 @@ export function Archive({ state, onOpen }: { state: AppState; onOpen(id: string)
       {!list.length && <small className="nothing">No thread is archived.</small>}
       {groups.map((g) => <Section key={g} title={<span translate={g ? 'no' : undefined}>{g ? nameOf(g) : 'Chats without a project'}</span>}>
         {shown.filter((t) => (t.loose ? '' : t.project) === g).map((t) => <Row key={t.id} label={<Button kind="plain" translate="no" onClick={() => onOpen(t.id)}>{t.title}</Button>} note={new Date(t.updatedAt).toLocaleDateString()}>
-          <button type="button" className="icon" aria-label={`Delete ${t.title}`} onClick={() => { if (confirm(`Delete "${t.title}"? This cannot be undone.`)) void act(t.id, api.deleteThread(t.id)) }}><Trash2 /></button><Button type="button" onClick={() => void act(t.id, api.setArchived(t.id, false))}>Unarchive</Button></Row>)}</Section>)}
+          <button type="button" className="icon" aria-label={`Delete ${t.title}`} title={`Delete ${t.title}`} onClick={() => { if (confirm(`Delete "${t.title}"? This cannot be undone.`)) void act(t.id, api.deleteThread(t.id)) }}><Trash2 /></button><Button type="button" onClick={() => void act(t.id, api.setArchived(t.id, false))}>Unarchive</Button></Row>)}</Section>)}
       {problem && <small className="bad">{problem}</small>}
     </>
   )
 }
 
-const KINDS: [keyof StorageInfo['kinds'], string, string][] = [['chats', 'Threads', '#d9a400'], ['copies', 'Separate copies', '#2f9e5f'], ['browser', 'Browser', '#3b8eea'], ['recordings', 'Recordings and downloads', '#b36bd4'], ['plugins', 'Plugins and skills', '#e0743a'], ['other', 'Other', '#8a8a8a']]
+const KINDS: [keyof StorageInfo['kinds'], string, string][] = [['chats', 'Threads', '#d9a400'], ['copies', 'Separate copies', '#2f9e5f'], ['browser', 'Browser', '#3b8eea'], ['recordings', 'Recordings and downloads', '#b36bd4'], ['plugins', 'Plugins and skills', '#e0743a'], ['programs', 'Fetched programs', '#4aa8b8'], ['other', 'Other', '#8a8a8a']]
 
 export function Storage({ state, onPage }: { state: AppState; onPage(p: Page): void }) {
   const [info, setInfo] = useState<StorageInfo>(), [problem, setProblem] = useState<string>(), [cleaning, setCleaning] = useState(false)
@@ -44,7 +44,7 @@ export function Storage({ state, onPage }: { state: AppState; onPage(p: Page): v
         <Row label="Archived threads" note={`${archived} put away`}><Button type="button" onClick={() => onPage('archive')}>Manage</Button></Row>
         <Row label="Clean up old threads" note="Look through them first, then delete them with their subagents"><Button type="button" onClick={() => setCleaning(true)}>Review</Button></Row>
       </Section>
-      <Section title={info ? `${size(info.total)} used by Zeroth` : 'Adding up…'} actions={<button type="button" className="icon" aria-label="Add up again" onClick={load}><RefreshCw /></button>}>
+      <Section title={info ? `${size(info.total)} used by Zeroth` : 'Adding up…'} actions={<button type="button" className="icon" aria-label="Add up again" title="Add up again" onClick={load}><RefreshCw /></button>}>
         {info && <>
           <div className="used" role="img" aria-label={KINDS.map(([k, name]) => `${name} ${size(info.kinds[k])}`).join(', ')}>{KINDS.filter(([k]) => info.kinds[k]).map(([k, , colour]) => <i key={k} style={{ flexGrow: info.kinds[k], background: colour }} />)}</div>
           <div className="used-names">{KINDS.map(([k, name, colour]) => <span key={k}><i style={{ background: colour }} />{name}<small>{size(info.kinds[k])}</small></span>)}</div>
@@ -97,7 +97,7 @@ export function Copies({ draft, set, onOpen }: PageProps & { onOpen(id: string):
         <Row label="Copies to keep" note="Those used longest ago go first. Pinned threads and copies in use do not count."><Num min={1} value={draft.maxCopies} onChange={(maxCopies) => set({ maxCopies })} /></Row>
         <Row label="Ask before putting a copy away" note="When you do it yourself"><Switch on={c.confirm} onChange={(ask) => put({ confirm: ask })} /></Row>
       </Section>
-      <Section title="Copies on this computer" actions={<button type="button" className="icon" aria-label="Look again" onClick={load}><RefreshCw /></button>}>
+      <Section title="Copies on this computer" actions={<button type="button" className="icon" aria-label="Look again" title="Look again" onClick={load}><RefreshCw /></button>}>
         {!info ? <small className="nothing">Looking…</small> : !info.copies.length && <small className="nothing">None yet.</small>}
         {info?.copies.map((x) => <Row key={x.threadId} label={<Button kind="plain" translate="no" onClick={() => onOpen(x.threadId)}>{x.title}</Button>} note={<span translate="no">{x.path}</span>}><small>{size(x.size)}</small><Button type="button" disabled={x.busy} title={x.busy ? 'An agent is working there' : undefined} onClick={() => park(x.threadId, x.title)}>Put away</Button></Row>)}
       </Section>

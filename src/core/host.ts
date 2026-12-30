@@ -70,6 +70,7 @@ import { catalogue, forgetCatalogue, installFrom, look } from './catalogue'
 import { installSkills, newSkill, readSkill } from './skills'
 import { Worktrees } from './worktrees'
 import { DEFAULTS } from './defaults'
+import { titleOf } from './title'
 
 /** What needs a window or a desktop. Without one, on another machine for example, these stay away. */
 export const DESKTOP_METHODS = ['androidState', 'androidOffer', 'androidSystems', 'androidTurn', 'androidTerminal', 'androidSetUp', 'androidCancel', 'androidStart', 'androidStop', 'androidRemove', 'androidWatch', 'androidDo', 'androidHear', 'androidInstall', 'androidArm', 'androidPut', 'androidShot', 'hush', 'showData', 'windowDo', 'diagnostics', 'savePdf', 'browserTeach', 'browserOver', 'licences', 'checkUpdate', 'updatedBy', 'getUpdate', 'computerProblem', 'pickFolder', 'remoteInfo', 'pairDevice', 'removeDevice', 'sshAliases', 'connectHost', 'disconnectHost', 'openExternally', 'openFolder', 'showPage', 'takeLink', 'exportThread', 'showInEditor', 'chromeTabs', 'chromeAttach', 'browserShot', 'recordings', 'recordingFrame', 'saveAs', 'browserText', 'browserPlace', 'browserNavigate', 'browserTabs', 'browserPick', 'popOut', 'computerHistory', 'forgetHistory', 'pauseHistory', 'chromeCookies', 'takeCookies', 'quickChat', 'appshot', 'showMain', 'tinyWindow', 'browserPage', 'browserTouch', 'channelState', 'connectChannel', 'testChannel', 'placesFor', 'forwardPort', 'closePort', 'answerSsh', 'sshQuestions', 'historyPicture', 'sumUpDay', 'desktopTake', 'browserInfo', 'browserBookmarks', 'changeBookmarks', 'browserContacts', 'saveContacts', 'browserExtensions', 'pickExtension', 'passwordTools', 'unlockPasswords', 'browserCheck', 'browserStyle', 'browserHistory', 'browserForget', 'browserCookies', 'browserClearSite', 'browserClear', 'browserDownloads', 'showDownload', 'savedLogins', 'showPassword', 'changeLogins', 'importLogins'] as const satisfies (keyof Api)[]
@@ -380,7 +381,7 @@ export async function createHost(data: string, ui: HostUi): Promise<Host> {
     statistics: async () => stats.get(),
     storage: () => measure(data, [
       { name: 'Separate copies', path: engine.settings.copies.folder || path.join(data, 'worktrees'), kind: 'copies' }, { name: 'Chats without a project', path: engine.settings.chatsFolder || path.join(data, 'chats'), kind: 'chats' },
-      { name: 'Fetched programs', path: ownFolder(path.join(homedir(), '.cache'), 'tools'), kind: 'other' },
+      { name: 'Fetched programs', path: ownFolder(path.join(homedir(), '.cache'), 'tools'), kind: 'programs' },
     ], engine.listThreads().map((t) => engine.getThread(t.id)), (id) => engine.isRunning(id)),
     parkCopy: (id) => engine.parkCopy(id),
     describeWriting: async () => {
@@ -518,7 +519,7 @@ export async function createHost(data: string, ui: HostUi): Promise<Host> {
       const at = await pulls.fetchPull(project, number, p.base, on.headRef(number))
       const t = await engine.createThread(project, { worktree: true, base: at.head, setup: false })
       t.pull = number
-      engine.updateThread(t.id, { title: `${job ? 'Fix' : 'Review'} #${number} ${p.title}`.slice(0, 80) })
+      engine.updateThread(t.id, { title: titleOf(`${job ? 'Fix' : 'Review'} #${number} ${p.title}`, 80) })
       if (!job) { await engine.send(t.id, `/review ${at.base}`); return { id: t.id } }
       if (job === 'comments') return { id: t.id, draft: { text: `Go through these review comments on pull request #${number}. Change what they ask for where it is right, check it, and say where you disagree. Do not push.\n\n${p.lines.filter((l) => !l.done).map((l) => `- ${l.file}:${l.line} (${l.author}): ${l.text.slice(0, 1500)}`).join('\n')}\n${p.talk.filter((x) => x.text && x.state).map((x) => `- ${x.author}: ${x.text.slice(0, 1500)}`).join('\n')}`.trim() } }
       return { id: t.id, draft: { text: `${files.length > 1 ? `${files.length} checks` : 'A check'} of pull request #${number} fail${files.length > 1 ? '' : 's'}. Find the cause, fix it here, and check the fix. Do not push. The log${files.length > 1 ? 's are' : ' is'} attached.`, files } }

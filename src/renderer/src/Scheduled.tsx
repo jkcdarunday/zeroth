@@ -5,6 +5,7 @@ import { Place } from './Place'
 import { api } from './api'
 import { Button } from './Button'
 import { EFFORTS, MODES } from './Composer'
+import { Empty } from './Empty'
 
 const PRESETS: [string, string][] = [['0 * * * *', 'Every hour'], ['0 9 * * *', 'Every day at 9:00'], ['0 9 * * 1-5', 'Weekdays at 9:00'], ['0 9 * * 1', 'Mondays at 9:00'], ['FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=1;BYHOUR=9', 'First workday of the month at 9:00'], ['FREQ=WEEKLY;INTERVAL=2;BYDAY=FR;BYHOUR=16', 'Every second Friday at 16:00']]
 const when = (n?: number) => (n ? new Date(n).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : undefined)
@@ -74,7 +75,7 @@ export function Scheduled({ settings, threads, onSave, onOpen, onClose, onError 
           <footer>{fresh > 0 && <Button onClick={() => { for (const r of runs) if (r.thread.unread) void api.updateThread(r.threadId, { unread: false }).catch(onError) }}>Mark all as read</Button>}</footer>
         </> : (
           <>
-            {!settings.tasks.length && <p className="nothing-yet"><CalendarCheck /><strong>Schedule a task</strong>Tasks run on their own while Zeroth is open. You can also type /schedule every 10m … in a thread.</p>}
+            {!settings.tasks.length && <Empty icon={<CalendarCheck />} title="Schedule a task">Tasks run on their own while Zeroth is open. You can also type /schedule every 10m … in a thread.</Empty>}
             {settings.tasks.map((t) => (
               <fieldset key={t.id}>
                 <div className="row middle"><strong className="grow">{t.name}</strong>

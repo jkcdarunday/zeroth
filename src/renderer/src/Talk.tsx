@@ -134,7 +134,7 @@ export function Talk({ threadId, threads, statuses, approvals, settings, onThrea
       <span className="hearing" role="status"><i style={{ transform: `scale(${stage === 'hear' ? 0.6 + level : 1})` }} className={stage} />{SAYS[stage]}</span>
       <span className="captions" translate="no" title={title}>{settings.voice.captions && (caption.it ?? caption.you ?? title)}</span>
       {stage === 'say' && <Button onClick={() => speech.current?.abort()}>Skip</Button>}
-      <button className="icon" aria-label={muted ? 'Microphone on' : 'Microphone off'} aria-pressed={muted} onClick={() => { if (!muted) listening.current?.abort(); setMuted(!muted) }}>{muted ? <MicOff /> : <Mic />}</button>
+      <button className="icon" aria-label={muted ? 'Microphone on' : 'Microphone off'} title={muted ? 'Microphone on' : 'Microphone off'} aria-pressed={muted} onClick={() => { if (!muted) listening.current?.abort(); setMuted(!muted) }}>{muted ? <MicOff /> : <Mic />}</button>
       <Button className="recording" onClick={onEnd}>End</Button>
     </div>
   )

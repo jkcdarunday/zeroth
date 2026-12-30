@@ -41,7 +41,7 @@ export function Dock({ threadId, terminals, at, onAt, onQuote, onSide, onClose, 
         <MenuButton icon={<Ellipsis />} className="icon" label="More for terminals" title="More" items={() => [{ label: 'Show them in the side panel', icon: <PanelRight />, run: onSide }, { label: 'End all of them', bad: true, off: !terminals.length, run: () => end(terminals.map((t) => t.id)) }]} />
         <button className="icon" aria-label="Hide the terminals" title="Hide; what runs in them goes on" onClick={onClose}><X /></button>
       </div>
-      <div className="dock-row">{now?.map((id) => <div key={id} className="pane-body" onFocusCapture={() => { if (at !== id) onAt(id) }}>{now.length > 1 && <button className="icon dock-x" aria-label={`Close ${info(id).name}`} onClick={() => end([id])}><X /></button>}<TerminalPane info={info(id)} onQuote={onQuote} onError={onError} /></div>)}
+      <div className="dock-row">{now?.map((id) => <div key={id} className="pane-body" onFocusCapture={() => { if (at !== id) onAt(id) }}>{now.length > 1 && <button className="icon dock-x" aria-label={`Close ${info(id).name}`} title={`Close ${info(id).name}`} onClick={() => end([id])}><X /></button>}<TerminalPane info={info(id)} onQuote={onQuote} onError={onError} /></div>)}
         {!now && <p className="nothing">No terminal runs here. <Button onClick={() => start()}>Start one</Button></p>}</div>
     </section>
   )

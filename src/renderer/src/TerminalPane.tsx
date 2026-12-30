@@ -19,10 +19,11 @@ function Screen({ info, onQuote, onError }: { info: TerminalInfo; onQuote?(name:
   const box = useRef<HTMLDivElement>(null)
   const [exited] = useState(info.exitCode !== undefined)
   useEffect(() => {
-    const css = getComputedStyle(document.documentElement)
+    const css = getComputedStyle(document.documentElement), value = (name: string) => css.getPropertyValue(name).trim()
+    const colours = () => ({ background: value('--bg'), foreground: value('--text'), cursor: value('--accent') })
     const term = new Terminal({
-      fontFamily: css.getPropertyValue('--mono'), fontSize: size, allowProposedApi: true, scrollback: 5000, disableStdin: exited,
-      theme: { background: css.getPropertyValue('--bg').trim(), foreground: css.getPropertyValue('--text').trim(), cursor: css.getPropertyValue('--accent').trim() },
+      fontFamily: value('--mono'), fontSize: size, allowProposedApi: true, scrollback: 5000, minimumContrastRatio: 4.5, disableStdin: exited,
+      theme: colours(),
     })
     const fit = new FitAddon()
     term.loadAddon(fit)
@@ -43,6 +44,8 @@ function Screen({ info, onQuote, onError }: { info: TerminalInfo; onQuote?(name:
     resize()
     const watch = new ResizeObserver(resize)
     watch.observe(box.current!)
+    const look = new MutationObserver(() => { term.options.theme = colours() })
+    look.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'style'] })
     // Data that arrives before the replay is held back, so the order stays right.
     let early: { data: string; end: number }[] | undefined = []
     const off = bridge.onEvent((e) => {
@@ -57,7 +60,7 @@ function Screen({ info, onQuote, onError }: { info: TerminalInfo; onQuote?(name:
       term.focus()
     }, onError)
     const typed = term.onData((d) => void api.terminalWrite(info.id, d).catch(onError))
-    return () => { off(); typed.dispose(); watch.disconnect(); term.dispose() }
+    return () => { off(); typed.dispose(); watch.disconnect(); look.disconnect(); term.dispose() }
   }, [info.id])
   const scale = (by: number) => { const next = Math.min(24, Math.max(8, size + by)); setSize(next); localStorage.setItem('terminal-size', String(next)); if (shown.current) { shown.current.term.options.fontSize = next; shown.current.fit() } }
   const look = { decorations: { matchOverviewRuler: '#888', activeMatchColorOverviewRuler: '#f90', matchBackground: '#66551e', activeMatchBackground: '#b8720a' } }

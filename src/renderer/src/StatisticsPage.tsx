@@ -75,7 +75,7 @@ export function StatisticsPage({ draft, set }: PageProps) {
           ['Days in a row', String(current), `The most were ${best}`], ['Longest run', stats.longest ? span(stats.longest.ms) : '0 s', stats.longest?.title]] as [string, string, string?][])
           .map(([label, value, title]) => <div key={label} title={title}><small>{label}</small><strong>{value}</strong></div>)}
       </div>
-      <h2>Tokens written per day, last {DAYS} days</h2>
+      <Section title={`Tokens written per day, last ${DAYS} days`} actions={<Button type="button" onClick={() => setTable(!table)}>{table ? 'Show the chart' : 'Show as a table'}</Button>} />
       {table ? (
         <table className="site-rules"><thead><tr><th>Day</th><th>Written</th><th>Read</th><th>Runs</th><th>Time</th></tr></thead><tbody>
           {last.filter((d) => d.runs || d.read).toReversed().map((d) => <tr key={d.date}><td>{d.date}</td><td>{full.format(d.written)}</td><td>{full.format(d.read)}</td><td>{d.runs}</td><td>{span(d.ms)}</td></tr>)}
@@ -91,8 +91,7 @@ export function StatisticsPage({ draft, set }: PageProps) {
           {hit && <div className="tip" style={{ left: `${((44 + (over! + 0.5) * slot) / (W + 48)) * 100}%` }}><b>{full.format(hit.written)}</b> written<br />{full.format(hit.read)} read, {hit.runs} run{hit.runs === 1 ? '' : 's'}<br />{hit.date}</div>}
         </div>
       )}
-      <Button type="button" onClick={() => setTable(!table)}>{table ? 'Show the chart' : 'Show as a table'}</Button>
-      <small>Counted since this page exists, on this computer only. "Read" counts the whole context again for every step, as the model server reports it.</small>
+      <small>Counted since this page exists, on this computer only. “Read” counts the whole context again for every step, as the model server reports it.</small>
       <Card stats={stats} draft={draft} set={set} />
     </>
   )

@@ -309,7 +309,9 @@ export const Markdown = memo(({ text: raw }: { text: string }) => {
 export const FILE = /^(?:\/|\.{1,2}\/)?(?:[\w@.+-]+\/)*[\w@.+-]*\.[a-z][\w]{0,9}(?::(\d+)(?:[-:]\d+)?)?$/i
 /** Drawn as pictures by the style sheet, so that nothing in an answer has to be trusted. */
 const codeBlock = (code: string, lang = '') => { const name = lang.trim().split(/\s/)[0]!.toLowerCase(), known = langOf(`x.${name}`) ?? (name || undefined); return `<div class="code"><div class="code-head"><span>${escape(name ? langName(known ?? name) : 'Text')}</span><button class="icon" data-code="insert" title="Put into the message" aria-label="Put into the message"></button><button class="icon" data-code="copy" title="Copy" aria-label="Copy the code"></button></div><pre><code>${paint(code, known)}</code></pre></div>` }
-const md = new Marked({ breaks: true, renderer: { codespan: ({ text }) => `<code${FILE.test(text) && !/^\d/.test(text) ? ' class="file-name"' : ''}>${escape(text)}</code>`, code: ({ text, lang }) => codeBlock(text, lang) } }, math)
+const md = new Marked({ breaks: true, renderer: { codespan: ({ text }) => `<code${FILE.test(text) && !/^\d/.test(text) ? ' class="file-name"' : ''}>${escape(text)}</code>`, code: ({ text, lang }) => codeBlock(text, lang),
+  // Real boxes are taken out below, with everything else that one could type into.
+  checkbox: ({ checked }) => `<span class="tick${checked ? ' done' : ''}" role="img" aria-label="${checked ? 'Done' : 'Open'}"></span>` } }, math)
 
 export const markdownHtml = (text: string) => DOMPurify.sanitize(md.parse(text) as string, { FORBID_TAGS: ['style', 'form', 'input'] })
 /** Finished mermaid and html blocks get their own view; everything between them is plain Markdown. */

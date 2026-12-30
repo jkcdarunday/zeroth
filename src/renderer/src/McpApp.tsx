@@ -87,7 +87,7 @@ export function McpApp({ threadId, call, app, actions, beside }: { /** In the si
 
   return (
     <figure className={`mcp-app ${large ? 'large' : ''} ${beside ? 'beside' : ''}`} onKeyDown={(e) => { if (e.key === 'Escape') setLarge(false) }}>
-      <figcaption><span className="grow">{app.tool} <small>from {app.server}</small></span>{!beside && actions.onAside && !isRemote && <button className="icon" aria-label="Show in the side panel" title="Show in the side panel" onClick={() => actions.onAside!(call.id)}><PanelRight /></button>}{src && <button className="icon" aria-label={large ? 'Make the view small' : 'Make the view large'} onClick={() => setLarge(!large)}>{large ? <Minimize2 /> : <Maximize2 />}</button>}</figcaption>
+      <figcaption><span className="grow">{app.tool} <small>from {app.server}</small></span>{!beside && actions.onAside && !isRemote && <button className="icon" aria-label="Show in the side panel" title="Show in the side panel" onClick={() => actions.onAside!(call.id)}><PanelRight /></button>}{src && <button className="icon" aria-label={large ? 'Make the view small' : 'Make the view large'} title={large ? 'Make the view small' : 'Make the view large'} onClick={() => setLarge(!large)}>{large ? <Minimize2 /> : <Maximize2 />}</button>}</figcaption>
       {moved ? <p className="none">Shown in the side panel.</p> : problem ? <p className="none">{problem}</p> : src && <iframe ref={frame} title={`${app.tool} from ${app.server}`} sandbox="allow-scripts allow-forms" src={src} style={large || beside ? undefined : { height }} />}
     </figure>
   )

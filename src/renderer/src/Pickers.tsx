@@ -6,6 +6,7 @@ import { isRemote } from './api'
 import { inEditor } from './editorBridge'
 import { LookContext } from './look'
 import { MenuButton, type MenuEntry } from './Menu'
+import { shortCount } from './StatusLine'
 
 export const MODES: Record<ApprovalMode, string> = { 'read-only': 'Read only', ask: 'Ask every time', auto: 'Auto in workspace', review: 'Approve for me', never: 'Never ask', full: 'Full access' }
 export const NETS: Record<NetMode, string> = { none: 'No network', listed: 'Listed hosts only', ask: 'Ask about other hosts', all: 'Everything' }
@@ -35,7 +36,7 @@ export function ModelPicker({ thread, models, onPick }: { thread: Thread; models
     const size = m.info.usualContext ?? m.info.contextWindow
     return {
       label: m.info.name ?? short(m.model), own: true, on: key(m) === now,
-      note: [size && `${Math.round(size / 1024)}k`, m.info.vision && 'sees pictures', m.info.tools === false && 'no tools', server && nameOf(m.providerId)].filter(Boolean).join(' · '),
+      note: [size && shortCount(size), m.info.vision && 'sees pictures', m.info.tools === false && 'no tools', server && nameOf(m.providerId)].filter(Boolean).join(' · '),
       run: () => { localStorage.setItem('recent-models', JSON.stringify([key(m), ...recent().filter((k) => k !== key(m))].slice(0, 4))); onPick({ providerId: m.providerId, model: m.model }) },
     }
   }

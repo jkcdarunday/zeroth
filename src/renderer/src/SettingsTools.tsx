@@ -48,7 +48,7 @@ function Plugins({ draft, set, list, act, adding, onAdded, query, own }: PagePro
       <Section title="Installed">
         {list?.length === 0 && <small className="nothing">{query ? 'Nothing found.' : 'None installed.'}</small>}
         {list?.map((p) => <Row key={p.id} label={<button type="button" className="plain with-icon" onClick={() => setOpen(p.id)}><PluginIcon p={p} /><span translate="no">{p.name}</span></button>} bad={!!p.error || p.changed} note={p.error ?? (p.changed ? 'Its programs have changed since you switched it on, so it is off.' : p.description ?? [p.version, p.skills.length && `${p.skills.length} skills`].filter(Boolean).join(', '))}>
-          <button type="button" className="icon" aria-label={`Details of ${p.name}`} onClick={() => setOpen(p.id)}><Settings2 /></button>
+          <button type="button" className="icon" aria-label={`Details of ${p.name}`} title={`Details of ${p.name}`} onClick={() => setOpen(p.id)}><Settings2 /></button>
           {/* What it would run is shown first. */}
           <Switch on={p.enabled} disabled={!!p.error} onChange={() => (!p.enabled && p.contents && (p.contents.servers.length || p.contents.hooks.length || p.contents.processes?.length) ? setOpen(p.id) : toggle(p))} /></Row>)}
       </Section>
@@ -158,7 +158,7 @@ function Mcp({ draft, set, fits, saved, adding, onAdded }: PageProps & { fits(..
     <>
       <Section title="Servers" note="MCP servers give the agent extra tools. One that runs a command has the same access to this computer as you do.">
         {!draft.mcpServers.length && <small className="nothing">None yet.</small>}
-        {draft.mcpServers.map((m, i) => fits(m.name) && row(m.name, undefined, m.enabled, <><button type="button" className="icon" aria-label={`Settings of ${m.name}`} onClick={() => setOpen(i)}><Settings2 /></button>
+        {draft.mcpServers.map((m, i) => fits(m.name) && row(m.name, undefined, m.enabled, <><button type="button" className="icon" aria-label={`Settings of ${m.name}`} title={`Settings of ${m.name}`} onClick={() => setOpen(i)}><Settings2 /></button>
           <Switch label={`Use ${m.name}`} on={m.enabled} onChange={(enabled) => set({ mcpServers: draft.mcpServers.with(i, { ...m, enabled }) })} /></>))}
       </Section>
       {others.length > 0 && <Section title="From plugins and projects">{others.map((s) => row(s.name, undefined, true, null))}</Section>}
@@ -212,7 +212,7 @@ function ServerSheet({ server, names, status, onClose, onSave, onRemove }: { ser
 function Programs({ title, note, list, onChange }: { title: string; note?: string; list: string[]; onChange(l: string[]): void }) {
   return <Section title={title} note={note}>
     {!list.length && <small className="nothing">None yet.</small>}
-    {list.map((a) => <Row key={a} label={<span translate="no">{a}</span>}><button type="button" className="icon" aria-label={`Take ${a} off the list`} onClick={() => onChange(list.filter((x) => x !== a))}><Trash2 /></button></Row>)}
+    {list.map((a) => <Row key={a} label={<span translate="no">{a}</span>}><button type="button" className="icon" aria-label={`Take ${a} off the list`} title={`Take ${a} off the list`} onClick={() => onChange(list.filter((x) => x !== a))}><Trash2 /></button></Row>)}
     <form className="row" onSubmit={(e) => { e.preventDefault(); const form = e.currentTarget, name = String(new FormData(form).get('name')).trim(); if (name && !list.includes(name)) onChange([...list, name]); form.reset() }}><input name="name" className="grow" aria-label={title} placeholder="gedit" /><Button>Add</Button></form>
   </Section>
 }

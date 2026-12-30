@@ -638,7 +638,7 @@ export interface Device { id: string; name: string; hash: string; added: number 
 export interface VoiceTake { id: string; at: number; text?: string; error?: string }
 export interface StorageInfo {
   total: number
-  kinds: { chats: number; copies: number; browser: number; recordings: number; plugins: number; other: number }
+  kinds: { chats: number; copies: number; browser: number; recordings: number; plugins: number; /** Fetched for running models, the phone and so on. */ programs: number; other: number }
   folders: { name: string; path: string; size: number }[]
   /** Separate copies whose folder is there now. */
   copies: { threadId: string; title: string; project: string; path: string; size: number; usedAt: number; busy: boolean }[]

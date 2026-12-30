@@ -108,7 +108,7 @@ export function Review({ git, onOpenThread, thread, running, comments, onComment
 
   return (
     <>
-      <div className="bar">
+      <div className="bar wrap">
         {folders.length > 0 && <select aria-label="Folder" value={folder ?? ''} onChange={(e) => { setChanges(undefined); setFolder(e.target.value || undefined); if (scope === 'turn') setScope('unstaged') }}><option value={ALL}>All folders</option><option value="">{folderName(thread.project)}</option>{folders.map((f) => <option key={f} value={f}>{folderName(f)}</option>)}</select>}
         <select aria-label="What to show" value={commit ? `commit ${commit}` : scope} onChange={(e) => { const [s, c] = e.target.value.split(' '); pick(s === 'commit' ? 'unstaged' : s as ReviewScope, c) }}>
           {Object.entries(SCOPES).filter(([k]) => k !== 'turn' || !folder).map(([k, v]) => <option key={k} value={k}>{v}{k === 'staged' && repo?.staged ? ` (${repo.staged})` : ''}</option>)}
@@ -140,7 +140,7 @@ export function Review({ git, onOpenThread, thread, running, comments, onComment
       {query !== undefined && <form className="find" onSubmit={(e) => { e.preventDefault(); find(1) }}>
         <input autoFocus aria-label="Find in the changes" placeholder="Find in the changes" value={query} onChange={(e) => { setQuery(e.target.value); find(-found[0], e.target.value) }} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setQuery(undefined) } }} />
         <small>{query && (found[1] ? `${found[0] + 1} of ${found[1]}` : 'Nothing found')}</small>
-        <button type="button" className="icon" aria-label="Previous" onClick={() => find(-1)}><ArrowUp /></button><button className="icon" aria-label="Next"><ArrowDown /></button><button type="button" className="icon" aria-label="Close search" onClick={() => setQuery(undefined)}><X /></button>
+        <button type="button" className="icon" aria-label="Previous" title="Previous" onClick={() => find(-1)}><ArrowUp /></button><button className="icon" aria-label="Next" title="Next"><ArrowDown /></button><button type="button" className="icon" aria-label="Close search" title="Close search" onClick={() => setQuery(undefined)}><X /></button>
       </form>}
       <div className={`changes ${wrap ? '' : 'long'}`} ref={body}>
         {elsewhere.map((f) => <FindingView key={f.id} f={f} actions={actions} where />)}

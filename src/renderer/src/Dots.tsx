@@ -7,6 +7,7 @@ import { api } from './api'
 import { Button } from './Button'
 import type { Mood } from './Pet'
 import { Num, Row, Section, Segments, Switch, Text } from './SettingsParts'
+import { Empty } from './Empty'
 
 /** Drawn from a few parts, so that each looks like itself. */
 export function Face({ look: l, mood = 'rest', size = 22 }: { look: DotLook; mood?: Mood; size?: number }) {
@@ -40,8 +41,8 @@ export function Dots({ dots, threads, onOpen, onClose, onError }: { dots: Dot[];
         </div>
         <div className="detail">
           <header><span className="grow" />{d && <><Button kind="primary" onClick={() => { onOpen(d.threadId); onClose() }}>Talk to {d.name}</Button><button className="icon" aria-label={d.paused ? 'Go on' : 'Pause'} title={d.paused ? 'Let it wake again' : 'It no longer wakes by itself'} onClick={() => set({ paused: !d.paused })}>{d.paused ? <Play /> : <Pause />}</button>
-            <button className="icon" aria-label="Delete" onClick={() => { if (window.confirm(`Delete ${d.name}, with its conversation and notes?`)) void api.removeDot(d.id).catch(onError) }}><Trash2 /></button></>}<button className="icon" aria-label="Close" title="Close (Esc)" onClick={onClose}><X /></button></header>
-          {!d ? <div className="empty-dots"><Face look={NEW_LOOK} size={90} /><h1>An assistant that stays</h1><p>It has one long conversation with you, keeps notes, wakes by itself to follow up, and starts and directs threads in your projects. Give it a name to begin.</p></div>
+            <button className="icon" aria-label="Delete" title="Delete" onClick={() => { if (window.confirm(`Delete ${d.name}, with its conversation and notes?`)) void api.removeDot(d.id).catch(onError) }}><Trash2 /></button></>}<button className="icon" aria-label="Close" title="Close (Esc)" onClick={onClose}><X /></button></header>
+          {!d ? <Empty icon={<Face look={NEW_LOOK} size={90} />} title="An assistant that stays">It has one long conversation with you, keeps notes, wakes by itself to follow up, and starts and directs threads in your projects. Give it a name to begin.</Empty>
           : <div className="dot-body" key={d.id}>
             <Section title="Look"><div className="dot-look"><Face look={d.look} size={96} /><div>
               <div className="swatches">{COLOURS.map((c) => <button key={c} type="button" aria-label={`Colour ${c}`} aria-pressed={c === d.look.colour} style={{ background: c }} onClick={() => look({ colour: c })} />)}<input type="color" aria-label="Another colour" value={d.look.colour} onChange={(e) => look({ colour: e.target.value })} /></div>

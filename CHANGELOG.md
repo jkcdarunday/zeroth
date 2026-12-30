@@ -17,6 +17,13 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 - The icon in the tray has the "th" as well.
 - Fixed: at the start, the companion took the keyboard away from the main window.
 - Fixed: on Wayland, the quick chat sometimes only appeared when it was asked for a second time.
+- Names of new threads end between two words, with dots, instead of in the middle of one.
+- Lists of tasks in answers have boxes, done or open, and columns of tables are aligned as the model wrote them.
+- Narrow windows: the buttons of the changes no longer lie on each other, side chats fit into the side panel, and in the settings a control that leaves no room for its description goes below it.
+- The light look: the lists for `/` and `@` are as light as other menus, and the colours of terminals can be read. Terminals also follow when the look is changed.
+- Buttons that are only a picture say what they do when the pointer rests on them.
+- "What's new" in the help shows this list. It was out of date.
+- The storage page counts fetched programs on their own instead of as "Other".
 
 ## 0.0.3 (2026-12-29)
 

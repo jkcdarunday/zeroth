@@ -181,7 +181,7 @@ export function Browser({ thread, hidden, running, state, settings, onSettings, 
         }} />
         <small>{state?.found && (state.found.of ? `${state.found.at} of ${state.found.of}` : 'Nothing found')}</small>
         <Button type="button" onClick={() => page({ find: finder.current!.value, back: true })}>Previous</Button><Button>Next</Button>
-        <button type="button" className="icon" aria-label="Close search" onClick={() => { void page({ find: '' }); setPanel(undefined) }}><X /></button>
+        <button type="button" className="icon" aria-label="Close search" title="Close search" onClick={() => { void page({ find: '' }); setPanel(undefined) }}><X /></button>
       </form>}
 
       {state?.dialog && <Asked key={state.dialog.message} host={host || 'The page'} dialog={state.dialog} onAnswer={(ok, text) => page({ dialog: ok, text })} />}
@@ -237,7 +237,7 @@ function Bookmarks({ list, onList, onOpen, onClose, onError }: { list: Bookmark[
     {list.filter((b) => `${b.url} ${b.title}`.toLowerCase().includes(query.toLowerCase())).map((b) => <div className="row" key={b.url}>
       {naming === b.url ? <input autoFocus className="grow" aria-label="Name of the bookmark" defaultValue={b.title} onKeyDown={(e) => { if (e.key === 'Escape') setNaming(undefined); if (e.key === 'Enter') e.currentTarget.blur() }} onBlur={(e) => { setNaming(undefined); if (e.target.value !== b.title) void change({ rename: b.url, title: e.target.value }) }} />
         : <button className="grow plain" title={b.url} translate="no" onClick={() => onOpen(b.url)}>{b.title}<small>{shortAddress(b.url)}</small></button>}
-      <button className="icon" aria-label={`Rename ${b.title}`} onClick={() => setNaming(b.url)}><Pencil /></button><button className="icon" aria-label={`Remove ${b.title}`} onClick={() => change({ toggle: b.url, title: '' })}><X /></button></div>)}
+      <button className="icon" aria-label={`Rename ${b.title}`} title={`Rename ${b.title}`} onClick={() => setNaming(b.url)}><Pencil /></button><button className="icon" aria-label={`Remove ${b.title}`} title={`Remove ${b.title}`} onClick={() => change({ toggle: b.url, title: '' })}><X /></button></div>)}
   </div>
 }
 
@@ -278,7 +278,7 @@ export function History({ onOpen, onClose, onError }: { onOpen?(url: string): vo
       <div className="row"><input autoFocus className="grow" aria-label="Search the history" placeholder="Search the history" value={query} onChange={(e) => setQuery(e.target.value)} />{onClose && <Button onClick={onClose}>Done</Button>}</div>
       {!list.length && <p className="hint">{query ? 'Nothing was found.' : 'No pages yet.'}</p>}
       {list.map((v, i) => <div key={v.url}>{(!i || day(v.at) !== day(list[i - 1]!.at)) && <h3>{day(v.at)}</h3>}
-        <div className="row"><small>{time(v.at)}</small><button className="grow plain" title={v.url} disabled={!onOpen} onClick={() => onOpen?.(v.url)}>{v.title || v.url}<small>{new URL(v.url).host}</small></button><button className="icon" aria-label={`Forget ${v.title || v.url}`} onClick={() => api.browserForget(v.url).then(() => setList((l) => l.filter((x) => x !== v)), onError)}><X /></button></div></div>)}
+        <div className="row"><small>{time(v.at)}</small><button className="grow plain" title={v.url} disabled={!onOpen} onClick={() => onOpen?.(v.url)}>{v.title || v.url}<small>{new URL(v.url).host}</small></button><button className="icon" aria-label={`Forget ${v.title || v.url}`} title={`Forget ${v.title || v.url}`} onClick={() => api.browserForget(v.url).then(() => setList((l) => l.filter((x) => x !== v)), onError)}><X /></button></div></div>)}
     </div>
   )
 }
