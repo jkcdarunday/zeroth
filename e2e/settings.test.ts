@@ -148,3 +148,22 @@ it('does what the settings say: colours while typing, covered secrets, confetti,
   await page.locator('.site-rules tr', { hasText: 'Node.js' }).getByText(/^\d+\.\d+/).waitFor()
   snap('helper-tools')
 })
+
+it('keeps to numbers, and shows a fault only where it is', async () => {
+  // One channel of a kind that this version does not know, and one that is damaged.
+  a = await launch({ ...model.settings(), channels: [{ id: 'a', kind: 'pigeon', on: false, options: {}, about: [] }, { id: 'b', kind: 'telegram', on: false, options: {}, project: '' }] })
+  const { page } = a, ports = page.getByLabel('Further ports'), limit = page.getByLabel('Context limit')
+  await newThread(page)
+  await openSettings(page, 'Connections')
+  await page.locator('.settings .warning').getByText('This could not be shown').waitFor()
+  await nav('Permissions').click()
+  await ports.fill('22, abc, 5432'); await ports.blur()
+  await expect.poll(() => ports.inputValue()).toBe('22, 5432')
+  await ports.fill('abc'); await ports.blur()
+  await expect.poll(() => ports.inputValue()).toBe('')
+  await nav('Configuration').click()
+  await limit.fill('5'); await limit.blur()
+  await expect.poll(() => limit.inputValue()).toBe('4096')
+  await limit.fill('6'); await limit.blur()
+  await expect.poll(() => limit.inputValue()).toBe('4096')
+})

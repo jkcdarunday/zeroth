@@ -129,7 +129,7 @@ export function Configuration({ draft, set, state, models }: PageProps & { state
           {image.api === 'openai' && <Row label="Picture model"><Text value={image.model ?? ''} placeholder="Chosen by the server" onChange={(m) => set({ imageServer: { ...image, model: m.trim() || undefined } })} /></Row>}
         </Section>
         <Section title="Limits">
-          <Row label="Context limit" note="The most a thread may hold, in tokens. Empty uses all that the model server offers."><Text value={draft.contextLimit ? String(draft.contextLimit) : ''} placeholder="As the server has it" onChange={(t) => set({ contextLimit: Number(t) ? Math.max(4096, Math.round(Number(t))) : 0 })} /></Row>
+          <Row label="Context limit" note="The most a thread may hold, in tokens. Empty uses all that the model server offers."><Text number value={draft.contextLimit ? String(draft.contextLimit) : ''} placeholder="As the server has it" onChange={(t) => set({ contextLimit: Number(t) ? Math.max(4096, Math.round(Number(t))) : 0 })} /></Row>
           <Row label="Condense earlier messages at" note="How full the context is when the agent sums up what came before">{number('compactAt', 20, '%')}</Row>
           <Row below label="How to sum up" note="Your own words for the summary; the usual ones when empty"><Text lines={3} value={draft.compactPrompt} placeholder="For example: Keep all decisions, file names and open questions." onChange={(compactPrompt) => set({ compactPrompt })} /></Row>
           <Row label="Check goals separately" note="A second request confirms that a goal is really met"><Switch on={draft.goalJudge} onChange={(goalJudge) => set({ goalJudge })} /></Row>
@@ -190,7 +190,7 @@ export function Personalization({ draft, set, notes = false }: PageProps & { not
       <Section title="Your instructions"><Row below label="Your instructions" note="Added to every thread, next to the AGENTS.md files of the project"><Text lines={8} value={draft.instructions} placeholder="For example: Answer briefly. Use pnpm, never npm." onChange={(instructions) => set({ instructions })} /></Row>
         <Row label="Other names for AGENTS.md" note="Read where a folder has no AGENTS.md"><Text value={draft.instructionNames.join(', ')} placeholder="CLAUDE.md" onChange={(t) => set({ instructionNames: t.split(/[\s,]+/).filter(Boolean) })} /></Row>
         <Row label="Most that instructions may hold" note="Longer ones are cut in the middle"><Num min={1000} unit="characters" value={draft.instructionLimit} onChange={(instructionLimit) => set({ instructionLimit })} /></Row>
-        <small>Instructions for all projects can also stand in <code>~/.agents/AGENTS.md</code>. A line that is only <code>@other.md</code> is replaced by that file.</small></Section>
+        <small className="nothing">Instructions for all projects can also stand in <code>~/.agents/AGENTS.md</code>. A line that is only <code>@other.md</code> is replaced by that file.</small></Section>
       <Section title="How it talks" note="Holds from the next message of each thread on.">
         <Row label="Tone" note="The overall manner of its replies"><Pick value={s.tone} options={TONES} onChange={(tone) => style({ tone })} /></Row>
         {more('warmth', 'Warmth', 'How friendly it sounds')}{more('enthusiasm', 'Enthusiasm', 'How excited it sounds')}{more('emoji', 'Emoji', 'How many it uses')}{more('lists', 'Headings and lists', 'Instead of plain paragraphs')}

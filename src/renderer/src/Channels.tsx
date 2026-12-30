@@ -25,10 +25,13 @@ export function Channels({ draft, set }: PageProps) {
   const change = (id: string, patch: Partial<Channel>) => set({ channels: draft.channels.map((c) => (c.id === id ? { ...c, ...patch } : c)) })
   const add = (kind: Channel['kind']) => set({ channels: [...draft.channels, { id: crypto.randomUUID(), kind, on: true, options: {}, about: ['approvals', 'questions', 'finished'], listen: kind === 'telegram' || kind === 'slack', project: '' }] })
   const tell = (id: string, job: Promise<unknown>, ok?: string) => void job.then(() => ok && setSaid({ id, text: ok }), (e: Error) => setSaid({ id, text: e.message }))
-  return <Section title="Channels" note="Be told in a chat, by mail or on your phone when a thread needs you or is finished, and answer from there. What a thread says then passes through that service." actions={<select className="add" aria-label="Add a channel" value="" onChange={(e) => add(e.target.value as Channel['kind'])}><option value="">Add…</option>{Object.entries(KINDS).map(([k, v]) => <option key={k} value={k}>{v.name}</option>)}</select>}>
+  return <Section title="Channels" note="Be told in a chat, by mail or on your phone when a thread needs you or is finished, and answer from there. What a thread says then passes through that service." actions={<select className="add" aria-label="Add a channel" value="" onChange={(e) => { if (e.target.value) add(e.target.value as Channel['kind']) }}><option value="">Add…</option>{Object.entries(KINDS).map(([k, v]) => <option key={k} value={k}>{v.name}</option>)}</select>}>
     {!draft.channels.length && <small className="nothing">None yet.</small>}
     {draft.channels.map((c) => {
-      const kind = KINDS[c.kind], chat = c.kind === 'telegram' || c.kind === 'slack'
+      const kind = KINDS[c.kind]
+      // From another version of the app.
+      if (!kind) return null
+      const chat = c.kind === 'telegram' || c.kind === 'slack'
       return <details key={c.id} className="channel" open={!c.options.to && !c.options.person && !c.options.url}>
         <summary>{kind.name}<small>{!c.on ? 'Off' : problems[c.id] ?? (chat && !c.options.person ? 'Not connected to a chat yet' : 'On')}</small></summary>
         <Row label="On" note={kind.note}><Switch on={c.on} onChange={(on) => change(c.id, { on })} /></Row>

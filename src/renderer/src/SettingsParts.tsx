@@ -42,15 +42,22 @@ export function Segments<T extends string>({ value, options, onChange }: { value
   return <div className="segments" role="radiogroup" id={id} aria-labelledby={id}>{options.map(([v, name]) => <Button type="button" key={v} role="radio" aria-checked={v === value} className={v === value ? 'on' : ''} onClick={() => onChange(v)}>{name}</Button>)}</div>
 }
 /** Takes effect when the user is done with it: on Enter, or when the field is left. */
-export function Text({ value, placeholder, onChange, lines, label, secret, choices }: { value: string; choices?: { value: string; label: string }[]; placeholder?: string; onChange(v: string): void; lines?: number; label?: string; secret?: boolean }) {
+export function Text({ value, placeholder, onChange, lines, label, secret, choices, number, settles }: { /** Holds a number. Not a field of that type, which would refuse 0,6 in most languages. */ number?: boolean; /** Shows what became of the text once the field is left, for what is read out of it. */ settles?: boolean; value: string; choices?: { value: string; label: string }[]; placeholder?: string; onChange(v: string): void; lines?: number; label?: string; secret?: boolean }) {
   const [text, setText] = useState(value)
   const last = useRef(value)
   useEffect(() => { if (value !== last.current) { last.current = value; setText(value) } }, [value])
-  const done = () => { if (text !== last.current) { last.current = text; onChange(text) } }
+  const held = useRef(value)
+  held.current = value
+  const done = () => {
+    if (text === last.current) return
+    last.current = text
+    onChange(text)
+    if (number || settles) setTimeout(() => { last.current = held.current; setText(held.current) })
+  }
   const row = useRow(label), list = useId()
   return lines
     ? <textarea {...row} rows={lines} value={text} placeholder={placeholder} onChange={(e) => setText(e.target.value)} onBlur={done} />
-    : <>{choices && <datalist id={list}>{choices.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</datalist>}<input {...row} list={choices && list} type={secret ? 'password' : 'text'} value={text} placeholder={placeholder} onChange={(e) => setText(e.target.value)} onBlur={done} onKeyDown={(e) => { if (e.key === 'Enter') done() }} /></>
+    : <>{choices && <datalist id={list}>{choices.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</datalist>}<input {...row} list={choices && list} type={secret ? 'password' : 'text'} inputMode={number ? 'decimal' : undefined} value={text} placeholder={placeholder} onChange={(e) => setText(e.target.value)} onBlur={done} onKeyDown={(e) => { if (e.key === 'Enter') done() }} /></>
 }
 /** A number that is brought into its bounds when the field is left. */
 export function Num({ value, min, max = Infinity, unit, label, onChange }: { value: number; min: number; max?: number; unit?: string; label?: string; onChange(v: number): void }) {

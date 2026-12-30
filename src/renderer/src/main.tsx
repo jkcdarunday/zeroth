@@ -2,6 +2,7 @@ import { Fragment, type ReactNode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
 import { api, bridge, isRemote } from './api'
+import { Boundary } from './Boundary'
 import { Button } from './Button'
 import { loadLanguage } from './i18n'
 import { tr } from './i18n/words'
@@ -62,4 +63,4 @@ function InLanguage({ children }: { children: ReactNode }) {
   }, [])
   return code ? <Fragment key={code}>{children}</Fragment> : null
 }
-createRoot(document.getElementById('root')!).render(isRemote ? <Remote /> : <InLanguage>{quick ? <QuickChat /> : alone ? <ThreadWindow id={alone} /> : <App />}</InLanguage>)
+createRoot(document.getElementById('root')!).render(<Boundary whole>{isRemote ? <Remote /> : <InLanguage>{quick ? <QuickChat /> : alone ? <ThreadWindow id={alone} /> : <App />}</InLanguage>}</Boundary>)

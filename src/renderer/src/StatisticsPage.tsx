@@ -7,7 +7,8 @@ import { Button } from './Button'
 import { choosePicture } from './picture'
 import { type PageProps, Row, Section, Text } from './SettingsParts'
 
-const short = new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 }), full = new Intl.NumberFormat()
+// A small k, as everywhere else.
+const compact = new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 }), short = { format: (n: number) => compact.format(n).replace('K', 'k') }, full = new Intl.NumberFormat()
 const span = (ms: number) => { const m = Math.round(ms / 60_000); return m < 1 ? `${Math.round(ms / 1000)} s` : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min` }
 const DAYS = 30
 

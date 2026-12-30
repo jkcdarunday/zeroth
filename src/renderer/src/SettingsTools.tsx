@@ -41,6 +41,7 @@ function Plugins({ draft, set, list, act, adding, onAdded, query, own }: PagePro
   const [open, setOpen] = useState<string>(), [offers, setOffers] = useState<Awaited<ReturnType<typeof api.suggested>>['lists']>([])
   useEffect(() => { api.suggested().then((x) => setOffers(x.lists), () => {}) }, [])
   const [sources, setSources] = useState(draft.catalogues)
+  const [fetching, setFetching] = useState<string[]>([])
   const toggle = (p: PluginInfo) => void act(api.setPlugin(p.id, p.enabled ? undefined : p.hash))
   return (
     <>
@@ -53,7 +54,7 @@ function Plugins({ draft, set, list, act, adding, onAdded, query, own }: PagePro
           <Switch on={p.enabled} disabled={!!p.error} onChange={() => (!p.enabled && p.contents && (p.contents.servers.length || p.contents.hooks.length || p.contents.processes?.length) ? setOpen(p.id) : toggle(p))} /></Row>)}
       </Section>
       {sources.map((s) => <CataloguePage key={s} {...{ draft, set, act }} source={s} query={query} installed={[...(list?.map((p) => p.id) ?? []), ...own]} onRemove={() => { setSources((x) => x.filter((y) => y !== s)); void act(api.removeCatalogue(s)) }} onInstall={(name) => act(api.installFrom(s, name))} />)}
-      {offers.some((o) => !sources.includes(o.source)) && <Section title="Lists to add" note="Zeroth has no part in them. They are fetched from GitHub when you add them.">{offers.filter((o) => !sources.includes(o.source)).map((o) => <Row key={o.source} label={o.title} note={o.note}><Button type="button" onClick={() => void act(api.addCatalogue(o.source).then((s) => setSources((x) => (x.includes(s) ? x : [...x, s]))))}>Add</Button></Row>)}</Section>}
+      {offers.some((o) => !sources.includes(o.source)) && <Section title="Lists to add" note="Zeroth has no part in them. They are fetched from GitHub when you add them.">{offers.filter((o) => !sources.includes(o.source)).map((o) => <Row key={o.source} label={o.title} note={o.note}><Button type="button" disabled={fetching.includes(o.source)} onClick={() => { setFetching((x) => [...x, o.source]); void act(api.addCatalogue(o.source).then((s) => setSources((x) => (x.includes(s) ? x : [...x, s])))).finally(() => setFetching((x) => x.filter((y) => y !== o.source))) }}>{fetching.includes(o.source) ? 'Fetching…' : 'Add'}</Button></Row>)}</Section>}
       {adding === 'new' && <NewPlugin skills={own} onDone={() => void act(Promise.resolve())} onClose={onAdded} />}
       {adding === 'plugin' && <SourceSheet label="Plugin source" button="Install" title="Add a plugin" note="Bundles skills, subagent roles, MCP servers and hooks. Plugins for Codex and Claude Code work too. It stays off until you switch it on."
         onClose={onAdded} onAdd={async (source) => { await api.installPlugin(source); await act(Promise.resolve()) }} />}
@@ -196,7 +197,7 @@ function ServerSheet({ server, names, status, onClose, onSave, onRemove }: { ser
         <Row below label="Headers from variables" note="Name of the header, then the variable that holds its value."><Text lines={2} value={pairs(m.envHeaders, ': ')} placeholder="Authorization: MY_TOKEN" onChange={(v) => put({ envHeaders: unpairs(v, ':') })} /></Row>
         <Row below label="Sign-in" note="Only for servers that do not register programs by themselves."><div className="four">
           <Text label="Client ID" placeholder="Client ID" value={m.oauth?.clientId ?? ''} onChange={(v) => oauth({ clientId: v.trim() || undefined })} /><Text secret label="Client secret" placeholder="Client secret" value={m.oauth?.clientSecret ?? ''} onChange={(v) => oauth({ clientSecret: v.trim() || undefined })} />
-          <Text label="Scopes" placeholder="Scopes" value={m.oauth?.scopes ?? ''} onChange={(v) => oauth({ scopes: v.trim() || undefined })} /><Text label="Port for the answer" placeholder="Port for the answer" value={m.oauth?.port ? String(m.oauth.port) : ''} onChange={(v) => oauth({ port: Number(v) || undefined })} /></div></Row>
+          <Text label="Scopes" placeholder="Scopes" value={m.oauth?.scopes ?? ''} onChange={(v) => oauth({ scopes: v.trim() || undefined })} /><Text number label="Port for the answer" placeholder="Port for the answer" value={m.oauth?.port ? String(m.oauth.port) : ''} onChange={(v) => oauth({ port: Number(v) || undefined })} /></div></Row>
       </>}
       <Row label="Asking before its tools run"><Pick value={m.approval ?? 'ask'} options={{ ask: 'Always ask', read: 'Not for tools that only read', always: 'Never ask' }} onChange={(v: NonNullable<McpServer['approval']>) => put({ approval: v === 'ask' ? undefined : v })} /></Row>
       <Row label="Time to start"><Num min={1} unit="seconds" value={m.startupTimeout ?? 30} onChange={(startupTimeout) => put({ startupTimeout })} /></Row>
@@ -213,7 +214,7 @@ function Programs({ title, note, list, onChange }: { title: string; note?: strin
   return <Section title={title} note={note}>
     {!list.length && <small className="nothing">None yet.</small>}
     {list.map((a) => <Row key={a} label={<span translate="no">{a}</span>}><button type="button" className="icon" aria-label={`Take ${a} off the list`} title={`Take ${a} off the list`} onClick={() => onChange(list.filter((x) => x !== a))}><Trash2 /></button></Row>)}
-    <form className="row" onSubmit={(e) => { e.preventDefault(); const form = e.currentTarget, name = String(new FormData(form).get('name')).trim(); if (name && !list.includes(name)) onChange([...list, name]); form.reset() }}><input name="name" className="grow" aria-label={title} placeholder="gedit" /><Button>Add</Button></form>
+    <form className="row" onSubmit={(e) => { e.preventDefault(); const form = e.currentTarget, name = String(new FormData(form).get('name')).trim(); if (name && !list.includes(name)) onChange([...list, name]); form.reset() }}><input name="name" required className="grow" aria-label={title} placeholder="gedit" /><Button>Add</Button></form>
   </Section>
 }
 

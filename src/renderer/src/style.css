@@ -26,7 +26,7 @@ input, select { background: var(--bg); border: 1px solid var(--line); border-rad
 code, pre { font-family: var(--mono); font-size: var(--code-size); font-weight: var(--mono-weight, 400); font-style: var(--mono-slant, normal); }
 .grow { flex: 1; } .row { display: flex; gap: 8px; } .bad { color: var(--bad); }
 .timeline, .plan-doc, .typed { font-family: var(--content); font-weight: var(--content-weight, var(--sans-weight, 400)); font-style: var(--content-slant, var(--sans-slant, normal)); }
-.boot { display: grid; place-items: center; height: 100vh; color: var(--dim); }
+.boot { display: grid; place-items: center; place-content: center; gap: 12px; height: 100vh; color: var(--dim); }
 
 .app { display: flex; flex-direction: column; height: 100vh; }
 .body-row { flex: 1; min-height: 0; display: flex; padding: 0 6px 6px; }

@@ -20,6 +20,7 @@ import { Computer, PluginPages } from './SettingsTools'
 import { FIND, GROUPS, PAGES, type Page } from './settingsIndex'
 import { check } from './checkSettings'
 import { useGiveBack } from './focus'
+import { Boundary } from './Boundary'
 
 const ALL = Object.keys(PAGES) as Page[]
 /** The entry on the left that a page belongs to. */
@@ -99,6 +100,7 @@ export function Settings({ state, models, threadId, project, page: first, onOpen
         <div className="column">
           <header><h1>{title}</h1>{about && <p>{about}</p>}</header>
           {problem && <div className="warning" role="alert"><p>{problem}</p></div>}
+          <Boundary key={entry}>
           {page === 'general' && <General {...props} state={state} />}
           {page === 'appearance' && <Appearance {...props} />}
           {page === 'statusline' && <LinePage {...props} state={state} />}
@@ -125,6 +127,7 @@ export function Settings({ state, models, threadId, project, page: first, onOpen
           {page === 'git' && <Git {...props} models={models} />}
           {page === 'projects' && <Projects {...props} first={project} />}
           {page === 'worktrees' && <Copies {...props} onOpen={onOpen} />}
+          </Boundary>
         </div>
       </div>
     </div>
