@@ -5,6 +5,7 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 ## Next
 
 - Fixed: a newly made phone sometimes hung after its first start, and every tap or key took ten seconds.
+- The live picture of the phone runs at up to 60 fps, no longer 30. If you have changed any setting before, choose it under Settings, Android, Live picture.
 
 ## 0.0.3 (2026-12-29)
 

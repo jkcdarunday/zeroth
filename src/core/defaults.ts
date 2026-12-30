@@ -35,7 +35,7 @@ export const DEFAULTS: Settings = {
   searchUrl: '', searchHere: false,
   imageServer: { url: '', api: 'openai' },
   speechServer: { url: '', api: 'whisper.cpp' },
-  computerUse: false, android: { on: undefined, idle: 10, system: '', sdk: '', screen: 'small', width: 1080, height: 1920, density: 420, memory: 2048, cores: 0, storage: 6, graphics: 'auto', camera: 'made-up', sound: true, shell: true, resume: true, language: '', location: '', network: 'full', animations: true, fps: 30, video: 'normal', args: '' },
+  computerUse: false, android: { on: undefined, idle: 10, system: '', sdk: '', screen: 'small', width: 1080, height: 1920, density: 420, memory: 2048, cores: 0, storage: 6, graphics: 'auto', camera: 'made-up', sound: true, shell: true, resume: true, language: '', location: '', network: 'full', animations: true, fps: 60, video: 'normal', args: '' },
   computerInFront: false,
   sendWith: 'enter', followUp: 'steer', sounds: 0, sound: 'chime', memories: { use: false, create: false, tools: true, idle: 20, days: 30, forget: 0, tidy: true }, suggestions: { start: true, followUp: false }, recap: { on: true, minutes: 3 }, git: { reviewRules: '', branchPrefix: '', commitRules: '', pullRules: '', forcePush: false, mergeMethod: 'merge', draft: false, review: 'here' }, voiceServer: { url: '' }, layout: 'full', history: { on: false, pictures: false, sumUp: false, days: 14, exclude: [] }, language: '', keepRunning: true, trayTold: false, importFrom: [], quickKey: '', appshotKey: '', pet: '', pets: [], petSize: 62, profile: { name: '', about: '', picture: '' }, terminalShell: '', outputLines: 0, desktopAllowed: [], desktopBlocked: [],
   appearance: {}, skillsOff: [], catalogues: [],
