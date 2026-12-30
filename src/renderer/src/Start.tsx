@@ -9,6 +9,7 @@ import { Button } from './Button'
 import { MenuButton, type MenuEntry } from './Menu'
 import { hostName, isFull, projectName } from './places'
 import { type Doings, computerChoices, projectChoices } from './threadMenu'
+import { Overlay } from './Overlay'
 
 interface Where { thread: Thread; doings: Doings; hosts: HostInfo[]; /** Lets the user name a folder on a computer. */ onOther(host?: string): void; /** Starts there instead, with what was typed. */ onMove(project: string): void }
 
@@ -64,7 +65,7 @@ export function FolderPrompt({ host, initial = '', projects, onDone, onClose }: 
     try { if (there === false) await api.makeFolder(folder); await onDone(folder, choice) } catch (e) { setWrong((e as Error).message) } finally { setBusy(false) }
   }
   return (
-    <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()} onKeyDown={(e) => e.key === 'Escape' && onClose()}>
+    <Overlay onClose={onClose}>
       <form className="dialog small new-project" role="dialog" aria-label="Add a project" onSubmit={(e) => { e.preventDefault(); if (full && !busy) void add() }}>
         <h1>{host ? `Add a project on ${host}` : 'Add a project'}</h1>
         <label>Folder<div className="row"><input autoFocus value={path} onChange={(e) => setPath(e.target.value)} placeholder="/path/to/project" />{!host && !isRemote && <Button type="button" onClick={async () => { const p = await api.pickFolder(); if (p) setPath(p) }}>Browse…</Button>}</div></label>
@@ -74,6 +75,6 @@ export function FolderPrompt({ host, initial = '', projects, onDone, onClose }: 
         {wrong && <p className="warning" role="alert">{wrong}</p>}
         <footer><span className="grow" /><Button type="button" onClick={onClose}>Cancel</Button><Button kind="primary" disabled={!full || busy}>{there === false ? 'Make and open' : 'Open'}</Button></footer>
       </form>
-    </div>
+    </Overlay>
   )
 }

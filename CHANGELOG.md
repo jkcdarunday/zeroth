@@ -31,6 +31,7 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 - The numbers beside the choices of a question are keys now, as long as no message is being written.
 - Opened steps show what a tool was asked to do as plain lines instead of JSON.
 - The welcome keeps its buttons in sight in small windows, and "Back" is no longer where "Continue" just was.
+- Every dialog closes with Escape, and Tab stays inside it. The one for moving a thread did not close when no other computer was connected.
 - "What's new" in the help shows this list. It was out of date.
 - The storage page counts fetched programs on their own instead of as "Other".
 

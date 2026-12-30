@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { ImageData, Recording } from '../../shared/types'
 import { api } from './api'
 import { Button } from './Button'
+import { Overlay } from './Overlay'
 
 const clock = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`
 
@@ -65,7 +66,7 @@ export function Recordings({ threadId, onMark, onClose, onError }: { threadId: s
     setSaving(false)
   }
   return (
-    <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()} onKeyDown={(e) => e.key === 'Escape' && onClose()}>
+    <Overlay onClose={onClose}>
       <div className="dialog annotate" role="dialog" aria-label="Recordings">
         {!list ? null : !chosen ? <p className="hint">Nothing has been recorded in this thread yet.</p> : <>
           <div className="film">{src && <img src={`data:image/jpeg;base64,${src}`} alt={`Browser after ${clock(time)}`} />}</div>
@@ -83,6 +84,6 @@ export function Recordings({ threadId, onMark, onClose, onError }: { threadId: s
           <Button onClick={onClose}>Close</Button>
         </div>
       </div>
-    </div>
+    </Overlay>
   )
 }

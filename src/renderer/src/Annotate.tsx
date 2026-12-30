@@ -1,6 +1,7 @@
 import { type PointerEvent, useEffect, useRef, useState } from 'react'
 import type { ImageData } from '../../shared/types'
 import { Button } from './Button'
+import { Overlay } from './Overlay'
 
 type Box = { x: number; y: number; w: number; h: number }
 
@@ -51,8 +52,8 @@ export function Annotate({ image, onDone, onClose }: { image: ImageData; onDone(
     onDone({ mime: 'image/jpeg', base64 }, `About ${what}${boxes.length ? ` (x, y, width, height: ${places})` : ''}: ${text.trim()}`)
   }
   return (
-    <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Escape') onClose() }}>
-      <div className="dialog annotate" role="dialog" aria-label="Comment on a picture">
+    <Overlay onClose={onClose}>
+      <div className="dialog annotate" role="dialog" aria-label="Comment on a picture" onKeyDown={(e) => { if (e.key !== 'Escape' && e.key !== 'Tab') e.stopPropagation() }}>
         <canvas ref={canvas} aria-label="Picture" onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); start.current = at(e); setBoxes((b) => [...b, { ...start.current!, w: 0, h: 0 }]) }} onPointerMove={(e) => drag(e, false)} onPointerUp={(e) => drag(e, true)} />
         <form className="row" onSubmit={(e) => { e.preventDefault(); if (text.trim()) done() }}>
           <input className="grow" aria-label="Comment on the picture" autoFocus placeholder="Draw a box around something and say what you want" value={text} onChange={(e) => setText(e.target.value)} />
@@ -61,6 +62,6 @@ export function Annotate({ image, onDone, onClose }: { image: ImageData; onDone(
           <Button kind="primary" disabled={!text.trim() || !ready}>Add to message</Button>
         </form>
       </div>
-    </div>
+    </Overlay>
   )
 }

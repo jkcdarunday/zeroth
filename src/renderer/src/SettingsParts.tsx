@@ -3,7 +3,7 @@ import type { Settings } from '../../shared/types'
 import { Button } from './Button'
 import { comboOf } from './shortcuts'
 import { isFull } from './places'
-import { useGiveBack } from './focus'
+import { Overlay } from './Overlay'
 
 export interface PageProps { draft: Settings; /** Applies at once. */ set(patch: Partial<Settings>): void }
 
@@ -78,17 +78,14 @@ export function FolderPick({ value, usual, onPick, onChange }: { value: string; 
 
 /** A window over the settings, for things with a list of their own. */
 export function Sheet({ title, note, wide, onClose, children, actions }: { title: string; note?: ReactNode; wide?: boolean; onClose(): void; children: ReactNode; actions?: ReactNode }) {
-  useGiveBack()
-  const box = useRef<HTMLDivElement>(null)
-  useEffect(() => { if (!box.current!.contains(document.activeElement)) box.current!.focus() }, [])
   return (
-    <div className="overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose() } }}>
-      <div ref={box} tabIndex={-1} className={`dialog sheet ${wide ? 'wide' : ''}`} role="dialog" aria-label={title}>
+    <Overlay onClose={onClose}>
+      <div className={`dialog sheet ${wide ? 'wide' : ''}`} role="dialog" aria-label={title}>
         <header><h1>{title}</h1>{note && <small>{note}</small>}</header>
         <div className="sheet-body">{children}</div>
         <footer>{actions}<Button type="button" onClick={onClose}>Close</Button></footer>
       </div>
-    </div>
+    </Overlay>
   )
 }
 export const size = (n: number) => (n < 1000 ? `${n} bytes` : n < 1e6 ? `${(n / 1e3).toFixed(0)} kB` : n < 1e9 ? `${(n / 1e6).toFixed(1)} MB` : `${(n / 1e9).toFixed(1)} GB`)

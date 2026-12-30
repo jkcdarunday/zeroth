@@ -5,6 +5,7 @@ import type { Thread } from '../../shared/types'
 import { api } from './api'
 import { Button } from './Button'
 import { hostName, pathOn as local } from './places'
+import { Overlay } from './Overlay'
 
 const last = (p: string) => p.split(/[\\/]/).filter(Boolean).at(-1)
 
@@ -26,7 +27,7 @@ export function MoveThread({ thread, hosts, folders, onMoved, onClose }: { threa
     try { await onMoved(await api.moveThread(thread.id, where ? farProject(where, folder.trim()) : folder.trim())) } catch (e) { setProblem((e as Error).message); setBusy(false) }
   }
   return (
-    <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()} onKeyDown={(e) => e.key === 'Escape' && !busy && onClose()}>
+    <Overlay onClose={() => { if (!busy) onClose() }}>
       <form className="dialog small" role="dialog" aria-label="Move thread" onSubmit={(e) => { e.preventDefault(); void move() }}>
         <h1>Move to another computer</h1>
         {!places.length ? <p>No other computer is connected. Add one under Settings, Connections, then connect it in the sidebar.</p> : <>
@@ -41,6 +42,6 @@ export function MoveThread({ thread, hosts, folders, onMoved, onClose }: { threa
         {problem && <small className="bad" role="alert">{problem}</small>}
         <footer><span className="grow" /><Button type="button" disabled={busy} onClick={onClose}>Cancel</Button><Button kind="primary" disabled={busy || !folder.trim() || !places.length}>{busy ? 'Moving…' : 'Move'}</Button></footer>
       </form>
-    </div>
+    </Overlay>
   )
 }

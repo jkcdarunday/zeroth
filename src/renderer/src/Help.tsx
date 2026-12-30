@@ -3,7 +3,7 @@ import changelog from '../../../CHANGELOG.md?raw'
 import { api } from './api'
 import { Button } from './Button'
 import { Markdown } from './Timeline'
-import { useGiveBack } from './focus'
+import { Overlay } from './Overlay'
 
 /** From the changelog itself, so that nobody has to keep a second list: the newest version, and the one before. */
 const NEWS = changelog.split(/^## /m).slice(1).map((part) => { const end = part.indexOf('\n'); return { name: part.slice(0, end).trim(), text: part.slice(end).trim() } }).filter((n) => n.text).slice(0, 2)
@@ -15,10 +15,9 @@ const ADVICE: [string, string][] = [
 ]
 
 export function Help({ onClose, onKeys, onError }: { onClose(): void; onKeys(): void; onError(e: unknown): void }) {
-  useGiveBack()
   const [page, setPage] = useState<'news' | 'trouble'>('news'), [report, setReport] = useState<string>(), [said, setSaid] = useState('')
   return (
-    <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()} onKeyDown={(e) => e.key === 'Escape' && onClose()}>
+    <Overlay onClose={onClose}>
       <div className="dialog help" role="dialog" aria-label="Help">
         <div className="segmented" role="tablist"><Button role="tab" autoFocus aria-selected={page === 'news'} onClick={() => setPage('news')}>What’s new</Button><Button role="tab" aria-selected={page === 'trouble'} onClick={() => setPage('trouble')}>Troubleshooting</Button></div>
         {page === 'news' ? NEWS.map((n) => <section key={n.name}><h2>{n.name === 'Next' ? 'Not released yet' : `Version ${n.name}`}</h2><div translate="no"><Markdown text={n.text} /></div></section>) : <>
@@ -32,6 +31,6 @@ export function Help({ onClose, onKeys, onError }: { onClose(): void; onKeys(): 
           {page === 'trouble' && report && <><Button onClick={() => void navigator.clipboard.writeText(report).then(() => setSaid('Copied.'), onError)}>Copy</Button><Button onClick={() => void api.saveAs('zeroth-report.txt', btoa(new TextEncoder().encode(report).reduce((s, b) => s + String.fromCharCode(b), ''))).catch(onError)}>Save…</Button></>}
           {page === 'news' && <Button onClick={onKeys}>Keyboard shortcuts</Button>}<Button kind="primary" onClick={onClose}>Close</Button></footer>
       </div>
-    </div>
+    </Overlay>
   )
 }

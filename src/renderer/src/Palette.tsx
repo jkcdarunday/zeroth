@@ -4,7 +4,7 @@ import type { TextHit } from '../../shared/api'
 import type { ThreadMeta } from '../../shared/types'
 import { api } from './api'
 import { Button } from './Button'
-import { useGiveBack } from './focus'
+import { Overlay } from './Overlay'
 
 export interface Command { label: string; hint?: string; keys?: string; icon?: ReactNode; /** Offered before anything is typed. */ quick?: boolean; run(): void }
 export type Filter = 'all' | 'threads' | 'actions' | 'files' | 'text'
@@ -28,7 +28,6 @@ export function Palette({ commands, threads, placeOf, threadId, recent, first = 
   commands: Command[]; threads: ThreadMeta[]; placeOf(t: ThreadMeta): string; /** Whose files are searched. */ threadId?: string; /** Files seen lately. */ recent: string[]; first?: Filter
   onThread(id: string): void; onFile(file: string, line?: number): void; onClose(): void
 }) {
-  useGiveBack()
   const [query, setQuery] = useState(''), [filter, setFilter] = useState(first), [index, setIndex] = useState(0)
   const [said, setSaid] = useState<{ id: string; excerpt?: string }[]>([]), [files, setFiles] = useState<string[]>([]), [lines, setLines] = useState<TextHit[]>([])
   const words = query.trim(), on = (f: Filter) => filter === 'all' || filter === f
@@ -63,12 +62,11 @@ export function Palette({ commands, threads, placeOf, threadId, recent, first = 
   useEffect(() => { document.querySelector('.palette .on[role=option]')?.scrollIntoView({ block: 'nearest' }) }, [index])
   const names = Object.keys(FILTERS) as Filter[]
   return (
-    <div className="overlay top" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <Overlay className="top" onClose={onClose}>
       <div className="palette" role="dialog" aria-label="Command palette">
         <input autoFocus aria-label="Command" placeholder="Search threads, actions and files" value={query}
           onChange={(e) => { setQuery(e.target.value); setIndex(0) }}
           onKeyDown={(e) => {
-            if (e.key === 'Escape') onClose()
             if (e.key === 'Enter') pick(rows[index])
             if (e.key === 'ArrowDown') { e.preventDefault(); setIndex(Math.min(index + 1, rows.length - 1)) }
             if (e.key === 'ArrowUp') { e.preventDefault(); setIndex(Math.max(index - 1, 0)) }
@@ -83,6 +81,6 @@ export function Palette({ commands, threads, placeOf, threadId, recent, first = 
         </div>
         <footer role="tablist" aria-label="What to search">{names.map((f) => <Button key={f} role="tab" aria-selected={f === filter} className={f === filter ? 'on' : ''} onClick={() => { setFilter(f); setIndex(0); document.querySelector<HTMLInputElement>('.palette input')?.focus() }}>{FILTERS[f]}</Button>)}</footer>
       </div>
-    </div>
+    </Overlay>
   )
 }
