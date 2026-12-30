@@ -15,6 +15,8 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 - Fixed: the shortcuts to quit, for full screen and for the size of the text did nothing in the settings.
 - Fixed: in the settings, the empty space beside a name belonged to its switch or button, so a click there changed it.
 - The icon in the tray has the "th" as well.
+- Fixed: at the start, the companion took the keyboard away from the main window.
+- Fixed: on Wayland, the quick chat sometimes only appeared when it was asked for a second time.
 
 ## 0.0.3 (2026-12-29)
 

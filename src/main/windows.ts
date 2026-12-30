@@ -67,7 +67,15 @@ export class Windows {
     this.threads.set(id, w)
     w.on('closed', () => this.threads.delete(id))
   }
-  toggleQuick() {
+  /** Shows it beside the main window, which keeps the keyboard. */
+  private showBeside(w: BrowserWindow) {
+    const { main } = this.deps, had = main.isFocused(), back = () => main.focus()
+    w.showInactive()
+    if (!had) return
+    // On Wayland a new window gets the keyboard all the same, and it can only be taken back once it is there.
+    w.once('focus', back); setTimeout(() => { if (!w.isDestroyed()) w.off('focus', back) }, 1000)
+  }
+  toggleQuick(beside = false) {
     if (this.quick?.isVisible() && this.quick.isFocused()) return this.quick.hide()
     if (!this.quick || this.quick.isDestroyed()) {
       const { workArea: a } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()), width = 420, height = 132, kept = this.deps.settings().quickAt, at = kept && screen.getAllDisplays().some(({ workArea: d }) => kept.x > d.x - width / 2 && kept.x < d.x + d.width - 60 && kept.y > d.y - 20 && kept.y < d.y + d.height - 60) ? kept : { x: a.x + a.width - width - 24, y: a.y + a.height - height - 24 }
@@ -75,7 +83,8 @@ export class Windows {
       this.quick.on('closed', () => { this.quick = undefined })
       let later: ReturnType<typeof setTimeout>
       this.quick.on('moved', () => { clearTimeout(later); later = setTimeout(() => { if (!this.quick || this.quick.isDestroyed()) return; const b = this.quick.getBounds(); this.deps.keepQuick({ x: b.x, y: b.y + b.height - 132 }) }, 500) })
-      this.quick.once('ready-to-show', () => this.quick?.show())
+      // Not `ready-to-show`: on Wayland it does not always come for a hidden window.
+      this.quick.webContents.once('did-finish-load', () => { if (beside && this.quick) this.showBeside(this.quick); else this.quick?.show() })
     } else { this.quick.show(); this.quick.focus() }
     this.quick.webContents.send('event', { type: 'quick-shown' })
   }
@@ -125,7 +134,7 @@ export class Windows {
       this.tray.on('click', () => this.showMain())
     } else if (!s.keepRunning) { this.tray?.destroy(); this.tray = undefined }
     // Closed, it is only hidden. Choosing one brings it back.
-    if (s.pet && s.pet !== this.pet) { if (!this.quick) this.toggleQuick(); else if (!this.quick.isVisible()) this.quick.showInactive() }
+    if (s.pet && s.pet !== this.pet) { if (!this.quick) this.toggleQuick(true); else if (!this.quick.isVisible()) this.showBeside(this.quick) }
     this.pet = s.pet
     // Otherwise Chromium fetches its word lists from Google without being asked.
     this.deps.main.webContents.session.setSpellCheckerEnabled(!!s.appearance.spell)
