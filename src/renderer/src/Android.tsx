@@ -62,7 +62,7 @@ function ForArm({ wants: { file, system }, onError }: { wants: NonNullable<Andro
 
 /** The picture comes straight from the emulator, or as video, which the window decodes itself. */
 function Screen({ hand, settings, microphone, onSettings, onTerminal, app, outdated, installing, wants, onMark, onError }: { installing?: string; wants?: AndroidState['wants']; hand?: AndroidHand; settings: AndroidSettings; /** The device from the voice settings. */ microphone: string; onSettings(patch: Partial<AndroidSettings>): void; onTerminal(): void; app?: string; outdated?: boolean; onMark(image: ImageData): void; onError(e: unknown): void }) {
-  const canvas = useRef<HTMLCanvasElement>(null), pressed = useRef(false), moved = useRef(0), [size, setSize] = useState<{ w: number; h: number }>(), [busy, setBusy] = useState<string>()
+  const canvas = useRef<HTMLCanvasElement>(null), pressed = useRef(false), moved = useRef<{ x: number; y: number }>(undefined), moving = useRef(false), [size, setSize] = useState<{ w: number; h: number }>(), [busy, setBusy] = useState<string>()
   useEffect(() => {
     let decoder: VideoDecoder | undefined, config: Uint8Array | undefined, live = true, retry: ReturnType<typeof setTimeout> | undefined
     const again = () => { clearTimeout(retry); retry = setTimeout(() => { if (live) watch() }, 700) }
@@ -114,10 +114,17 @@ function Screen({ hand, settings, microphone, onSettings, onTerminal, app, outda
     return () => { over = true; end?.(); void api.androidHear().catch(() => {}) }
   }, [talking])
   const at = (e: PointerEvent | WheelEvent) => { const r = canvas.current!.getBoundingClientRect(); return { x: Math.min(.9999, Math.max(0, (e.clientX - r.left) / r.width)), y: Math.min(.9999, Math.max(0, (e.clientY - r.top) / r.height)) } }
+  /** Sends where the pointer is now once the phone has taken the last place, so as fast as it can and never late. */
+  const follow = async () => {
+    if (moving.current) return
+    moving.current = true
+    try { for (let to; (to = moved.current); ) { moved.current = undefined; await api.androidDo({ touch: 'move', ...to }) } } finally { moving.current = false }
+  }
   const touch = (e: PointerEvent, kind: 'down' | 'move' | 'up' | 'cancel') => {
     if (kind === 'down') { if (e.button !== 0) return; pressed.current = true; (e.target as Element).setPointerCapture(e.pointerId) } else if (!pressed.current) return
-    if (kind === 'move') { if (e.timeStamp - moved.current < 14) return; moved.current = e.timeStamp }
+    if (kind === 'move') { moved.current = at(e); void follow().catch(onError); return }
     if (kind === 'up' || kind === 'cancel') pressed.current = false
+    moved.current = undefined
     void api.androidDo({ touch: kind, ...at(e) }).catch(onError)
   }
   useEffect(() => {

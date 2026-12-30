@@ -255,6 +255,8 @@ export class Phone {
       const off = s.network === 'off', is = (await this.shell('cmd connectivity airplane-mode')).trim() === 'enabled'
       if (off !== is) await this.shell(`cmd connectivity airplane-mode ${off ? 'enable' : 'disable'}`)
     })
+    // By itself Android never aims above 60, and of a screen with 144 it then makes 48.
+    await bring('Speed of the screen', was.fps !== s.fps, () => this.shell(['peak_refresh_rate', 'min_refresh_rate'].map((k) => (hertz(s) > 60 ? `settings put system ${k} ${hertz(s)}.0` : `settings delete system ${k}`)).join('; ')))
     await bring('Animations', was.animations !== s.animations, () => this.shell(['window_animation_scale', 'transition_animation_scale', 'animator_duration_scale'].map((k) => `settings put global ${k} ${s.animations ? 1 : 0}`).join('; ')))
     await bring('Language', differs('language', '') && /^[a-z]{2,3}(-[\w-]+)?$/i.test(s.language), async () => { await this.shell('appops set com.android.shell WRITE_SETTINGS allow').catch(() => {}); await this.ask('language', { tag: s.language }); this.names.clear()
       // Android writes it down a moment later.
