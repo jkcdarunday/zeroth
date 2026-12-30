@@ -362,8 +362,13 @@ export interface Thread {
   /** The version of the app that last worked on it. */
   version?: string
   /** Kept byte-identical while valid so the server's prompt cache is reused. */
-  systemPrompt?: { key: string; text: string; /** Instruction files that went into it. */ files?: string[]; /** Goes with the short list of tools. */ light?: boolean }
+  systemPrompt?: { key: string; text: string; /** Instruction files that went into it. */ files?: string[]; /** Goes with the short list of tools. */ light?: boolean; sizes?: PromptSizes }
 }
+/** Characters of the system prompt that describe skills, agents and servers, and that are the user's own instructions. */
+export interface PromptSizes { offers: number; yours: number }
+export type ContextKind = 'own' | 'tools' | 'offers' | 'yours' | 'summary' | 'messages' | 'answers' | 'thinking' | 'notes' | 'files' | 'commands' | 'web' | 'pictures' | 'other'
+/** What the context of a thread holds. The total comes from the server once it has answered (`counted`); the parts are estimates that add up to it. */
+export interface ContextUse { total: number; counted: boolean; parts: { kind: ContextKind; tokens: number }[]; /** The largest messages. */ largest: { id: string; tokens: number }[] }
 export interface BoardPost { n: number; from: string; to?: string; text: string; at: number }
 /** A separate copy to work in, and what it starts from. */
 export interface ThreadStart { worktree?: boolean; base?: string; withChanges?: boolean }

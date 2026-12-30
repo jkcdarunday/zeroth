@@ -20,7 +20,7 @@ import { type AppActions, McpApp } from './McpApp'
 type Children = Map<string, { meta: ThreadMeta; running: boolean }>
 
 /** In streamer mode keys and passwords are covered wherever a thread shows them. */
-const useCover = () => (useContext(LookContext).streamer ? cover : (s: string) => s)
+export const useCover = () => (useContext(LookContext).streamer ? cover : (s: string) => s)
 /** What the agent worked on, for opening it. */
 const FILE_TOOLS = new Set(['read_file', 'write_file', 'edit_file', 'make_document', 'generate_image'])
 
@@ -73,11 +73,12 @@ export function Timeline({ thread, run, error, subagents, actions, onError, onOp
   const view = (c: ToolCall) => { const app = results.get(c.id)?.result.app; return app && <McpApp key={c.id} threadId={thread.id} call={c} app={app} actions={actions} /> }
   // A view stays in one place, or it would start over whenever the steps are folded.
   const row = (c: ToolCall) => <ToolRow key={c.id} call={c} result={results.get(c.id)?.result} image={results.get(c.id)?.image} child={subagents.get(c.id)?.meta} childRunning={subagents.get(c.id)?.running} onOpenThread={onOpenThread} onShowPlan={onShowPlan} />
+  const condensed = <details className="condensed"><summary>Earlier messages were condensed for the model</summary><Markdown text={thread.summary ?? ''} /></details>
   const show = (i: number, sources: Source[] = []) => {
     const m = thread.messages[i]!
     return m.role !== 'tool' && m.synthetic !== 'image' && (
       <div key={m.id} data-message={m.id}>
-            {i === thread.compactedUpTo && i > 0 && <details className="condensed"><summary>Earlier messages were condensed for the model</summary><Markdown text={thread.summary ?? ''} /></details>}
+            {i === thread.compactedUpTo && i > 0 && condensed}
             {m.role === 'user' && <UserMessage m={m} idle={run.status === 'idle'} onEdit={(text, files) => api.editMessage(thread.id, m.id, text, files).catch(onError)} onRewind={(files) => api.rewind(thread.id, m.id, files).then((text) => { window.dispatchEvent(new CustomEvent('insert-text', { detail: text })) }, onError)} />}
             {m.role === 'assistant' && (
               <div className="assistant">
@@ -144,6 +145,7 @@ export function Timeline({ thread, run, error, subagents, actions, onError, onOp
             </Fragment>
           )
         })}
+        {thread.compactedUpTo > 0 && thread.compactedUpTo === thread.messages.length && condensed}
         {run.status !== 'idle' && run.status !== 'approval' && (
           <div className="status"><span className="dot running" />{run.status === 'queued' && run.detail ? run.detail : run.status === 'thinking' && run.detail ? `Reading ${run.detail}%` : LABEL[run.status]}{(run.status === 'compacting' || run.status === 'download' || run.status === 'loading') && run.detail ? ` ${run.detail}%` : ''}{(run.status === 'tool' || run.status === 'writing') && run.detail ? ` ${run.detail}` : ''}</div>
         )}
@@ -360,7 +362,7 @@ function split(text: string): ({ html: string } | { lang: 'mermaid' | 'html' | '
   return parts
 }
 
-function summarize(c: ToolCall): string {
+export function summarize(c: ToolCall): string {
   const a = c.args as Record<string, any>
   switch (c.name) {
     case 'shell': return `$ ${a.command}`

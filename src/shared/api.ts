@@ -1,7 +1,7 @@
 import type { AndroidFrame, AndroidOffer, AndroidState, AndroidSystem } from './android'
 import type { LISTS, SERVERS } from '../core/suggested'
 import type { Trial, LlamaVariant, ModelsState, OfferedFamily, OfferedModel } from './models'
-import type { ImageData, ModelRef, FoundServer, ContainerInfo, SearchServer, ShippedExtension, StatusInfo, ServerPrompt } from './types'
+import type { ImageData, ModelRef, FoundServer, ContainerInfo, SearchServer, ShippedExtension, StatusInfo, ContextUse, ServerPrompt } from './types'
 import type { UpdateInfo, MadeThing, Finding, ProjectEnvironment, ScheduledTask, QueuedMessage, ApprovalDecision, ApprovalRequest, ForgetHistory, Bookmark, BrowserExtension, Contact, PasswordTool, BrowserDownload, BrowserVisit, Catalogue, ChromeTab, ClearBrowserData, DeepLink, ThreadStart, EditorInfo, EngineEvent, ExtensionInfo, McpStatus, HelperTool, HistoryEntry, ImportItem, Memory, ModelInfo, PackInfo, PageAction, PageHosts, PageInfo, PluginInfo, PullDetail, PullFilter, PullReview, PullSummary, Recording, Rect, ReviewScope, RunStatus, SavedLogin, Settings, SkillInfo, Statistics, StorageInfo, Suggestion, TerminalInfo, TextFile, Thread, ThreadMeta, VoiceTake } from './types'
 
 import type { Dot, DotChange, DotLook } from './dots'
@@ -311,6 +311,8 @@ export interface Api {
   /** `folder` is one of the project's further folders. */
   /** For the line under the message box. */
   statusLine(id: string): Promise<StatusInfo>
+  /** What fills the context of a thread. Asks nothing of the model. */
+  contextUse(id: string): Promise<ContextUse>
   getChanges(id: string, scope: ReviewScope, base?: string, folder?: string, opts?: { /** Only this one. */ commit?: string; /** Leaves out changes of spaces alone. */ space?: boolean }): Promise<Changes>
   /** Returns a sentence to show the user, if there is something to say. */
   gitAction(id: string, action: GitAction, folder?: string): Promise<string | undefined>

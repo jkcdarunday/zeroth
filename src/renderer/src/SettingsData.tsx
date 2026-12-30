@@ -2,6 +2,7 @@ import { RefreshCw, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import type { AppState } from '../../shared/api'
 import type { StorageInfo } from '../../shared/types'
+import { Shares } from './Shares'
 import { api } from './api'
 import { Button } from './Button'
 import { Num, type PageProps, Pick, Row, Section, Sheet, Switch, FolderPick, size } from './SettingsParts'
@@ -46,8 +47,7 @@ export function Storage({ state, onPage }: { state: AppState; onPage(p: Page): v
       </Section>
       <Section title={info ? `${size(info.total)} used by Zeroth` : 'Adding up…'} actions={<button type="button" className="icon" aria-label="Add up again" title="Add up again" onClick={load}><RefreshCw /></button>}>
         {info && <>
-          <div className="used" role="img" aria-label={KINDS.map(([k, name]) => `${name} ${size(info.kinds[k])}`).join(', ')}>{KINDS.filter(([k]) => info.kinds[k]).map(([k, , colour]) => <i key={k} style={{ flexGrow: info.kinds[k], background: colour }} />)}</div>
-          <div className="used-names">{KINDS.map(([k, name, colour]) => <span key={k}><i style={{ background: colour }} />{name}<small>{size(info.kinds[k])}</small></span>)}</div>
+          <Shares of={KINDS.map(([k, name, colour]) => ({ name, colour, size: info.kinds[k], text: size(info.kinds[k]) }))} />
         </>}
       </Section>
       {info && <Section title="By folder">{info.folders.map((f) => <Row key={f.path} label={f.name} note={<span translate="no">{f.path}</span>}><small>{size(f.size)}</small>{f.path === state.dataDir && <Button type="button" onClick={() => void api.showData('data').catch((e: Error) => setProblem(e.message))}>Browse</Button>}</Row>)}</Section>}

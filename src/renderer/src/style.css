@@ -350,3 +350,4 @@ html.clear, html.clear body { background: transparent; }
 
 .pick-one { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; pointer-events: none; }
 .pulls .detail { position: relative; } .settings .tabs-row button.primary { display: inline-flex; align-items: center; gap: 6px; }
+.context-view p { margin: 0; } .context-view .used { margin: 4px 0 2px; flex: none; } .context-view .part { display: flex; justify-content: space-between; gap: 16px; padding: 3px 0; } .context-view .part > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .context-view .part small { flex: none; font-variant-numeric: tabular-nums; }

@@ -8,7 +8,7 @@ import type { ContainerSpec, Containers, Inside } from './containers'
 import { readFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import path from 'node:path'
-import type { CoordinateSpace, AgentQuestion, ApprovalDecision, ApprovalRequest, EngineEvent, Finding, Goal, Grant, Hook, HookEvent, ImageData, McpServer, PackInfo, Message, ModelInfo, ModelRef, ModelSettings, RunStatus, Settings, TextFile, Thread, ThreadMeta, ThreadStart, ToolCall, SiteAction, SiteRule } from '../shared/types'
+import type { ContextUse, CoordinateSpace, AgentQuestion, ApprovalDecision, ApprovalRequest, EngineEvent, Finding, Goal, Grant, Hook, HookEvent, ImageData, McpServer, PackInfo, Message, ModelInfo, ModelRef, ModelSettings, RunStatus, Settings, TextFile, Thread, ThreadMeta, ThreadStart, ToolCall, SiteAction, SiteRule } from '../shared/types'
 import { type AgentRole, REVIEWER, loadRoles, roleAllows } from './agents'
 import { type HookOutput, runHooks } from './hooks'
 import { type Parcel, type RepoFacts, arrivingMode, carry, packFiles } from './move'
@@ -22,6 +22,7 @@ import { exec, sandboxAvailable, shellArgv } from './tools/sandbox'
 import type { Terminals } from './terminals'
 import { forWebOnly, ownFile } from './webOnly'
 import type { Worktrees } from './worktrees'
+import { contextUse } from './contextUse'
 import { COMPACT_PROMPT, compactionCut, estimateTokens, modelMessages } from './context'
 import { goalAuditText, goalContinueText, goalStartText, parseGoalCommand, planContinueText } from './goal'
 import { siteKey, siteRule } from './hosts'
@@ -1416,6 +1417,14 @@ export class Engine {
   private async systemPrompt(t: Thread): Promise<string> {
     if (!t.systemPrompt) await this.refreshPrompt(t)
     return t.systemPrompt!.text
+  }
+
+  async contextUse(id: string): Promise<ContextUse> {
+    const t = this.getThread(id)
+    if (!t.messages.length) return { total: 0, counted: false, parts: [], largest: [] }
+    if (!t.systemPrompt) await this.wake(id)
+    await this.systemPrompt(t)
+    return contextUse(t, this.toolsFor(t).map(({ name, description, parameters }) => ({ name, description, parameters })))
   }
 
   /** One streamed request. `transient` replies (summaries) are not added to the thread. */

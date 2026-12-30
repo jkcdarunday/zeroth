@@ -4,6 +4,8 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 
 ## Next
 
+- What fills the context: click how much of it is in use, or write `/context`. It shows how much goes to tools, instructions, answers, thinking, files, commands, web pages and pictures, and the largest single pieces. Its button condenses earlier messages.
+- Fixed: after `/compact`, the thread showed only with the next message that something was condensed.
 - Fixed: a newly made phone sometimes hung after its first start, and every tap or key took ten seconds.
 - Fixed: while a dialog was open on the phone, clicks and taps landed too high, so its buttons and the bar at the bottom seemed dead. The same for places the agent pointed at in a picture.
 - Fixed: in the overview of the open apps, the phone took no click or key for five seconds at a time, and now and then for much longer.

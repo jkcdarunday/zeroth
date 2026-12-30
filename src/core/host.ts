@@ -611,6 +611,7 @@ export async function createHost(data: string, ui: HostUi): Promise<Host> {
       await store.saveSettings(next)
     },
     listModels: (id) => engine.listModels(id),
+    contextUse: (id) => engine.contextUse(id),
     statusLine: async (id) => {
       // A copy that was put away stays away; looking at its thread brings it back.
       const t = engine.getThread(id), repo = await repoStatus(t.workspace), { command } = engine.settings.statusLine

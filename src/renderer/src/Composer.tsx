@@ -1,4 +1,5 @@
 import { contextOf } from '../../shared/context'
+import { ContextView } from './ContextView'
 import { ArrowUp, ArrowDown, AtSign, Bot, Code, Film, CornerDownRight, FileText, Gauge, Lightbulb, LoaderCircle, Mic, Paperclip, Pencil, Plus, Repeat, Slash, Square, Target, Terminal, X } from 'lucide-react'
 import { draftOf, keepDraft } from './drafts'
 import { contextFile } from './editorContext'
@@ -36,6 +37,7 @@ const COMMANDS: [string, string][] = [
   ['/btw ', 'Ask a side question that leaves no trace in the thread'],
   ['/security ', 'Look for weaknesses: a folder, deep, changes, or new for new commits'],
   ['/schedule ', 'Repeat a message, such as: every 10m check the build'],
+  ['/context', 'See what fills the context'],
   ['/compact', 'Condense earlier messages to free up context'],
   ...LOCAL_COMMANDS,
 ]
@@ -126,9 +128,11 @@ export function Composer({ thread, editor, run, models, voice, talk, comments, h
   /** Takes a waiting message back into the box. */
   const back = (id: string) => api.unqueue(thread.id, id).then((m) => { if (!m) return; setText((t) => (t.trim() ? `${t.trimEnd()}\n\n${m.text}` : m.text)); setImages((x) => [...x, ...(m.images ?? [])]); setTexts((x) => [...x, ...(m.files ?? [])]); input.current?.focus() }, onError)
   const nothing = !text.trim() && !images.length && !texts.length && !comments.length
+  const [filling, setFilling] = useState(false)
   const submit = async (queue = queues) => {
     if (nothing) return
     if (/^\/goal(\s+edit)?$/.test(text.trim()) && goal) { setText(''); return setEditing(goal.condition) }
+    if (text.trim() === '/context') { setText(''); return setFilling(true) }
     const sent = { text, images, texts }
     if (!thread.temporary) keepPrompt(text)
     old.current = undefined
@@ -349,7 +353,7 @@ export function Composer({ thread, editor, run, models, voice, talk, comments, h
           {editor && <button className={`context ${share ? 'on' : ''}`} aria-pressed={share} title={share ? (seen ? `Goes along with your message:\n${seen.text.slice(0, 600)}` : `Nothing of this project is open in ${editor.name}`) : `Let the agent know what is open in ${editor.name}`}
             onClick={() => { setShare(!share); localStorage.setItem('editor-context', share ? 'off' : 'on') }}><Code /><span>{editor.context?.selection && share && seen ? linesOf(editor.context.selection) : 'Editor'}</span></button>}
           <span className="grow" />
-          {showContext && thread.usage && !(statusLine.on && !statusLine.command && statusLine.items.includes('context')) && <small title="Tokens in context">{Math.round((thread.usage.promptTokens + thread.usage.outputTokens) / 1000)}k{known?.contextWindow ? ` / ${Math.round(room! / 1000)}k` : ''}</small>}
+          {showContext && thread.usage && !(statusLine.on && !statusLine.command && statusLine.items.includes('context')) && <Button className="flat" title="Tokens in context. See what fills it" onClick={() => setFilling(true)}>{Math.round((thread.usage.promptTokens + thread.usage.outputTokens) / 1000)}k{known?.contextWindow ? ` / ${Math.round(room! / 1000)}k` : ''}</Button>}
           <ModelPicker thread={thread} models={models} onPick={(model) => void update({ model })} />
           <EffortPicker thread={thread} onPick={(effort) => void update({ effort })} />
           {voice && !!navigator.mediaDevices && (typeof take === 'object'
@@ -362,7 +366,8 @@ export function Composer({ thread, editor, run, models, voice, talk, comments, h
           {(!running || !nothing) && <button className="round primary" aria-label="Send" title={`Send${sendWith === 'mod' ? ' (Ctrl+Enter)' : ''}${running && queues ? ' after the current run' : ''}`} disabled={nothing} onClick={() => submit()}><ArrowUp /></button>}
         </div>
       </div>
-      {statusLine.on && <StatusLine thread={thread} run={run} window={room ?? 0} onChange={onLine} onSettings={onLineSettings} onChanges={onChanges} />}
+      {statusLine.on && <StatusLine thread={thread} run={run} window={room ?? 0} onChange={onLine} onSettings={onLineSettings} onChanges={onChanges} onContext={() => setFilling(true)} />}
+      {filling && <ContextView thread={thread} window={room ?? 0} idle={!running} onCompact={() => onSend('/compact', [])} onClose={() => setFilling(false)} />}
     </div>
   )
 }

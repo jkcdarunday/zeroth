@@ -33,3 +33,21 @@ it('has a status line that the user can arrange, replace and hide', async () => 
   await send(page, '/statusline'); await expect.poll(() => line.count()).toBe(0)
   await send(page, '/statusline'); await expect.poll(() => line.count()).toBe(1)
 })
+
+it('shows what fills the context, and condenses it', async () => {
+  a = await launch({ ...model.settings(), defaultMode: 'full' }, { 'app.js': 'one\n'.repeat(900), 'AGENTS.md': 'Be brief.' })
+  const { page } = a, view = page.getByRole('dialog', { name: 'What fills the context' })
+  await newThread(page)
+  model.script = [[{ tool: 'read_file', args: { path: 'app.js' } }], 'Read it.']
+  await send(page, 'Read it all'); await page.getByText('Read it.', { exact: true }).waitFor()
+  await page.getByRole('group', { name: 'Status line', exact: true }).getByRole('button', { name: /%/ }).click()
+  await expect.poll(() => view.innerText()).toMatch(/Descriptions of tools[\s\S]*Files read and written[\s\S]*Largest single pieces[\s\S]*Read app\.js/)
+  await page.waitForTimeout(300); await page.screenshot({ path: '.artifacts/tour/context-1.png' })
+  await page.keyboard.press('Escape'); await expect.poll(() => view.count()).toBe(0)
+  await send(page, '/statusline'); await page.mouse.move(700, 300); await page.getByTitle('Tokens in context.').waitFor(); await page.screenshot({ path: '.artifacts/tour/context-3.png' }); await page.getByTitle('Tokens in context.').click(); await view.waitFor(); await page.screenshot({ path: '.artifacts/tour/context-2.png' }); await page.keyboard.press('Escape')
+  await send(page, '/context'); await view.waitFor()
+  model.script = ['It read app.js.']
+  await view.getByRole('button', { name: 'Condense now' }).click()
+  await page.getByText('Earlier messages were condensed for the model').waitFor()
+  await send(page, '/context'); await expect.poll(() => view.innerText()).toMatch(/Summary of earlier messages[\s\S]*estimated until the model has answered/)
+})
