@@ -6,6 +6,7 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 
 - Fixed: a newly made phone sometimes hung after its first start, and every tap or key took ten seconds.
 - Fixed: while a dialog was open on the phone, clicks and taps landed too high, so its buttons and the bar at the bottom seemed dead. The same for places the agent pointed at in a picture.
+- Fixed: in the overview of the open apps, the phone took no click or key for five seconds at a time, and now and then for much longer.
 - The live picture of the phone runs at up to 60 fps, no longer 30. If you have changed any setting before, choose it under Settings, Android, Live picture.
 - That picture comes straight from the emulator, no longer as compressed video: sharper, and with less work for the processor.
 - 120 and 144 fps can be chosen for it, for fast screens and a phone drawn by the graphics card.

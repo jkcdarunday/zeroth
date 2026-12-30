@@ -123,12 +123,21 @@ public final class Helper {
     asking.setDaemon(true); asking.start(); asking.join(most);
     return !asking.isAlive();
   }
+  private static java.lang.reflect.Method hurried;
+  /** Usually Android first waits until all animations are over, for five seconds at most. In the overview of the apps one never is, and a finger does not wait either. */
+  private static boolean inject(android.view.InputEvent e, boolean finished) {
+    try {
+      if (hurried == null) hurried = UiAutomation.class.getMethod("injectInputEvent", android.view.InputEvent.class, boolean.class, boolean.class);
+      // Newer versions tell whether it was taken, older ones do not.
+      return !Boolean.FALSE.equals(hurried.invoke(ui, e, finished, false));
+    } catch (ReflectiveOperationException none) { return ui.injectInputEvent(e, finished); }
+  }
   private static void touch(int action, float x, float y) {
     long now = SystemClock.uptimeMillis();
     if (action == MotionEvent.ACTION_DOWN) down = now;
     MotionEvent e = MotionEvent.obtain(down, now, action, x, y, action == MotionEvent.ACTION_UP ? 0f : 1f, 1f, 0, 1f, 1f, 0, 0);
     e.setSource(InputDevice.SOURCE_TOUCHSCREEN);
-    boolean taken = ui.injectInputEvent(e, action != MotionEvent.ACTION_MOVE);
+    boolean taken = inject(e, action != MotionEvent.ACTION_MOVE);
     e.recycle();
     if (!taken && action == MotionEvent.ACTION_DOWN) throw new IllegalStateException("Android did not take the touch.");
   }
@@ -178,12 +187,12 @@ public final class Helper {
     c[0].setAxisValue(MotionEvent.AXIS_VSCROLL, by);
     long now = SystemClock.uptimeMillis();
     MotionEvent e = MotionEvent.obtain(now, now, MotionEvent.ACTION_SCROLL, 1, p, c, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_MOUSE, 0);
-    ui.injectInputEvent(e, false);
+    inject(e, false);
     e.recycle();
   }
   private static void key(int code, int meta) {
     long now = SystemClock.uptimeMillis();
-    for (int action : new int[] {KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP}) ui.injectInputEvent(new KeyEvent(now, SystemClock.uptimeMillis(), action, code, 0, meta, KeyCharacterMap.VIRTUAL_KEYBOARD, 0, 0, InputDevice.SOURCE_KEYBOARD), true);
+    for (int action : new int[] {KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP}) inject(new KeyEvent(now, SystemClock.uptimeMillis(), action, code, 0, meta, KeyCharacterMap.VIRTUAL_KEYBOARD, 0, 0, InputDevice.SOURCE_KEYBOARD), true);
   }
 
   /** Whether a field takes text as a whole. Codes spread over several boxes and text with formatting do not survive that. */
@@ -218,7 +227,7 @@ public final class Helper {
     AccessibilityNodeInfo at = null;
     for (AccessibilityNodeInfo root : roots()) if (at == null) at = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
     KeyEvent[] events = KeyCharacterMap.load(KeyCharacterMap.VIRTUAL_KEYBOARD).getEvents(text.toCharArray());
-    if (!replace && events != null && (keys || !fits(at, text))) { for (KeyEvent e : events) ui.injectInputEvent(e, true); a.put("how", "keys"); return; }
+    if (!replace && events != null && (keys || !fits(at, text))) { for (KeyEvent e : events) inject(e, true); a.put("how", "keys"); return; }
     // Set as a whole: keys go through the keyboard app, which corrects words, and other scripts have none.
     if (at == null || !at.isEditable()) throw new IllegalStateException("No text field is active. Tap one first.");
     int from = at.getTextSelectionStart(), to = at.getTextSelectionEnd();
