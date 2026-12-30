@@ -1,6 +1,6 @@
 /** What the helper says about the screen. */
 export interface Node { b: [number, number, number, number]; c: string; t?: string; hint?: string; d?: string; id?: string; f?: string; secret?: boolean; k?: Node[] }
-export interface Look { windows: { type: number; active: boolean; b: [number, number, number, number]; title?: string; app?: string; root?: Node }[] }
+export interface Look { /** Of the screen. The windows do not tell it: while a dialog is open, Android names only that one. */ size: [number, number]; windows: { type: number; active: boolean; b: [number, number, number, number]; title?: string; app?: string; root?: Node }[] }
 export interface Ref { n: number; x: number; y: number; b: Node['b']; app: string; name: string; edit: boolean; secret: boolean }
 
 const MOST = 120

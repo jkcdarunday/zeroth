@@ -57,7 +57,7 @@ export function androidTools(phone: Phone, sight: () => Sight, shell: boolean, w
   const read = async (signal: AbortSignal) => {
     const seen = await phone.screen(signal)
     // It can be turned.
-    size = { width: Math.max(...seen.windows.map((w) => w.b[2]), 1), height: Math.max(...seen.windows.map((w) => w.b[3]), 1) }
+    size = { width: seen.size[0], height: seen.size[1] }
     return describe(seen, size)
   }
   const begin = async (ctx: ToolContext) => { await phone.start(); await phone.unlock(ctx.signal) }

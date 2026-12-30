@@ -48,7 +48,7 @@ it('tells which processors an app is made for', async () => {
 })
 
 it('describes a screen in few words, and never what is in a password', () => {
-  const look: Look = { windows: [
+  const look: Look = { size: [720, 1280], windows: [
     { type: 3, active: false, b: [0, 1196, 720, 1280], app: 'com.android.systemui', root: { b: [0, 1196, 720, 1280], c: 'FrameLayout', k: [{ b: [0, 1196, 100, 1280], c: 'ImageView', d: 'Back', f: 'c' }] } },
     { type: 1, active: true, b: [0, 0, 720, 1280], app: 'com.shop', root: { b: [0, 0, 720, 1280], c: 'FrameLayout', f: 'c', k: [
       { b: [20, 50, 700, 90], c: 'TextView', t: 'Sign in' },
@@ -88,7 +88,7 @@ it('taps only what the model was shown, also when the screen has changed since',
   const taps: number[] = []
   const phone = {
     start: async () => {}, unlock: async () => {}, nameOfApp: async () => 'App',
-    screen: async (): Promise<Look> => ({ windows: [{ type: 1, active: true, b: [0, 0, 720, 1280], app: 'org.example', root: { b: [0, 0, 720, 1280], c: 'android.widget.FrameLayout', k: empty-- > 0 ? [] : buttons } }] }),
+    screen: async (): Promise<Look> => ({ size: [720, 1280], windows: [{ type: 1, active: true, b: [0, 0, 720, 1280], app: 'org.example', root: { b: [0, 0, 720, 1280], c: 'android.widget.FrameLayout', k: empty-- > 0 ? [] : buttons } }] }),
     ask: async (what: string, q: { y: number }) => { if (what === 'tap') taps.push(q.y); return {} },
   }
   const tools = androidTools(phone as never, () => ({}) as never, false, { hold: () => undefined, hand: () => {} })

@@ -164,11 +164,11 @@ public final class Helper {
     a.put("names", all);
   }
   private static android.content.Context system;
-  private static Point size() {
-    Point p = new Point();
-    // Android has no window here to ask.
-    for (AccessibilityWindowInfo w : ui.getWindows()) { Rect r = new Rect(); w.getBoundsInScreen(r); p.x = Math.max(p.x, r.right); p.y = Math.max(p.y, r.bottom); }
-    return p;
+  private static Point size() throws ReflectiveOperationException {
+    // Not from the windows: while a dialog is open, Android names only that one.
+    Class<?> displays = Class.forName("android.hardware.display.DisplayManagerGlobal");
+    Object screen = displays.getMethod("getDisplayInfo", int.class).invoke(displays.getMethod("getInstance").invoke(null), 0);
+    return new Point(screen.getClass().getField("logicalWidth").getInt(screen), screen.getClass().getField("logicalHeight").getInt(screen));
   }
   private static void scroll(float x, float y, float by) {
     MotionEvent.PointerProperties[] p = {new MotionEvent.PointerProperties()};
@@ -262,6 +262,8 @@ public final class Helper {
     return all;
   }
   private static void look(JSONObject a) throws Exception {
+    Point size = size();
+    a.put("size", new JSONArray().put(size.x).put(size.y));
     JSONArray windows = new JSONArray();
     for (AccessibilityWindowInfo w : ui.getWindows()) {
       AccessibilityNodeInfo root = w.getRoot();
