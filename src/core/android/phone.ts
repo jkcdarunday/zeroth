@@ -207,9 +207,20 @@ export class Phone {
     await this.clock()
     await this.connectHelper()
     this.settling = true
+    await this.calm().catch(() => {})
     await this.changed().catch(() => {}).finally(() => { this.settling = false })
     if (!machine.running) throw new Error('Android ended while it was starting.')
     this.set({ phase: 'on' }); this.busy()
+  }
+  /**
+   * A new phone switches its lock screen off while it starts. When that comes before the lock screen is ready, Android waits for ever
+   * for its animation to end, and with it every tap and key. Switched off for a moment, the screen starts afresh.
+   */
+  private async calm() {
+    for (const ms of [1200, 2000, 3000]) {
+      if ((await this.ask<{ still: boolean }>('still')).still) return
+      await this.shell('input keyevent KEYCODE_SLEEP'); await nap(ms); await this.shell('input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard')
+    }
   }
   /** Brings what can be changed while it runs. */
   async changed() {

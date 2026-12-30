@@ -4,6 +4,8 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 
 ## Next
 
+- Fixed: a newly made phone sometimes hung after its first start, and every tap or key took ten seconds.
+
 ## 0.0.3 (2026-12-29)
 
 - "Approve for me" knows that the phone is a virtual one, and no longer stops at harmless steps there, such as looking at the page that is being tested. It still asks before mail, messages, purchases and the like.

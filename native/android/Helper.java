@@ -77,6 +77,7 @@ public final class Helper {
     switch (what) {
       case "look": look(a); break;
       case "idle": try { ui.waitForIdle(q.optInt("quiet", 300), q.optInt("most", 3000)); } catch (java.util.concurrent.TimeoutException e) { a.put("busy", true); } break;
+      case "still": a.put("still", still(q.optInt("most", 2000))); break;
       case "shot": shot(a, q.optInt("quality", 0), q.optInt("width", 0), q.optInt("height", 0), q.optInt("side", 0)); break;
       case "tap": touch(MotionEvent.ACTION_DOWN, x, y); SystemClock.sleep(q.optInt("ms", 50)); touch(MotionEvent.ACTION_UP, x, y); break;
       case "swipe": swipe(x, y, (float) q.getDouble("x2"), (float) q.getDouble("y2"), q.optInt("ms", 300)); break;
@@ -91,6 +92,16 @@ public final class Helper {
     }
   }
 
+  /** Whether the animations of windows come to an end. While one does not, Android holds up every touch for five seconds. */
+  private static boolean still(int most) throws Exception {
+    java.lang.reflect.Method wait;
+    try { wait = UiAutomation.class.getMethod("syncInputTransactions", boolean.class); } catch (NoSuchMethodException e) { return true; }
+    // It cannot be told for how long to wait, so it is left waiting.
+    // Twice, as one that hangs also seems to be over for a moment now and then.
+    Thread asking = new Thread(() -> { try { wait.invoke(ui, true); SystemClock.sleep(300); wait.invoke(ui, true); } catch (ReflectiveOperationException e) { /* Then there is nothing to know. */ } });
+    asking.setDaemon(true); asking.start(); asking.join(most);
+    return !asking.isAlive();
+  }
   private static void touch(int action, float x, float y) {
     long now = SystemClock.uptimeMillis();
     if (action == MotionEvent.ACTION_DOWN) down = now;
