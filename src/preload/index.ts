@@ -10,7 +10,8 @@ const bridge: Bridge = {
     return () => ipcRenderer.off('event', listener)
   },
   onFrame(fn) {
-    const listener = (_: unknown, f: Parameters<typeof fn>[0]) => fn(f)
+    // Pictures that are not compressed are large, so the next one waits until this one is drawn.
+    const listener = (_: unknown, f: Parameters<typeof fn>[0]) => { try { fn(f) } finally { if (f.raw) ipcRenderer.send('android-shown') } }
     ipcRenderer.on('android', listener)
     return () => ipcRenderer.off('android', listener)
   },

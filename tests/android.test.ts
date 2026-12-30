@@ -1,4 +1,6 @@
+import { bytes, envelope, fields, number } from '../src/core/android/control'
 import { packet } from '../src/core/android/mouth'
+import { messages } from '../src/core/android/pictures'
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -133,4 +135,15 @@ it('finds servers of this computer from the phone', async () => {
   // A server in the container of the project has another port outside of it.
   expect(await fromPhone('http://10.0.2.2:8000/', moved)).toBe('http://10.0.2.2:41000/')
   for (const link of ['https://example.com/?u=http://localhost:1/', 'http://localhost.example.com/', 'geo:1,2']) expect(await fromPhone(link, moved)).toBe(link)
+})
+
+it('puts pictures of the emulator together, wherever the line cuts them', () => {
+  const picture = (n: number, size: number) => Buffer.concat([bytes(1, Buffer.concat([number(3, 720), number(4, n)])), bytes(4, Buffer.alloc(size, n)), number(5, 300)])
+  const all = Buffer.concat([envelope(picture(1, 1000)), envelope(Buffer.alloc(0)), envelope(picture(2, 5)), envelope(picture(3, 2000))])
+  for (const step of [1, 7, 1000, all.length]) {
+    const got: string[] = [], take = messages((b) => { const f = fields(b), size = f.get(1); got.push(size ? `${fields(size as Buffer).get(4)}:${(f.get(4) as Buffer).length}:${(f.get(4) as Buffer).at(-1)}:${f.get(5)}` : 'empty') })
+    for (let i = 0; i < all.length; i += step) take(all.subarray(i, i + step))
+    expect(got).toEqual(['1:1000:1:300', 'empty', '2:5:2:300', '3:2000:3:300'])
+  }
+  expect(() => fields(Buffer.from([0x0a]))).toThrow('cut off')
 })

@@ -632,6 +632,7 @@ async function main() {
   toDevices = (e) => { control.emit(e); channels.emit(e); if (e.type === 'settings') channels.apply() }
   await editors.start().catch((e: Error) => console.error('Editors cannot connect:', e.message))
 
+  ipcMain.on('android-shown', (event) => { if (event.sender === window.webContents) android.phone.shown() })
   ipcMain.handle('api', async (event, method: keyof Api, args: unknown[]) => {
     if (!(event.sender === window.webContents || windows!.owns(event.sender.id)) || event.senderFrame !== event.sender.mainFrame || !known(method)) return { ok: false, error: 'Not allowed' }
     try {

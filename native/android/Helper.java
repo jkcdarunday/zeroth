@@ -5,9 +5,11 @@ import android.app.UiAutomation;
 import android.graphics.Bitmap;
 import android.graphics.Point;
 import android.graphics.Rect;
+import android.os.Binder;
 import android.os.Bundle;
 import android.os.HandlerThread;
 import android.os.Looper;
+import android.os.Parcel;
 import android.os.SystemClock;
 import android.util.Base64;
 import android.view.InputDevice;
@@ -20,6 +22,7 @@ import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStreamReader;
 import java.io.PrintStream;
+import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -49,6 +52,8 @@ public final class Helper {
     AccessibilityServiceInfo info = ui.getServiceInfo();
     info.flags |= AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS | AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS;
     ui.setServiceInfo(info);
+    // Without it the phone is shown as video.
+    try { watchTurns(out); } catch (ReflectiveOperationException e) { System.err.println(e.getCause() == null ? e : e.getCause()); }
     out.println("{\"ready\":true}");
     out.flush();
     BufferedReader in = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
@@ -63,11 +68,27 @@ public final class Helper {
         while (e instanceof java.lang.reflect.InvocationTargetException && e.getCause() != null) e = e.getCause();
         answer.put("error", String.valueOf(e.getMessage() == null ? e : e.getMessage()));
       }
-      out.println(answer);
-      out.flush();
+      synchronized (out) { out.println(answer); out.flush(); }
     }
     System.exit(0);
   }
+
+  /** Says how far Android has turned its screen, now and whenever that changes. */
+  private static void watchTurns(PrintStream out) throws ReflectiveOperationException {
+    Class<?> watcher = Class.forName("android.view.IRotationWatcher");
+    Binder ear = new Binder() {
+      @Override protected boolean onTransact(int code, Parcel data, Parcel reply, int flags) throws android.os.RemoteException {
+        if (code != FIRST_CALL_TRANSACTION) return super.onTransact(code, data, reply, flags);
+        data.enforceInterface("android.view.IRotationWatcher");
+        turned(out, data.readInt());
+        return true;
+      }
+    };
+    Object told = Proxy.newProxyInstance(watcher.getClassLoader(), new Class<?>[] {watcher}, (self, method, args) -> method.getName().equals("asBinder") ? ear : null);
+    Object windows = Class.forName("android.view.IWindowManager$Stub").getMethod("asInterface", android.os.IBinder.class).invoke(null, Class.forName("android.os.ServiceManager").getMethod("getService", String.class).invoke(null, "window"));
+    turned(out, (int) Class.forName("android.view.IWindowManager").getMethod("watchRotation", watcher, int.class).invoke(windows, told, 0));
+  }
+  private static void turned(PrintStream out, int quarters) { synchronized (out) { out.println("{\"turned\":" + quarters + "}"); out.flush(); } }
 
   private static void act(JSONObject q, JSONObject a) throws Exception {
     String what = q.getString("do");

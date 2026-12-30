@@ -50,7 +50,7 @@ export interface AndroidSettings {
   /** Slow is about 80 KB a second as measured, worst about 40. */
   network: 'full' | 'slow' | 'worst' | 'off'
   animations: boolean
-  /** The live picture in the side panel. */
+  /** The live picture in the side panel. Above 60, Android also draws that often. */
   fps: number; video: 'low' | 'normal' | 'high'
   /** More arguments for the emulator. */
   args: string
@@ -58,4 +58,4 @@ export interface AndroidSettings {
 /** Where the agent touches, as shares of the screen. */
 export interface AndroidHand { x: number; y: number; to?: { x: number; y: number } }
 /** A piece of the picture, as H.264. */
-export interface AndroidFrame { /** Not a picture but sound: 48,000 pairs of 16 bit each second. */ sound?: boolean; config?: boolean; key?: boolean; at: number; data: Uint8Array }
+export interface AndroidFrame { /** Not a picture but sound: 48,000 pairs of 16 bit each second. */ sound?: boolean; config?: boolean; key?: boolean; /** Not compressed: four bytes for each point, and the quarter turns that Android has given its screen since. No size means that the screen is off. */ raw?: { width: number; height: number; turned: number }; at: number; data: Uint8Array }

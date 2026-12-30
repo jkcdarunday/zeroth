@@ -60,7 +60,7 @@ function ForArm({ wants: { file, system }, onError }: { wants: NonNullable<Andro
   )
 }
 
-/** The picture comes as video, which the window decodes itself. */
+/** The picture comes straight from the emulator, or as video, which the window decodes itself. */
 function Screen({ hand, settings, microphone, onSettings, onTerminal, app, outdated, installing, wants, onMark, onError }: { installing?: string; wants?: AndroidState['wants']; hand?: AndroidHand; settings: AndroidSettings; /** The device from the voice settings. */ microphone: string; onSettings(patch: Partial<AndroidSettings>): void; onTerminal(): void; app?: string; outdated?: boolean; onMark(image: ImageData): void; onError(e: unknown): void }) {
   const canvas = useRef<HTMLCanvasElement>(null), pressed = useRef(false), moved = useRef(0), [size, setSize] = useState<{ w: number; h: number }>(), [busy, setBusy] = useState<string>()
   useEffect(() => {
@@ -79,9 +79,21 @@ function Screen({ hand, settings, microphone, onSettings, onTerminal, app, outda
       d.configure({ codec, optimizeForLatency: true })
       return d
     }
+    /** As it lies on the panel. Android turns what it draws there, so it is turned back. */
+    const draw = ({ raw, data, at }: AndroidFrame) => {
+      const c = canvas.current
+      if (!c || !raw || !live) return
+      const g = c.getContext('2d')!, { width, height, turned } = raw
+      if (!width) { g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height); return }
+      const across = turned % 2 === 1, w = across ? height : width, h = across ? width : height
+      if (c.width !== w || c.height !== h) { c.width = w; c.height = h; setSize({ w, h }) }
+      const f = new VideoFrame(data as Uint8Array<ArrayBuffer>, { format: 'RGBX', codedWidth: width, codedHeight: height, timestamp: at })
+      g.setTransform(1, 0, 0, 1, w / 2, h / 2); g.rotate(-turned * Math.PI / 2); g.drawImage(f, -width / 2, -height / 2); g.resetTransform(); f.close()
+    }
     const play = speaker()
     const off = bridge.onFrame?.((f: AndroidFrame) => {
       if (f.sound) return play(f.data)
+      if (f.raw) return draw(f)
       if (f.config) { config = f.data; if (decoder?.state === 'configured') decoder.close(); decoder = open(codecOf(f.data)); return }
       if (!decoder || decoder.state !== 'configured') return
       // The first picture has to come with the description of the video.

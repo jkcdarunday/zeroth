@@ -6,6 +6,8 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 
 - Fixed: a newly made phone sometimes hung after its first start, and every tap or key took ten seconds.
 - The live picture of the phone runs at up to 60 fps, no longer 30. If you have changed any setting before, choose it under Settings, Android, Live picture.
+- That picture comes straight from the emulator, no longer as compressed video: sharper, and with less work for the processor.
+- 120 and 144 fps can be chosen for it, for fast screens and a phone drawn by the graphics card.
 
 ## 0.0.3 (2026-12-29)
 

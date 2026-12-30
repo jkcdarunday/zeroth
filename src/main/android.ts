@@ -48,7 +48,7 @@ export function openAndroid(d: Deps) {
       if (!on || !phone.on) return
       const ends: (() => void)[] = [], stop = () => { for (const end of ends.splice(0)) end(); if (stopVideo === stop) stopVideo = undefined }
       stopVideo = stop
-      try { ends.push(await phone.watch(d.frame, stop)) } catch (e) { stop(); throw e }
+      try { ends.push(await phone.show(d.frame, stop)) } catch (e) { stop(); throw e }
       // It can be closed again before the first picture came.
       if (!wanted || stopVideo !== stop) return stop()
       // Without sound the phone can still be seen.

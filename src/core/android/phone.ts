@@ -1,4 +1,5 @@
 import { type Mouth, openMouth } from './mouth'
+import { type Pictures, openPictures } from './pictures'
 import { type ChildProcess, execFile, spawn } from 'node:child_process'
 import { randomInt } from 'node:crypto'
 import { existsSync } from 'node:fs'
@@ -30,7 +31,10 @@ type Answer = Record<string, unknown> & { id?: number; error?: string }
 
 /** What only a new start brings. The rest applies at once. */
 const FIRM = ['system', 'sdk', 'screen', 'width', 'height', 'density', 'memory', 'cores', 'graphics', 'camera', 'args'] as const
-const firm = (s: AndroidSettings) => JSON.stringify(FIRM.map((k) => (['width', 'height', 'density'].includes(k) && s.screen !== 'own' ? 0 : s[k])))
+const firm = (s: AndroidSettings) => JSON.stringify([...FIRM.map((k) => (['width', 'height', 'density'].includes(k) && s.screen !== 'own' ? 0 : s[k])), hertz(s)])
+/** How often Android draws its screen. A slower picture leaves that alone, as apps would feel slow. */
+const hertz = (s: AndroidSettings) => Math.max(60, Math.min(240, Math.round(s.fps)))
+const LONGEST = { low: 960, normal: 1600, high: 0 }
 /** Arguments that would take the phone out of our hands. `-grpc` without a key would also open it to the whole network. */
 const OURS = /^-{1,2}(avd|ports?|grpc.*|no-window|sysdir|system|data|datadir|adb-path|wipe-data)$/
 export function moreArgs(text: string): string[] {
@@ -174,7 +178,7 @@ export class Phone {
     if (!kit) throw new Error('Android is not set up yet. The user can do that in the side panel, under Android.')
     this.set({ phase: 'starting', error: undefined })
     const devices = path.join(this.d.folder, 'devices'), s = this.d.settings(), more = moreArgs(s.args), name = await this.nameOf(kit, devices)
-    this.began = firm(s); this.applied = {}; this.front = undefined; this.names.clear(); this.set({ outdated: false })
+    this.began = firm(s); this.applied = {}; this.front = undefined; this.names.clear(); this.turned = undefined; this.set({ outdated: false })
     await this.describe(kit, devices, name, s)
     this.port = await pairOfPorts(); const adbPort = await onePort(); this.control = await onePort()
     for (const p of [this.port, this.port + 1, this.control, adbPort]) ownPorts.add(p)
@@ -187,8 +191,11 @@ export class Phone {
     // The saved state brings its disk along. After a crash that is an old one, and what was done since would be gone.
     const open = (this.open = path.join(devices, `${name}.avd`, 'not-put-away')), broken = existsSync(open)
     await writeFile(open, '')
+    // It also brings the speed of the screen along that it was saved with.
+    const speed = path.join(devices, `${name}.avd`, 'screen-hertz'), sameSpeed = Number(await readFile(speed, 'utf8').catch(() => '60')) === hertz(s)
+    await writeFile(speed, String(hertz(s)))
     const graphics = { auto: 'auto', host: 'host', software: 'swiftshader_indirect' }[s.graphics]
-    const machine = (this.machine = this.d.run(kit.emulator, ['-avd', name, '-port', String(this.port), '-no-window', '-no-audio', '-grpc', String(this.control), '-grpc-use-token', ...(s.resume && !broken ? [] : ['-no-snapshot-load']), '-no-boot-anim', '-no-metrics', '-gpu', graphics, ...more], { ...this.env, ...(await this.apart()) }))
+    const machine = (this.machine = this.d.run(kit.emulator, ['-avd', name, '-port', String(this.port), '-no-window', '-no-audio', '-grpc', String(this.control), '-grpc-use-token', ...(s.resume && !broken && sameSpeed ? [] : ['-no-snapshot-load']), '-no-boot-anim', '-no-metrics', '-gpu', graphics, ...(hertz(s) > 60 ? ['-vsync-rate', String(hertz(s))] : []), ...more], { ...this.env, ...(await this.apart()) }))
     void machine.ended.then(() => { if (this.machine === machine) { void this.end(); this.set({ phase: 'off', ...(this.state.phase !== 'stopping' && { error: `Android ended. ${tail(machine.log())}` }) }) } })
     const until = Date.now() + 240_000
     for (;;) {
@@ -358,6 +365,7 @@ export class Phone {
       createInterface(child.stdout).on('line', (l) => {
         let a: Answer & { ready?: boolean }
         try { a = JSON.parse(l) as Answer } catch { return }
+        if (typeof a.turned === 'number') { this.turned = a.turned; return }
         if (a.ready) { clearTimeout(late); return ok() }
         waiting.get(a.id!)?.(a); waiting.delete(a.id!)
       })
@@ -475,10 +483,31 @@ export class Phone {
     return all.map(([app, start]) => ({ app, name: this.names.get(app) ?? app, start }))
   }
 
-  /** The picture as it changes. Ends with the returned function, or when Android does. */
+  /** Quarter turns that Android has given its screen, when it tells. */
+  private turned?: number
+  private pictures?: Pictures
+  /** The window has drawn a picture, and can take another. */
+  shown = () => this.pictures?.shown()
+  /** The picture as it changes, for a window on this computer. Ends with the returned function, or when Android does. */
+  async show(frame: (f: AndroidFrame) => void, ended: () => void): Promise<() => void> {
+    if (!this.on) throw new Error('Android is not running.')
+    const s = this.d.settings()
+    let over = false, film: (() => void) | undefined
+    const stop = () => { if (over) return; over = true; if (this.pictures === own) this.pictures = undefined; own?.close(); film?.(); ended() }
+    // Emulators that cannot hand out pictures, or stop doing it, still have the video.
+    const other = async () => { const end = await this.watch(frame, stop); if (over) end(); else film = end }
+    let own: Pictures | undefined, begun = false
+    try {
+      if (this.turned === undefined) throw new Error('Nothing is known of turns.')
+      own = await openPictures(this.control, this.notes(), { side: LONGEST[s.video], rate: s.fps < 60 ? s.fps : 0 }, (p) => frame({ at: Math.round(performance.now() * 1000), data: p.data, raw: { width: p.width, height: p.height, turned: this.turned ?? 0 } }), () => { if (!begun) return; this.watching--; if (!over && this.on) void other().catch(stop); else stop() })
+      begun = true; this.watching++; this.pictures = own
+    } catch (e) { console.warn('Android is shown as compressed video:', (e as Error).message); await other() }
+    return stop
+  }
+  /** The same as compressed video, or the sound. */
   async watch(frame: (f: AndroidFrame) => void, ended: () => void, sound = false): Promise<() => void> {
     if (!this.on) throw new Error('Android is not running.')
-    const s = this.d.settings(), video = sound ? 'video=false audio=true audio_codec=raw' : `audio=false video_bit_rate=${{ low: 2, normal: 6, high: 16 }[s.video]}000000 max_fps=${Math.round(s.fps)} max_size=${{ low: 960, normal: 1600, high: 0 }[s.video]}`
+    const s = this.d.settings(), video = sound ? 'video=false audio=true audio_codec=raw' : `audio=false video_bit_rate=${{ low: 2, normal: 6, high: 16 }[s.video]}000000 max_fps=${Math.round(s.fps)} max_size=${LONGEST[s.video]}`
     const id = randomInt(1, 0x7fffffff).toString(16).padStart(8, '0'), port = await onePort()
     ownPorts.add(port); this.watching++
     await this.adb(['forward', `tcp:${port}`, `localabstract:scrcpy_${id}`])
