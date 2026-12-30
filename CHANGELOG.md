@@ -13,6 +13,7 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 - Fixed: the companion on the desktop changes as soon as another one is chosen, and comes back with a click on it in the settings after it was closed.
 - Buttons light up under the pointer everywhere. In the settings they did not react at all.
 - Fixed: the shortcuts to quit, for full screen and for the size of the text did nothing in the settings.
+- Fixed: in the settings, the empty space beside a name belonged to its switch or button, so a click there changed it.
 
 ## 0.0.3 (2026-12-29)
 
