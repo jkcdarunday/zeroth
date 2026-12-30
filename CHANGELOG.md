@@ -12,6 +12,7 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 - 120 and 144 fps can be chosen for it, for fast screens and a phone drawn by the graphics card.
 - Fixed: the companion on the desktop changes as soon as another one is chosen, and comes back with a click on it in the settings after it was closed.
 - Buttons light up under the pointer everywhere. In the settings they did not react at all.
+- Fixed: the shortcuts to quit, for full screen and for the size of the text did nothing in the settings.
 
 ## 0.0.3 (2026-12-29)
 

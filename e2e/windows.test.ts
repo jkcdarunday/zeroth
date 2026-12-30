@@ -77,6 +77,16 @@ const send = (tray as any).send.bind(tray)
   expect(await call('getState')).toMatchObject({ value: { settings: { keepRunning: true, trayTold: true } } })
 })
 
+it('quits with the keys from the settings, but not while keys are recorded', async () => {
+  a = await launch(model.settings())
+  const { page } = a, gone = new Promise<void>((ok) => a.app.once('close', () => ok()))
+  await openSettings(page, 'Quick chat and pets')
+  const field = page.getByPlaceholder('Press keys').last()
+  await field.press('Control+q'); await expect.poll(() => field.inputValue()).toBe('Ctrl+Q'); await field.press('Backspace')
+  await page.getByRole('heading', { name: 'Companion' }).click(); await page.keyboard.press('Control+n'); await page.waitForTimeout(300); await page.locator('.settings').waitFor()
+  await page.keyboard.press('Control+q').catch(() => {}); await gone
+})
+
 it('quits when the window is closed and there is no tray', async () => {
   a = await launch(model.settings())
   const gone = new Promise((r) => a.app.process().once('exit', r))

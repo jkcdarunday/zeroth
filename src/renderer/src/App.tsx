@@ -61,7 +61,7 @@ import { draftOf, hasDraft, keepDraft } from './drafts'
 import { SecondThread } from './SecondThread'
 import { TopBar } from './TopBar'
 import { Trust } from './Trust'
-import { SHORTCUTS, type ShortcutId, actionFor, comboOf, keysOf } from './shortcuts'
+import { ANYWHERE, SHORTCUTS, type ShortcutId, actionFor, comboOf, keysOf } from './shortcuts'
 import { applyEvent } from './threadState'
 import { Approvals, FILE, Markdown, Timeline } from './Timeline'
 
@@ -546,9 +546,10 @@ export function App() {
   useEffect(() => { const put = (e: Event) => composer.current?.insert((e as CustomEvent<string>).detail); window.addEventListener('insert-text', put); return () => window.removeEventListener('insert-text', put) }, [])
   const onKey = useRef((_: KeyboardEvent) => {})
   onKey.current = (e) => {
-    const combo = !settingsOpen && comboOf(e)
+    // A field that records keys has taken them.
+    const combo = !e.defaultPrevented && comboOf(e)
     const action = combo && actionFor(combo, own)
-    if (!action || (setup && !['larger', 'smaller', 'sameSize', 'fullscreen', 'quit'].includes(action))) return
+    if (!action || ((setup || settingsOpen) && !ANYWHERE.includes(action))) return
     // While typing, these belong to the text.
     if ((action === 'undo' || action === 'redo') && (e.target as Element).closest?.('input, textarea, [contenteditable], .term')) return
     e.preventDefault()

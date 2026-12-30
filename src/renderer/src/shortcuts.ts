@@ -33,6 +33,8 @@ export const SHORTCUTS = {
 } as const satisfies Record<string, readonly [string, string, string, (typeof GROUPS)[number]]>
 export type ShortcutId = keyof typeof SHORTCUTS
 const IDS = Object.keys(SHORTCUTS) as ShortcutId[]
+/** What also works in the settings and on the welcome page. The rest would act on what is hidden behind them. */
+export const ANYWHERE: ShortcutId[] = ['larger', 'smaller', 'sameSize', 'fullscreen', 'quit']
 
 /** All keys of an action; the user's own replace the usual ones as a whole. */
 export const combosOf = (id: ShortcutId, own: Record<string, string>): string[] => (own[id] ?? SHORTCUTS[id][1]).split(' ').filter(Boolean)
