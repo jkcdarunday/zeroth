@@ -602,7 +602,7 @@ async function main() {
   const run = async (method: keyof Api, args: unknown[]) => {
     const value = await call(method, args)
     if (method === 'getState') return { ...(value as AppState), editors: editors.list() }
-    if (method === 'saveSettings') { nativeTheme.themeSource = engine.settings.theme; void android.phone.changed().catch(() => {}); for (const b of browsers.values()) b.refit(); await viaProxy(); await addons.apply(); await control.apply(); const taken = windows!.apply(); if (taken.length) throw new Error(`Saved, but another program already uses ${taken.join(' and ')}.`) }
+    if (method === 'saveSettings') { windows!.send('event', { type: 'settings', settings: engine.settings }); nativeTheme.themeSource = engine.settings.theme; void android.phone.changed().catch(() => {}); for (const b of browsers.values()) b.refit(); await viaProxy(); await addons.apply(); await control.apply(); const taken = windows!.apply(); if (taken.length) throw new Error(`Saved, but another program already uses ${taken.join(' and ')}.`) }
     return value
   }
   const setDevices = async (devices: Settings['devices']) => {

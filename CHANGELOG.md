@@ -10,6 +10,7 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 - The live picture of the phone runs at up to 60 fps, no longer 30. If you have changed any setting before, choose it under Settings, Android, Live picture.
 - That picture comes straight from the emulator, no longer as compressed video: sharper, and with less work for the processor.
 - 120 and 144 fps can be chosen for it, for fast screens and a phone drawn by the graphics card.
+- Fixed: the companion on the desktop changes as soon as another one is chosen, and comes back with a click on it in the settings after it was closed.
 
 ## 0.0.3 (2026-12-29)
 

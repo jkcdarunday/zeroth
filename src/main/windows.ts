@@ -31,6 +31,8 @@ export interface WindowDeps {
 export class Windows {
   private threads = new Map<string, BrowserWindow>()
   private quick?: BrowserWindow
+  /** The companion of the last time the settings were taken over. */
+  private pet: Settings['pet'] = ''
   private tray?: Tray
   private keys: string[] = []
   leaving = false
@@ -70,6 +72,7 @@ export class Windows {
     if (!this.quick || this.quick.isDestroyed()) {
       const { workArea: a } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()), width = 420, height = 132, kept = this.deps.settings().quickAt, at = kept && screen.getAllDisplays().some(({ workArea: d }) => kept.x > d.x - width / 2 && kept.x < d.x + d.width - 60 && kept.y > d.y - 20 && kept.y < d.y + d.height - 60) ? kept : { x: a.x + a.width - width - 24, y: a.y + a.height - height - 24 }
       this.quick = this.open('quick', { width, height, ...at, frame: false, transparent: true, backgroundColor: '#00000000', resizable: false, skipTaskbar: true, alwaysOnTop: true, show: false, hasShadow: false })
+      this.quick.on('closed', () => { this.quick = undefined })
       let later: ReturnType<typeof setTimeout>
       this.quick.on('moved', () => { clearTimeout(later); later = setTimeout(() => { if (!this.quick || this.quick.isDestroyed()) return; const b = this.quick.getBounds(); this.deps.keepQuick({ x: b.x, y: b.y + b.height - 132 }) }, 500) })
       this.quick.once('ready-to-show', () => this.quick?.show())
@@ -118,7 +121,9 @@ export class Windows {
       this.tray.setToolTip(NAME)
       this.tray.on('click', () => this.showMain())
     } else if (!s.keepRunning) { this.tray?.destroy(); this.tray = undefined }
-    if (s.pet && !this.quick) this.toggleQuick()
+    // Closed, it is only hidden. Choosing one brings it back.
+    if (s.pet && s.pet !== this.pet) { if (!this.quick) this.toggleQuick(); else if (!this.quick.isVisible()) this.quick.showInactive() }
+    this.pet = s.pet
     // Otherwise Chromium fetches its word lists from Google without being asked.
     this.deps.main.webContents.session.setSpellCheckerEnabled(!!s.appearance.spell)
     this.menu()

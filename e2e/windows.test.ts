@@ -6,7 +6,7 @@ import path from 'node:path'
 import type { Page } from 'playwright-core'
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, onTestFinished } from 'vitest'
 import { FakeModel } from './fake-model'
-import { type App, launch, newThread, send, snap, startDisplay, stopDisplay, waitIdle, openPane } from './harness'
+import { type App, closeSettings, launch, newThread, openSettings, send, snap, startDisplay, stopDisplay, waitIdle, openPane } from './harness'
 
 let a: App, model: FakeModel
 beforeAll(startDisplay)
@@ -46,6 +46,13 @@ it('shows a thread in a window of its own, and chats from the small one', async 
   snap('quick-chat')
   await quick.getByLabel('Hide').click()
   await expect.poll(() => a.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('#quick'))!.isVisible())).toBe(false)
+  // Choosing another one brings it back, and changes the one that is open. Closed, a click on the same one is enough.
+  const seen = () => a.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('#quick'))!.isVisible())
+  await openSettings(page, 'Quick chat and pets')
+  await page.getByRole('radio', { name: 'Cat' }).click(); await quick.locator('.pet.cat').waitFor(); await expect.poll(seen).toBe(true)
+  await page.getByRole('radio', { name: 'Ghost' }).click(); await quick.locator('.pet.ghost').waitFor(); expect(await seen()).toBe(true)
+  await quick.getByLabel('Hide').click(); await expect.poll(seen).toBe(false)
+  await page.getByRole('radio', { name: 'Ghost' }).click(); await expect.poll(seen).toBe(true); await closeSettings(page)
   await alone.getByLabel('Open in the main window').click()
   await expect.poll(() => a.app.windows().length).toBe(2)
 })
