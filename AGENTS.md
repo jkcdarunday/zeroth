@@ -29,7 +29,7 @@ npm run manifests                           # Homebrew cask, winget, PKGBUILD an
 docker compose exec desktop sh scripts/jetbrains.sh # the plugin for JetBrains IDEs, after a build
 node scripts/rename.mjs "New Name" --dry       # what giving the app another name would change; without --dry it does it
 scripts/repos.sh FROM TO                    # repositories for pacman, apt and dnf from the packages of a release; needs the signing key
-scripts/icons.sh                            # every size of the icon, after a change to build/icon.svg or icon-small.svg
+scripts/icons.sh                            # every size of the icon, after a change to build/icon.svg, icon-small.svg or icon-tray.svg
 node scripts/version.mjs patch              # the version everywhere, see docs/RELEASING.md; `check` compares the files
 scripts/demo.sh [agent] [phone]             # records the README's GIFs again; with LIVE_LLAMA a real model does the work, as in those there now
 scripts/android-helper.sh                   # the helper inside the Android phone; ANDROID_JAR and D8 name the tools

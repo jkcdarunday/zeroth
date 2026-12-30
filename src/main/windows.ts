@@ -117,7 +117,10 @@ export class Windows {
       if (ok) this.keys.push(name); else taken.push(key)
     }
     if (s.keepRunning && !this.tray) {
-      this.tray = new Tray(nativeImage.createFromPath(icon).resize({ width: process.platform === 'darwin' ? 18 : 22, quality: 'best' }))
+      const image = nativeImage.createFromPath(icon), size = process.platform === 'darwin' ? 18 : 22, fit = image.resize({ width: size, quality: 'best' })
+      // Screens with small pixels show the larger one.
+      fit.addRepresentation({ scaleFactor: 2, dataURL: image.resize({ width: size * 2, quality: 'best' }).toDataURL() })
+      this.tray = new Tray(fit)
       this.tray.setToolTip(NAME)
       this.tray.on('click', () => this.showMain())
     } else if (!s.keepRunning) { this.tray?.destroy(); this.tray = undefined }
