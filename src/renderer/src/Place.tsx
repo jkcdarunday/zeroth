@@ -1,7 +1,9 @@
 import { type ReactNode, useEffect, useRef } from 'react'
+import { useGiveBack } from './focus'
 
 /** A page of its own next to the sidebar, in the place of the thread: library, scheduled tasks and so on. */
 export function Place({ label, className = '', onClose, children }: { label: string; className?: string; onClose(): void; children: ReactNode }) {
+  useGiveBack()
   const box = useRef<HTMLDivElement>(null)
   // Without the focus, Escape would not reach it.
   useEffect(() => { if (!box.current!.contains(document.activeElement)) box.current!.focus() }, [])

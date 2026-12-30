@@ -19,6 +19,7 @@ import { Archive, Copies, Storage } from './SettingsData'
 import { Computer, PluginPages } from './SettingsTools'
 import { FIND, GROUPS, PAGES, type Page } from './settingsIndex'
 import { check } from './checkSettings'
+import { useGiveBack } from './focus'
 
 const ALL = Object.keys(PAGES) as Page[]
 /** The entry on the left that a page belongs to. */
@@ -56,6 +57,7 @@ export function Settings({ state, models, threadId, project, page: first, onOpen
   }
   useEffect(() => () => void flush(), [flush])
 
+  useGiveBack()
   const [query, setQuery] = useState('')
   const [jump, setJump] = useState<{ to: string }>()
   const body = useRef<HTMLDivElement>(null), frame = useRef<HTMLDivElement>(null)
@@ -81,6 +83,8 @@ export function Settings({ state, models, threadId, project, page: first, onOpen
     <div ref={frame} tabIndex={-1} className="settings" role="dialog" aria-label="Settings" onKeyDown={(e) => {
       if (e.key !== 'Escape') return
       const at = document.activeElement
+      // An open list closes by itself.
+      if (at?.closest('select')?.matches(':open')) return
       // The first press leaves the field, which also saves what was typed.
       if (at instanceof HTMLElement && at.matches('input, textarea, select')) { at.blur(); frame.current?.focus() } else onClose()
     }}>

@@ -2,6 +2,7 @@ import { Check, ChevronDown, ChevronRight, Search } from 'lucide-react'
 import { type KeyboardEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { Button } from './Button'
+import { useGiveBack } from './focus'
 
 export interface MenuItem {
   label: string; icon?: ReactNode; note?: string; /** A shortcut that works everywhere. */ keys?: string; /** A letter that picks it while the menu is open. */ letter?: string
@@ -28,6 +29,7 @@ export function Menu({ items, at, label, search, above, onClose, onBack }: { ite
   const [index, setIndex] = useState(search ? 0 : -1), [open, setOpen] = useState<number>()
   const box = useRef<HTMLDivElement>(null), [place, setPlace] = useState<{ left: number; top: number }>()
   const back = useRef(document.activeElement)
+  useGiveBack()
   useLayoutEffect(() => {
     const el = box.current!, w = el.offsetWidth, h = el.offsetHeight, a = at instanceof Element ? at.getBoundingClientRect() : new DOMRect(at.x, at.y, 0, 0)
     const sub = !!onBack

@@ -64,6 +64,7 @@ import { Trust } from './Trust'
 import { ANYWHERE, SHORTCUTS, type ShortcutId, actionFor, comboOf, keysOf } from './shortcuts'
 import { applyEvent } from './threadState'
 import { Approvals, FILE, Markdown, Timeline } from './Timeline'
+import { toBox, typedOutside } from './focus'
 
 export type ModelsByProvider = Record<string, { models: ModelInfo[]; error?: string }>
 
@@ -177,7 +178,15 @@ export function App() {
   const [openTabs, setOpenTabs] = useState<string[]>(() => saved('tabs', []))
   useEffect(() => { localStorage.setItem('tabs', JSON.stringify(openTabs)) }, [openTabs])
   const [sidebar, setSidebar] = useState(() => saved('sidebar', true))
-  useEffect(() => { localStorage.setItem('sidebar', JSON.stringify(sidebar)) }, [sidebar])
+  // In a narrow window it would lie over the thread, so there it is only open while it is used.
+  const thin = useRef(false)
+  useEffect(() => { if (!thin.current) localStorage.setItem('sidebar', JSON.stringify(sidebar)) }, [sidebar])
+  useEffect(() => {
+    if (isRemote) return
+    const small = window.matchMedia('(max-width: 860px)'), fit = () => { if (small.matches === thin.current) return; thin.current = small.matches; setSidebar(small.matches ? false : saved('sidebar', true)) }
+    fit(); small.addEventListener('change', fit)
+    return () => small.removeEventListener('change', fit)
+  }, [])
   /** Threads in the order they were looked at, for Back and Forward. */
   const [trail, setTrail] = useState<{ ids: string[]; at: number }>({ ids: [], at: -1 })
 
@@ -548,6 +557,7 @@ export function App() {
   onKey.current = (e) => {
     // A field that records keys has taken them.
     const combo = !e.defaultPrevented && comboOf(e)
+    if (!combo) typedOutside(e)
     const action = combo && actionFor(combo, own)
     if (!action || ((setup || settingsOpen) && !ANYWHERE.includes(action))) return
     // While typing, these belong to the text.
@@ -692,7 +702,7 @@ export function App() {
         renaming={renaming} onRenamed={() => setRenaming(undefined)} onSettings={() => openSettings()} onSearch={() => setPalette('all')}
         here={shelf ? 'library' : scheduled ? 'scheduled' : pulls ? 'pulls' : place}
         onGo={(to) => (leave(), { plugins: () => openSettings('plugins'), scheduled: () => setScheduled(true), pulls: () => setPulls(true), help: () => setHelp(true), library: () => setShelf(true), security: () => setPlace('security'), models: () => { setModelsAt(undefined); setPlace('models') }, dots: () => setPlace('dots'), space: () => setPlace('space'), sites: () => setPlace('sites'), keys: () => openSettings('shortcuts'), quick: () => void api.quickChat().catch(fail) })[to]()} />}
-      <div className="stage">{!isRemote && places}<div className="stage-row">
+      <div className="stage" onPointerDown={narrow}>{!isRemote && places}<div className="stage-row">
 
       {thread ? (
         <main className={`chat ${beginning ? 'fresh' : ''}`} data-status={run.status}>
@@ -700,7 +710,7 @@ export function App() {
             {isRemote && <Button className="back" onClick={() => { current.current = undefined; setThread(undefined) }}>‹ Threads</Button>}
             {parent && <Button onClick={() => void openThread(parent.id).catch(fail)}>‹ Back to {parent.title.slice(0, 30)}</Button>}
             <div className="heading">
-              {renaming === 'head' ? <input autoFocus aria-label="Name of this thread" defaultValue={thread.title} onFocus={(e) => e.target.select()} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { e.currentTarget.value = ''; e.currentTarget.blur() } }} onBlur={(e) => { setRenaming(undefined); const title = e.target.value.trim(); if (title) patch({ title }) }} />
+              {renaming === 'head' ? <input autoFocus aria-label="Name of this thread" defaultValue={thread.title} onFocus={(e) => e.target.select()} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { e.currentTarget.value = ''; e.currentTarget.blur() } }} onBlur={(e) => { setRenaming(undefined); const title = e.target.value.trim(); if (title) patch({ title }); setTimeout(() => { if (document.activeElement === document.body) toBox() }) }} />
                 : !beginning && meta && <MenuButton arrow className="title-button" label="Actions for this thread" title={`${thread.title}\n${thread.workspace}`} items={() => threadMenu(meta, { ...doings, rename: () => setRenaming('head') })}><strong translate="no">{thread.title}</strong></MenuButton>}
               {thread.worktree && <span className="tag"><GitBranch />separate copy</span>}{contained && <ContainerTag thread={thread} image={contained} busy={run.status !== 'idle'} onVisit={visit} onError={fail} onTerminal={(outside) => void api.terminalStart(thread.id, undefined, outside).then((t) => show('terminal', t.id), fail)} onSettings={() => doings.configure(thread.project)} />}{thread.temporary && <span className="tag" title="It is never written to disk, and gone when Zeroth ends">temporary</span>}{thread.webOnly && <span className="tag" title={WEB_ONLY}><Globe />web only</span>}
             </div>

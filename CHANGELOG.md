@@ -22,6 +22,11 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 - Narrow windows: the buttons of the changes no longer lie on each other, side chats fit into the side panel, and in the settings a control that leaves no room for its description goes below it.
 - The light look: the lists for `/` and `@` are as light as other menus, and the colours of terminals can be read. Terminals also follow when the look is changed.
 - Buttons that are only a picture say what they do when the pointer rests on them.
+- After the command palette, the help, the settings, a search or a new name, the keyboard is back in the message box. Before, it belonged to nothing, so typing did nothing and Escape did not leave the settings. Typing after a click into the list or the thread writes a message as well.
+- A thread is still where you were reading when you come back to it, and an arrow leads to its end.
+- Tables with many columns can be scrolled sideways, instead of breaking every word.
+- The sidebar steps aside when the window gets narrow, and closes with a click beside it.
+- Fixed: Escape in an open list of the settings closed the settings as well.
 - "What's new" in the help shows this list. It was out of date.
 - The storage page counts fetched programs on their own instead of as "Other".
 

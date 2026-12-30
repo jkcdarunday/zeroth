@@ -3,6 +3,7 @@ import changelog from '../../../CHANGELOG.md?raw'
 import { api } from './api'
 import { Button } from './Button'
 import { Markdown } from './Timeline'
+import { useGiveBack } from './focus'
 
 /** From the changelog itself, so that nobody has to keep a second list: the newest version, and the one before. */
 const NEWS = changelog.split(/^## /m).slice(1).map((part) => { const end = part.indexOf('\n'); return { name: part.slice(0, end).trim(), text: part.slice(end).trim() } }).filter((n) => n.text).slice(0, 2)
@@ -14,6 +15,7 @@ const ADVICE: [string, string][] = [
 ]
 
 export function Help({ onClose, onKeys, onError }: { onClose(): void; onKeys(): void; onError(e: unknown): void }) {
+  useGiveBack()
   const [page, setPage] = useState<'news' | 'trouble'>('news'), [report, setReport] = useState<string>(), [said, setSaid] = useState('')
   return (
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()} onKeyDown={(e) => e.key === 'Escape' && onClose()}>

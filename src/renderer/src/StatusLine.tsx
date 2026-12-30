@@ -55,7 +55,7 @@ export function StatusLine({ thread: t, run, window: limit, sample, onChange, on
   const shown: Record<StatusItem, ReactNode> = {
     // The folder of a chat has only a made-up name.
     project: !t.loose && <span translate="no" title={t.workspace}>{t.workspace.split(/[\\/]/).filter(Boolean).pop()}</span>,
-    branch: info.branch && <span translate="no" title={info.branch} className="with-icon"><GitBranch />{info.branch}</span>,
+    branch: info.branch && <span translate="no" title={info.branch} className="with-icon"><GitBranch /><span>{info.branch}</span></span>,
     changes: !!info.files && (onChanges ? <Button type="button" title="Show the changes" onClick={onChanges}>{changes}</Button> : <span>{changes}</span>),
     model: t.model && <span translate="no">{t.model.model}</span>,
     effort: t.effort !== 'default' && <span>{t.effort === 'none' ? 'no thinking' : `${t.effort} reasoning`}</span>,

@@ -81,6 +81,8 @@ export function Composer({ thread, editor, run, models, voice, talk, comments, h
     mentionsFor(mention.query, thread, around, skills).then((f) => { if (live) { setOffers(f); setIndex(0) } }, onError)
     return () => { live = false }
   }, [mention?.query, mention?.start, thread.id, skills])
+  // A draft goes on where it ended.
+  useEffect(() => { const el = input.current!; el.setSelectionRange(el.value.length, el.value.length) }, [])
   useImperativeHandle(handle, () => ({
     insert: (added) => { setText((t) => (t && !/\s$/.test(t) ? `${t} ${added}` : t + added)); input.current?.focus() },
     attach: (image, note) => { setImages((x) => [...x, image]); setText((t) => `${t ? `${t.trimEnd()}\n` : ''}${note}`); input.current?.focus() },

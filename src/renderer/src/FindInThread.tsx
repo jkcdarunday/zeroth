@@ -1,9 +1,11 @@
 import { X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from './Button'
+import { useGiveBack } from './focus'
 
 /** Marks every place where the text appears in the open thread, and steps through them. */
 export function FindInThread({ version, step, onClose }: { /** Changes with the thread. */ version: unknown; /** Counts presses of the shortcuts for the next and the previous one. */ step: { n: number; by: number }; onClose(): void }) {
+  useGiveBack()
   const [query, setQuery] = useState('')
   const [at, setAt] = useState(0)
   const [found, setFound] = useState<Range[]>([])

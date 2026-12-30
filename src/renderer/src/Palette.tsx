@@ -4,6 +4,7 @@ import type { TextHit } from '../../shared/api'
 import type { ThreadMeta } from '../../shared/types'
 import { api } from './api'
 import { Button } from './Button'
+import { useGiveBack } from './focus'
 
 export interface Command { label: string; hint?: string; keys?: string; icon?: ReactNode; /** Offered before anything is typed. */ quick?: boolean; run(): void }
 export type Filter = 'all' | 'threads' | 'actions' | 'files' | 'text'
@@ -27,6 +28,7 @@ export function Palette({ commands, threads, placeOf, threadId, recent, first = 
   commands: Command[]; threads: ThreadMeta[]; placeOf(t: ThreadMeta): string; /** Whose files are searched. */ threadId?: string; /** Files seen lately. */ recent: string[]; first?: Filter
   onThread(id: string): void; onFile(file: string, line?: number): void; onClose(): void
 }) {
+  useGiveBack()
   const [query, setQuery] = useState(''), [filter, setFilter] = useState(first), [index, setIndex] = useState(0)
   const [said, setSaid] = useState<{ id: string; excerpt?: string }[]>([]), [files, setFiles] = useState<string[]>([]), [lines, setLines] = useState<TextHit[]>([])
   const words = query.trim(), on = (f: Filter) => filter === 'all' || filter === f

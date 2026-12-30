@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight, Copy, Download, MessageSquare, X, ZoomIn, Zo
 import { type PointerEvent, useEffect, useRef, useState } from 'react'
 import type { ImageData } from '../../shared/types'
 import { api } from './api'
+import { useGiveBack } from './focus'
 
 export interface Picture { src: string; name: string; part?: ImageData['part'] }
 export const pictureOf = (i: ImageData, name = 'Picture'): Picture => ({ src: `data:${i.mime};base64,${i.base64}`, name, part: i.part })
@@ -29,6 +30,7 @@ export async function savePicture({ src, name, part }: Picture) {
 }
 
 export function Viewer({ pictures, at, onMark, onClose, onError }: { pictures: Picture[]; at: number; onMark(i: ImageData): void; onClose(): void; onError(e: unknown): void }) {
+  useGiveBack()
   const [index, setIndex] = useState(at), [zoom, setZoom] = useState(1), [by, setBy] = useState({ x: 0, y: 0 }), [said, setSaid] = useState('')
   const now = pictures[index]!, box = useRef<HTMLDivElement>(null), from = useRef<{ x: number; y: number }>(undefined)
   const go = (n: number) => { setIndex((index + n + pictures.length) % pictures.length); setZoom(1); setBy({ x: 0, y: 0 }) }

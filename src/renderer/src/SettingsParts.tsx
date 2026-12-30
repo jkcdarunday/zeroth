@@ -3,6 +3,7 @@ import type { Settings } from '../../shared/types'
 import { Button } from './Button'
 import { comboOf } from './shortcuts'
 import { isFull } from './places'
+import { useGiveBack } from './focus'
 
 export interface PageProps { draft: Settings; /** Applies at once. */ set(patch: Partial<Settings>): void }
 
@@ -77,6 +78,7 @@ export function FolderPick({ value, usual, onPick, onChange }: { value: string; 
 
 /** A window over the settings, for things with a list of their own. */
 export function Sheet({ title, note, wide, onClose, children, actions }: { title: string; note?: ReactNode; wide?: boolean; onClose(): void; children: ReactNode; actions?: ReactNode }) {
+  useGiveBack()
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => { if (!box.current!.contains(document.activeElement)) box.current!.focus() }, [])
   return (

@@ -1,7 +1,7 @@
 import DOMPurify from 'dompurify'
 import { Marked } from 'marked'
 import { math } from './math'
-import { Check, ChevronRight, CircleAlert, Copy, Ellipsis, FileText, GitFork, Globe, LoaderCircle, RotateCcw, Undo2 } from 'lucide-react'
+import { ArrowDown, Check, ChevronRight, CircleAlert, Copy, Ellipsis, FileText, GitFork, Globe, LoaderCircle, RotateCcw, Undo2 } from 'lucide-react'
 import { Fragment, type ReactNode, memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Ticking } from './time'
 import { cover } from '../../shared/secrets'
@@ -9,6 +9,7 @@ import type { ImageData, ApprovalDecision, ApprovalRequest, Message, RunStatus, 
 import { api } from './api'
 import { Diagram, PageBlock } from './Blocks'
 import { Button } from './Button'
+import { toBox } from './focus'
 import { escape, langName, langOf, paint, paintLines } from './code'
 import { Made, madeIn } from './Made'
 import { MenuButton } from './Menu'
@@ -28,6 +29,9 @@ const LABEL: Record<RunStatus, string> = {
   compacting: 'Condensing earlier messages', setup: 'Running the setup script', download: 'Downloading the model', loading: 'Loading the model',
 }
 
+/** Where the user was reading in threads that are not at their end, until Zeroth is closed. */
+const places = new Map<string, number>()
+
 export function Timeline({ thread, run, error, subagents, actions, onError, onOpenThread, onShowPlan, onShowChanges, onQuote, onMark }: {
   actions: AppActions
   subagents: Children; onShowPlan(): void; onShowChanges?(): void; onQuote(text: string): void; onMark?(image: ImageData): void
@@ -36,9 +40,12 @@ export function Timeline({ thread, run, error, subagents, actions, onError, onOp
   const box = useRef<HTMLDivElement>(null)
   const pinned = useRef(true)
   const lastTop = useRef(0)
+  const [away, setAway] = useState(false)
   useLayoutEffect(() => {
-    pinned.current = true
-    box.current!.scrollTop = box.current!.scrollHeight
+    const el = box.current!, place = places.get(thread.id)
+    pinned.current = place === undefined
+    el.scrollTop = lastTop.current = place ?? el.scrollHeight
+    setAway(place !== undefined)
   }, [thread.id])
   // Follows new text and late-loading images alike, unless the user scrolled up.
   useLayoutEffect(() => {
@@ -103,6 +110,7 @@ export function Timeline({ thread, run, error, subagents, actions, onError, onOp
         {marks.map((m) => <button key={m.id} aria-label={m.text.slice(0, 80)} onClick={() => box.current!.querySelector(`[data-message="${m.id}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' })}><span>{m.text.slice(0, 80)}</span></button>)}
       </nav>
     )}
+    {away && <button className="icon to-end" aria-label="Go to the end" title="Go to the end" onClick={() => { pinned.current = true; const el = box.current!; el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' }); toBox() }}><ArrowDown /></button>}
     <div className="timeline" ref={box} onMouseDown={() => setSelected(undefined)} onMouseUp={() => {
       const s = window.getSelection()
       const inside = s && !s.isCollapsed && [s.anchorNode, s.focusNode].every((n) => (n instanceof Element ? n : n?.parentElement)?.closest('.assistant'))
@@ -116,6 +124,8 @@ export function Timeline({ thread, run, error, subagents, actions, onError, onOp
       if (el.scrollTop < lastTop.current) pinned.current = false
       if (el.scrollHeight - el.scrollTop - el.clientHeight < 40) pinned.current = true
       lastTop.current = el.scrollTop
+      if (pinned.current) places.delete(thread.id); else places.set(thread.id, el.scrollTop)
+      setAway(!pinned.current && el.scrollHeight - el.scrollTop - el.clientHeight > el.clientHeight / 2)
     }}>
       {selected && <Button className="quote" style={{ left: selected.x, top: selected.y }} onMouseDown={(e) => { e.preventDefault(); e.stopPropagation() }} onClick={() => { onQuote(selected.text); setSelected(undefined) }}>Quote</Button>}
       <div className="column">
