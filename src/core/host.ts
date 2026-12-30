@@ -51,7 +51,7 @@ import { newestLlama } from './llamaCpp'
 import { Models } from './models'
 import { endLeftovers, widenPath } from './providers/program'
 import { Searx } from './searx'
-import { helperTools, installHelpers, removeHelpers, setHelpers } from './helpers'
+import { TOOLS, helperTools, installHelpers, removeHelpers, setHelpers } from './helpers'
 import { ownLine, repoStatus, statusFacts } from './statusLine'
 import { measure } from './storage'
 import { projectInstructions } from './prompt'
@@ -381,7 +381,7 @@ export async function createHost(data: string, ui: HostUi): Promise<Host> {
     statistics: async () => stats.get(),
     storage: () => measure(data, [
       { name: 'Separate copies', path: engine.settings.copies.folder || path.join(data, 'worktrees'), kind: 'copies' }, { name: 'Chats without a project', path: engine.settings.chatsFolder || path.join(data, 'chats'), kind: 'chats' },
-      { name: 'Fetched programs', path: ownFolder(path.join(homedir(), '.cache'), 'tools'), kind: 'programs' },
+      { name: 'Fetched programs', path: path.dirname(TOOLS), kind: 'programs' },
     ], engine.listThreads().map((t) => engine.getThread(t.id)), (id) => engine.isRunning(id)),
     parkCopy: (id) => engine.parkCopy(id),
     describeWriting: async () => {

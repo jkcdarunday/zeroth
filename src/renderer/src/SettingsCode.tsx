@@ -34,9 +34,9 @@ export function Models({ draft, set, state, models, onReload }: PageProps & { st
     <>
       <Section title="Servers" actions={<>{!isRemote && <Button type="button" onClick={() => manageModels()}>Manage models</Button>}<Button type="button" onClick={onReload}>Look again</Button><Button type="button" onClick={() => { if (!usable[0]) return; const id = `p${Date.now().toString(36)}`; set({ providers: [...draft.providers, { id, name: 'New server', kind: usable[0].id, options: defaults(usable[0]) }] }); setOpen(id) }}>Add server</Button></>}>
         {qvac && <Row className="server" label={<><Box /><span translate="no">QVAC</span><small className="tag">Suggested</small></>} note="Runs models inside Zeroth, without a server"><Button type="button" kind="primary" disabled={!!busy} onClick={() => pack(qvac.id, 'install')}>{busy === qvac.id ? 'Installing…' : `Install (${qvac.size})`}</Button></Row>}
-        {said && <small role="status">{said}</small>}
+        {said && <small className="nothing" role="status">{said}</small>}
         {!draft.providers.length && <small className="nothing">None yet.</small>}
-        {draft.providers.map((p) => { const s = models[p.id]; return <Row key={p.id} className="server" label={<><Server /><span translate="no">{p.name}</span></>} note={<span translate="no">{String(p.options.run === 'start' ? 'Started by Zeroth' : p.options.baseUrl ?? extensions.find((e) => e.id === p.kind)?.name ?? p.kind)}</span>}>
+        {draft.providers.map((p) => { const s = models[p.id]; return <Row key={p.id} className="server" label={<><Server /><span translate="no">{p.name}</span></>} note={<span translate="no">{String(p.options.run === 'start' ? 'Started by Zeroth' : p.options.baseUrl ?? (p.kind === 'qvac' ? 'Inside Zeroth' : extensions.find((e) => e.id === p.kind)?.name ?? p.kind))}</span>}>
           <span className={`state ${!s ? '' : s.error ? 'off' : 'on'}`} title={s?.error}>{say(p)}</span><button type="button" className="icon" aria-label={`Settings of ${p.name}`} title={`Settings of ${p.name}`} onClick={() => setOpen(p.id)}><Settings2 /></button></Row> })}
       </Section>
       {!isRemote && <FoundServers {...{ models, extensions }} providers={draft.providers} onSave={(providers) => set({ providers })} onReload={onReload} />}

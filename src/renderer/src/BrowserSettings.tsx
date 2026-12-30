@@ -178,7 +178,7 @@ export function Passwords({ draft, set }: { draft: Settings; set(patch: Partial<
       {kept?.problem && <div className="warning"><p>{kept.problem}</p></div>}
       <Section title="Saving">
         <Row label="Offer to save passwords" note="They are encrypted with the keyring of this computer. The agent can ask to sign in with one, but never sees it."><Switch on={draft.browser.passwords} disabled={!!kept?.problem} onChange={(passwords) => set({ browser: { ...draft.browser, passwords } })} /></Row>
-        <Row label="Import from another browser" note="Export them there as a CSV file first"><Button type="button" disabled={!!kept?.problem} onClick={() => api.importLogins().then((n) => { if (n !== undefined) setNote(`${n} passwords were imported. Delete the exported file now, since anybody can read it.`); return load() }).catch((e: Error) => setNote(e.message))}>Import</Button></Row>
+        <Row label="Import from another browser" note="Export them there as a CSV file first"><Button type="button" disabled={!!kept?.problem} onClick={() => api.importLogins().then((n) => { if (n !== undefined) setNote(`${n === 1 ? 'One password was' : `${n} passwords were`} imported. Delete the exported file now, since anybody can read it.`); return load() }).catch((e: Error) => setNote(e.message))}>Import</Button></Row>
       </Section>
       <OtherManagers draft={draft} set={set} />
       {note && <small role="status">{note}</small>}

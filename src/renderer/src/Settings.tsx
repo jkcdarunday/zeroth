@@ -41,11 +41,12 @@ export function Settings({ state, models, threadId, project, page: first, onOpen
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const flush = useCallback(async () => {
     clearTimeout(timer.current)
-    const { pending: patch, settings } = latest.current
-    if (!Object.keys(patch).length) return
-    const wrong = check({ ...settings, ...patch })
-    if (wrong) return setProblem(wrong)
-    try { await latest.current.onSave(patch); setProblem(undefined) } catch (e) { setProblem((e as Error).message) }
+    const { pending, settings } = latest.current
+    if (!Object.keys(pending).length) return
+    // What cannot work waits, and does not keep the rest from being saved.
+    const wrong = Object.entries(pending).map(([k, v]) => [k, check({ ...settings, [k]: v })] as const).filter(([, why]) => why)
+    const patch: Partial<SettingsType> = Object.fromEntries(Object.entries(pending).filter(([k]) => !wrong.some(([w]) => w === k)))
+    try { if (Object.keys(patch).length) await latest.current.onSave(patch); setProblem(wrong[0]?.[1]) } catch (e) { setProblem((e as Error).message) }
     // What was changed while saving stays for the next time.
     latest.current.pending = Object.fromEntries(Object.entries(latest.current.pending).filter(([k, v]) => patch[k as keyof SettingsType] !== v))
     setPending(latest.current.pending)
@@ -99,7 +100,7 @@ export function Settings({ state, models, threadId, project, page: first, onOpen
       <div className="body" ref={body}>
         <div className="column">
           <header><h1>{title}</h1>{about && <p>{about}</p>}</header>
-          {problem && <div className="warning" role="alert"><p>{problem}</p></div>}
+          {problem && <div className="warning refused" role="alert"><p>Not saved: {problem}</p></div>}
           <Boundary key={entry}>
           {page === 'general' && <General {...props} state={state} />}
           {page === 'appearance' && <Appearance {...props} />}

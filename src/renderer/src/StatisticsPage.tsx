@@ -38,14 +38,14 @@ async function card(stats: Statistics, s: Settings): Promise<HTMLCanvasElement> 
 }
 
 function Card({ stats, draft, set }: { stats: Statistics } & PageProps) {
-  const [url, setUrl] = useState<string>(), p = draft.profile, put = (x: Partial<typeof p>) => set({ profile: { ...p, ...x } })
+  const [url, setUrl] = useState<string>(), [said, setSaid] = useState<string>(), p = draft.profile, put = (x: Partial<typeof p>) => set({ profile: { ...p, ...x } })
   useEffect(() => { let on = true; void card(stats, draft).then((c) => on && setUrl(c.toDataURL('image/png'))); return () => { on = false } }, [stats, p.name, p.about, p.picture])
   const pick = () => choosePicture(220, (picture) => put({ picture }))
   return <Section title="Card" note="A picture with your numbers, to save or copy. Nothing is sent anywhere.">
     <Row label="Name"><Text value={p.name} placeholder="Your name" onChange={(name) => put({ name })} /></Row>
     <Row label="Line below it"><Text value={p.about} placeholder="with models on my own computer" onChange={(about) => put({ about })} /></Row>
     <Row label="Picture"><Button type="button" onClick={pick}>Choose</Button>{p.picture && <Button type="button" onClick={() => put({ picture: '' })}>Remove</Button>}</Row>
-    {url && <><img className="profile-card" src={url} alt="Card with your statistics" /><div className="row"><Button type="button" onClick={() => void api.saveAs('my-agents.png', url.split(',')[1]!)}>Save</Button><Button type="button" onClick={() => void card(stats, draft).then((c) => c.toBlob((b) => b && void navigator.clipboard.write([new ClipboardItem({ 'image/png': b })])))}>Copy</Button></div></>}
+    {url && <><img className="profile-card" src={url} alt="Card with your statistics" /><div className="row"><Button type="button" onClick={() => void api.saveAs('my-agents.png', url.split(',')[1]!)}>Save</Button><Button type="button" onClick={() => void card(stats, draft).then((c) => c.toBlob((b) => b && void navigator.clipboard.write([new ClipboardItem({ 'image/png': b })]).then(() => setSaid('Copied.'), (e: Error) => setSaid(e.message))))}>Copy</Button>{said && <small role="status">{said}</small>}</div></>}
   </Section>
 }
 

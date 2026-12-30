@@ -33,6 +33,7 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 - The welcome keeps its buttons in sight in small windows, and "Back" is no longer where "Continue" just was.
 - Every dialog closes with Escape, and Tab stays inside it. The one for moving a thread did not close when no other computer was connected.
 - Settings: fields for numbers, ports and variables show what became of the text once you leave them. Before, anything stayed there as if it had been saved.
+- Settings: what cannot be saved, such as a shortcut that is taken, is said in sight instead of at the top of a long page, and no longer keeps other changes from being saved.
 - Settings: a fault on one page is shown on that page, and no longer empties the whole window.
 - Settings: adding a list of plugins says that it is being fetched.
 - "What's new" in the help shows this list. It was out of date.
