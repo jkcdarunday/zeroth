@@ -75,7 +75,7 @@ same address inside the container.
 - `src/main` window, IPC, `computer.ts` (desktop use; `desktopX11.ts`, `desktopKde.ts` with `dbus.ts`, `desktopSway.ts`, `desktopWindows.ts` and `desktopMac.ts` with `desktopHelper.ts`), browser (`browser.ts`, `browserTools.ts`, `pageScript.ts`; pages through `driver.ts` or `chrome.ts`), `recorder.ts`,
   `trayThere.ts` (whether closing the window may hide it), `extensions.ts`, `passwordTools.ts`, `computerHistory.ts`, `updates.ts`
 - `src/renderer/src/RunHere.tsx` leads from no server to a first model, QVAC first; `ModelParts.tsx` what it shares with the Models page
-- `src/renderer/src/Button.tsx` every button with a text (`kind`, `icon`, `end`); `MenuButton` in `Menu.tsx` opens a menu and is built on it. Do not write `<button>` for these
+- `src/renderer/src/Button.tsx` every button with a text (`kind`, `icon`, `end`); `MenuButton` in `Menu.tsx` opens a menu and is built on it. Do not write `<button>` for these. A box takes its colour from `--fill`, which lights up under the pointer; what has no box needs a `:hover` of its own
 - `src/renderer/src/Place.tsx` full pages next to the sidebar; use it for new places instead of a dialog
 - `src/renderer` React UI; also served to phones, where `webBridge.ts` stands in for IPC and `isRemote` is true
 - `tests` vitest; the engine is tested with a scripted fake provider

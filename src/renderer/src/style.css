@@ -7,7 +7,9 @@
 * { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 body { margin: 0; background: var(--frame); color: var(--text); font: var(--sans-slant, normal) var(--sans-weight, 400) var(--ui)/1.55 var(--sans); overflow: hidden; }
 button, input, select, textarea { font: inherit; color: inherit; }
-button { background: var(--raised); border: 1px solid var(--line); border-radius: 8px; padding: 4px 11px; cursor: default; white-space: nowrap; }
+/* What has a box uses --fill for it, which is lighter under the pointer. What has none says itself how it shows that. */
+:is(button, select) { --fill: var(--raised); } :is(button, select):hover:not(:disabled) { --fill: color-mix(in srgb, var(--text) 10%, var(--raised)); }
+button { background: var(--fill); border: 1px solid var(--line); border-radius: 8px; padding: 4px 11px; cursor: default; white-space: nowrap; }
 button:hover:not(:disabled) { border-color: color-mix(in srgb, var(--dim) 55%, var(--line)); }
 button:disabled { opacity: .4; cursor: default; }
 /* The box of the text goes from the top of the capitals to the baseline, so that these are centred whatever the font and the scale of the screen; the padding gives the line its height back. */
@@ -158,7 +160,7 @@ kbd { font: 12px var(--mono); color: var(--dim); }
 .rule { align-items: center; } .rule code { flex: 1; }
 
 .dialog textarea { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px; resize: vertical; flex: 1; width: 100%; }
-.stack { display: flex; flex-direction: column; gap: 10px; } .end { justify-content: flex-end; } .middle { align-items: center; } .wrap { flex-wrap: wrap; } .link { background: none; border: 0; color: var(--accent); padding: 0 4px; }
+.stack { display: flex; flex-direction: column; gap: 10px; } .end { justify-content: flex-end; } .middle { align-items: center; } .wrap { flex-wrap: wrap; } button.link:hover:not(:disabled) { text-decoration: underline; } .link { background: none; border: 0; color: var(--accent); padding: 0 4px; }
 .block { position: relative; padding: 2px 0 2px 28px; } .block:hover > .add-comment { opacity: 1; } .plan-doc { padding: 8px 18px 8px 8px; } .plan-doc > small { color: var(--good); padding-left: 28px; } .plan-doc > .markdown { padding-left: 10px; }
 .finding { align-items: flex-start; gap: 10px; white-space: normal; } .finding.high { border-color: var(--bad); } .finding.low { border-color: var(--dim); }
 .path { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .file-image { max-width: 100%; padding: 12px; }
@@ -166,7 +168,7 @@ kbd { font: 12px var(--mono); color: var(--dim); }
 .term { flex: 1; min-height: 0; padding: 8px 0 0 10px; background: var(--bg); } .term-note { margin: 0; border-top: 1px solid var(--line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .term-tabs { flex: 1; display: flex; gap: 4px; overflow-x: auto; } .term-tabs > span { display: flex; border-radius: 6px; } .term-tabs .on { background: var(--raised); } .term-tabs button { background: none; border: 0; padding: 3px 8px; display: flex; align-items: center; gap: 6px; } .dot.live { background: var(--good); }
 .card { margin: 4px 0 4px 21px; display: flex; align-items: center; gap: 8px; } .card .dot:not(.running) { display: none; }
-.tool > button.card { width: auto; background: var(--raised); border: 1px solid var(--line); padding: 4px 12px; color: var(--text); }
+.tool > button.card { width: auto; background: var(--fill); border: 1px solid var(--line); padding: 4px 12px; color: var(--text); }
 .planning { border-color: var(--accent); color: var(--accent); } .menu button.on, .menu button.on:hover { background: color-mix(in srgb, var(--text) 13%, var(--raised)); }
 .aside { max-width: 780px; width: calc(100% - 36px); margin: 0 auto 8px; border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; max-height: 40vh; overflow-y: auto; } .aside > div:first-child { display: flex; justify-content: space-between; } .aside > div:first-child button { background: none; border: 0; } .aside > span { color: var(--dim); }
 .user details { margin-top: 6px; } .user details p { color: var(--dim); font-size: 13px; max-height: 240px; overflow-y: auto; }
