@@ -498,10 +498,11 @@ export class AgentBrowser {
 
   /** Waits briefly for a navigation or render triggered by the last action. */
   async settle() {
-    await sleep(350)
+    const wait = async (ms: number) => { await sleep(ms); if (this.driver.gone) throw new Error('This page was closed in the meantime.') }
+    await wait(350)
     const deadline = Date.now() + 10_000
-    while (this.driver.info().loading && Date.now() < deadline) await sleep(100)
-    await sleep(150)
+    while (this.driver.info().loading && Date.now() < deadline) await wait(100)
+    await wait(150)
   }
 
   async back() {
