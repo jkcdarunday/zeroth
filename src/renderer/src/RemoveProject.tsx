@@ -4,6 +4,7 @@ import { Button } from './Button'
 import { Overlay } from './Overlay'
 import { api, isRemote } from './api'
 import { hostName, projectName } from './places'
+import { hasDraft } from './drafts'
 
 const some = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`
 const size = (b: number) => (b < 1e6 ? `${Math.ceil(b / 1e3)} KB` : b < 1e9 ? `${(b / 1e6).toFixed(0)} MB` : `${(b / 1e9).toFixed(1)} GB`)
@@ -27,7 +28,9 @@ export function RemoveProject({ project: p, threads, settings, onSave, onGone, o
   project: string; threads: ThreadMeta[]; settings: Settings; onSave(s: Partial<Settings>): Promise<void>; onGone(thread: string): void; onDone(said: string): void; onClose(): void
 }) {
   const own = settings.projects[p], name = projectName(settings, p), here = !hostName(p) && !isRemote
-  const all = threads.filter((t) => t.project === p && !t.loose && !t.parentId), mine = all.filter((t) => !t.archived)
+  const all = threads.filter((t) => t.project === p && !t.loose && !t.parentId), open = all.filter((t) => !t.archived)
+  // What was opened and never used goes, the rest is kept.
+  const blank = all.filter((t) => t.empty && !t.pinned && !hasDraft(t.id)), mine = open.filter((t) => !blank.includes(t))
   const [loss, setLoss] = useState<FolderLoss>(), [too, setToo] = useState(false), [busy, setBusy] = useState(false), [wrong, setWrong] = useState<string>()
   useEffect(() => { let live = true; if (here) api.projectLoss(p).then((l) => { if (live) setLoss(l) }, (e: Error) => { if (live) setWrong(e.message) }); return () => { live = false } }, [p])
   const told = loss ? warnings(loss, all.filter((t) => t.worktree).length, settings.tasks.filter((t) => t.project === p || t.projects?.includes(p)).length) : []
@@ -37,14 +40,15 @@ export function RemoveProject({ project: p, threads, settings, onSave, onGone, o
     const put: string[] = []
     try {
       // First, since this also ends what still works in the folder.
-      for (const t of mine) { await api.setArchived(t.id, true); put.push(t.id) }
+      for (const t of open) { await api.setArchived(t.id, true); put.push(t.id) }
       if (too) {
         await api.trashProject(p)
         if (own?.container || own?.environments?.some((e) => e.container)) await api.containerAct(p, 'remove').catch(() => {})
       }
       const { [p]: _, ...projects } = settings.projects
       await onSave({ projects, recentWorkspaces: settings.recentWorkspaces.filter((x) => x !== p) })
-      put.forEach(onGone)
+      for (const t of blank) await api.deleteThread(t.id).catch(() => {})
+      for (const t of all) onGone(t.id)
       onDone(too ? `${name} was removed. Its folder is in the trash.` : `${name} was removed from the list.`)
     } catch (e) {
       // Nothing was deleted, so the threads come back as well.

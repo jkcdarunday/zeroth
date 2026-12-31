@@ -228,7 +228,8 @@ export function App() {
       setApprovals(s.approvals)
       loadModels(s.settings)
       const there = new Set(s.threads.map((t) => t.id)), last = saved('last', '')
-      const first = s.threads.find((t) => t.id === last) ?? s.threads.find((t) => !t.archived && !t.parentId && !t.empty)
+      // One that was put away before anything was said in it is nothing to go back to.
+      const first = s.threads.find((t) => t.id === last && !(t.archived && t.empty)) ?? s.threads.find((t) => !t.archived && !t.parentId && !t.empty)
       if (!s.hosts.length) setOpenTabs((x) => x.filter((id) => there.has(id)))
       if (first && !isRemote && s.settings.startScreen !== 'new') showThread(first.id).catch(fail)
       else if (!isRemote) onStart.current(s)
@@ -320,6 +321,14 @@ export function App() {
     const t = await create(thread ? (thread.loose ? '' : thread.project) : state?.settings.recentWorkspaces.find((p) => !hostName(p)) ?? '')
     if (t) await api.updateThread(t.id, { model }).then(() => openThread(t.id)).catch(fail)
   }
+  /** Nothing leads to these any more: no tab, no way back, no next start. */
+  const leaveOut = (gone: string[]) => {
+    const stays = (id: string) => !gone.includes(id)
+    setOpenTabs((x) => x.filter(stays))
+    // Without the thread that is shown, the way back begins behind the one before it.
+    setTrail((x) => ({ ids: x.ids.filter(stays), at: x.ids.slice(0, x.at + 1).filter(stays).length - (stays(x.ids[x.at] ?? '') ? 1 : 0) }))
+    if (!stays(saved('last', ''))) localStorage.removeItem('last')
+  }
   const start = async (project?: string, opts?: NewThreadOptions) => {
     leave()
     const all = state?.settings, to = project ?? (thread ? (thread.loose ? '' : thread.project) : all?.recentWorkspaces.find((p) => !hostName(p)) ?? '')
@@ -329,8 +338,7 @@ export function App() {
     if (!t) return
     // One thread that has not begun is enough, unless something was typed there.
     const idle = (state?.threads ?? []).filter((x) => x.empty && !x.parentId && !x.pinned && openTabs.includes(x.id) && x.id !== t.id && x.id !== second && !hasDraft(x.id))
-    setOpenTabs((x) => x.filter((id) => !idle.some((y) => y.id === id)))
-    setTrail((x) => { const ids = x.ids.filter((id) => !idle.some((y) => y.id === id)); return { ids, at: ids.length - 1 } })
+    leaveOut(idle.map((x) => x.id))
     for (const x of idle) void api.deleteThread(x.id).catch(() => {})
   }
   const onStart = useRef((_?: AppState) => {})
@@ -667,7 +675,7 @@ export function App() {
   const actions = (thread && state.settings.projects[thread.project]?.actions.filter((a) => a.name && a.command)) || []
 
   const top = new Map(state.threads.map((t) => [t.id, t.parentId ?? t.id]))
-  const gone = (id: string) => { setOpenTabs((x) => x.filter((y) => y !== id)); if (id === second) setSecond(undefined); if (current.current === id) { current.current = undefined; setThread(undefined) } }
+  const gone = (id: string) => { leaveOut([id]); if (id === second) setSecond(undefined); if (current.current === id) { current.current = undefined; setThread(undefined) } }
   const recent = [...new Set([...state.settings.recentWorkspaces, ...state.threads.filter((t) => !t.loose && !t.parentId && !t.archived).map((t) => t.project)])].filter((w) => !hostName(w) || state.hosts.some((h) => h.status === 'on' && h.name === hostName(w)))
   const places = (
     <>

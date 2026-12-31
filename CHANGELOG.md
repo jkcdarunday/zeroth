@@ -7,6 +7,7 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 - Creating a project needs only a name: Zeroth makes a folder for it, in a place that Settings, General can change. Or add one or several folders that are there, and pick another computer in the same window. `Ctrl+O` goes straight to choosing a folder.
 - A folder that Zeroth makes for a project is a git repository from the start, so what the agent changes can be reviewed and undone. Folders you add stay as they are.
 - Removing a project can delete its folder too. It goes to the trash, after a list of what is saved nowhere else, such as commits that were never pushed. Folders that the system or another project needs are refused.
+- Fixed: a removed project was back after a restart when its last thread was blank. Blank threads now go with their project, and Back does not lead to removed threads.
 - Fixed: in the built-in browser, the first page of a site could be laid out for the wrong width, mostly on slower computers.
 
 ## 0.0.4 (2026-12-31)

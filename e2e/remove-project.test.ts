@@ -45,3 +45,14 @@ it('leaves everything as it was when there is no trash', async () => {
   expect(existsSync(path.join(a.workspace, 'README.md'))).toBe(true)
   await dialog.getByRole('button', { name: 'Cancel' }).click(); await page.locator('.sidebar').getByText('Hello').first().waitFor()
 })
+
+it('does not come back with a thread that never began', async () => {
+  a = await launch({ ...model.settings(), projectsFolder: path.join(base, 'made'), recentWorkspaces: [] }); a.page.setDefaultTimeout(8000)
+  await a.page.locator('.sidebar').getByRole('button', { name: 'Create project' }).click(); await a.page.keyboard.type('Pinduoduoy'); await a.page.keyboard.press('Enter')
+  await a.page.locator('.start-strip').getByText('Pinduoduoy').waitFor()
+  const dialog = await ask('Pinduoduoy'); expect(await dialog.getByText('archive').count()).toBe(0)
+  await dialog.getByRole('checkbox').check(); await dialog.getByRole('button', { name: 'Remove and delete the folder' }).click(); await a.page.getByText('Its folder is in the trash.').waitFor()
+  const threads = () => a.page.evaluate(async () => (await (window as any).zeroth.invoke('getState', [])).value.threads.filter((t: any) => !t.loose).length)
+  await a.restart(); await a.page.locator('.composer, .chat').first().waitFor(); await a.page.waitForTimeout(800)
+  expect(await a.page.getByText('Pinduoduoy').count()).toBe(0); expect(await threads()).toBe(0)
+})
