@@ -135,7 +135,10 @@ it.each(['built in', 'own Chrome'])('gives a page no sign of automation: %s', as
   let report: any, headers: any
   const probe = createServer(async (req, res) => {
     if (req.url === '/report') { let raw = ''; for await (const c of req) raw += c; report = JSON.parse(raw); return res.end() }
-    headers = req.headers; res.setHeader('content-type', 'text/html'); res.end(PROBE)
+    // Another copy of the app, in a test beside this one, may ask every port here for a model server. That is not the browser.
+    const looking = req.headers.accept === 'application/json' && req.headers['user-agent'] === 'node'
+    if (!looking) headers = req.headers
+    res.setHeader('content-type', 'text/html'); res.end(PROBE)
   })
   await new Promise<void>((r) => probe.listen(0, r))
   const at = `http://localhost:${(probe.address() as AddressInfo).port}/`
