@@ -51,6 +51,8 @@ it('saves passwords, fills them in, and signs the agent in without showing them'
   const { page } = a, here = `http://localhost:${port}`
   await visit(`${here}/login`)
   await page.getByRole('tab', { name: 'Sign in' }).waitFor()
+  // The title is there before the page is ready, from when on it is watched for a login.
+  await page.waitForTimeout(500)
   await inPage(`document.querySelector('[name=email]').value = 'ada@example.com'; document.querySelector('[name=password]').value = 'S3cret-Pear'; document.querySelector('button').click()`)
   await page.getByText('Save the password of').waitFor()
   snap('save-password')
