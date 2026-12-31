@@ -16,7 +16,7 @@ beforeEach(async () => { model = new FakeModel(); await model.start(); mkdirSync
 afterEach(async (t) => {
   if (t.task.result?.state === 'fail') await a.page.screenshot({ path: '.artifacts/tour/fail-containers.png' }).catch(() => {})
   await a?.close(); model.stop()
-  for (const n of podman('ps', '-a', '--filter', `label=zeroth.folder=${base}/shop`, '--format', '{{.Names}}').split('\n').filter(Boolean)) podman('rm', '-f', '-t', '0', n)
+  for (const n of podman('ps', '-a', '--filter', `label=zeroth.folder=${base}/Shop Front`, '--format', '{{.Names}}').split('\n').filter(Boolean)) podman('rm', '-f', '-t', '0', n)
   rmSync(base, { recursive: true, force: true })
 })
 
@@ -27,15 +27,15 @@ it.skipIf(!ready)('makes a project with a container of its own, and works in it'
   await newThread(page)
   await page.getByRole('button', { name: 'Create project' }).click()
   const dialog = page.getByRole('dialog', { name: 'Create project' })
-  await dialog.getByLabel('Name').fill('Shop')
-  await dialog.getByText(`${base}/shop`).waitFor()
+  await dialog.getByLabel('Name').fill('Shop Front')
+  await dialog.getByText(`${base}/Shop Front`).waitFor()
   await dialog.getByText('Where commands run').click()
   await dialog.getByLabel('Commands run').selectOption('keeps')
   await dialog.getByLabel('Made from').fill('debian:stable-slim'); await dialog.getByLabel('Made from').press('Tab')
   snap('new-project-with-a-container')
   await dialog.getByRole('button', { name: 'Create project' }).click()
   const tag = page.getByRole('button', { name: 'Container', exact: true })
-  await expect.poll(() => tag.getAttribute('title'), { timeout: 60_000 }).toContain('Running'); expect(existsSync(`${base}/shop`)).toBe(true)
+  await expect.poll(() => tag.getAttribute('title'), { timeout: 60_000 }).toContain('Running'); expect(existsSync(`${base}/Shop Front`)).toBe(true)
 
   // The agent installs something, uses it later, and cannot see this computer.
   model.script = [
@@ -47,7 +47,7 @@ it.skipIf(!ready)('makes a project with a container of its own, and works in it'
   await send(page, 'Set it up'); await waitIdle(page, 40_000)
   const said = results()
   expect(said[0]).toMatch(/^0\n/); expect(said[0]).toContain('in the container (debian:stable-slim); network open'); expect(said[1]).toMatch(/installed\n[\s\S]*Debian/); expect(said[2]).toMatch(/tick/)
-  expect(readFileSync(`${base}/shop/made.txt`, 'utf8')).toBe('hi\n')
+  expect(readFileSync(`${base}/Shop Front/made.txt`, 'utf8')).toBe('hi\n')
   expect(JSON.stringify(model.requests.at(-1).messages[0])).toContain('Container: commands run in a Linux container')
 
   const deny = async () => { await page.getByRole('button', { name: 'Deny…' }).click(); await page.locator('.approval').getByRole('button', { name: 'Deny', exact: true }).click() }
@@ -71,17 +71,17 @@ it.skipIf(!ready)('makes a project with a container of its own, and works in it'
   await page.getByText('Setup of the container').scrollIntoViewIfNeeded(); snap('container-settings')
   page.on('dialog', (d) => void d.accept())
   await page.getByRole('button', { name: 'Start afresh' }).click()
-  await expect.poll(() => { try { return podman('exec', podman('ps', '--filter', `label=zeroth.folder=${base}/shop`, '--format', '{{.Names}}'), 'sh', '-c', 'ls /usr/local/bin | wc -l') } catch { return '' } }, { timeout: 40_000 }).toBe('0')
-  const name = podman('ps', '--filter', `label=zeroth.folder=${base}/shop`, '--format', '{{.Names}}')
+  await expect.poll(() => { try { return podman('exec', podman('ps', '--filter', `label=zeroth.folder=${base}/Shop Front`, '--format', '{{.Names}}'), 'sh', '-c', 'ls /usr/local/bin | wc -l') } catch { return '' } }, { timeout: 40_000 }).toBe('0')
+  const name = podman('ps', '--filter', `label=zeroth.folder=${base}/Shop Front`, '--format', '{{.Names}}')
   await a.close()
   expect(podman('inspect', '--format', '{{.State.Running}}', name)).toBe('false')
 }, 170_000)
 
 it.skipIf(!ready)('opens the servers of a container made from a devcontainer.json in the browser', async () => {
-  mkdirSync(`${base}/shop/.devcontainer`, { recursive: true })
+  mkdirSync(`${base}/Shop Front/.devcontainer`, { recursive: true })
   // Pages of the first server ask the second, as most projects do.
   const answer = (port: number, body: string) => `(perl -MIO::Socket::INET -e '$s = IO::Socket::INET->new(Listen => 20, LocalAddr => "127.0.0.1", LocalPort => ${port}, ReuseAddr => 1) or die; while ($c = $s->accept) { if (fork) { close $c; next } while (<$c>) { last if /^\\r?$/ } print $c "HTTP/1.1 200 OK\\r\\ncontent-type: text/html\\r\\naccess-control-allow-origin: *\\r\\nconnection: close\\r\\n\\r\\n${body}"; exit }' >/dev/null 2>&1 &)`
-  writeFileSync(`${base}/shop/.devcontainer/devcontainer.json`, JSON.stringify({ image: 'debian:stable-slim', runArgs: ['--privileged'], containerEnv: { SHOP: 'open' }, postStartCommand: answer(4821, 'from the second') }))
+  writeFileSync(`${base}/Shop Front/.devcontainer/devcontainer.json`, JSON.stringify({ image: 'debian:stable-slim', runArgs: ['--privileged'], containerEnv: { SHOP: 'open' }, postStartCommand: answer(4821, 'from the second') }))
   // The computer uses the port of the first server itself.
   const taken = createServer((_, r) => r.end('the computer')).listen(4820, '127.0.0.1')
   a = await launch({ ...model.settings(), defaultMode: 'auto' })
@@ -90,7 +90,7 @@ it.skipIf(!ready)('opens the servers of a container made from a devcontainer.jso
     await newThread(page)
     await page.getByRole('button', { name: 'Create project' }).click()
     const dialog = page.getByRole('dialog', { name: 'Create project' })
-    await choose(a, `${base}/shop`); await dialog.getByRole('button', { name: 'Add', exact: true }).click(); await dialog.getByText('Where commands run').click(); await page.waitForTimeout(700)
+    await choose(a, `${base}/Shop Front`); await dialog.getByRole('button', { name: 'Add', exact: true }).click(); await dialog.getByText('Where commands run').click(); await page.waitForTimeout(700)
     await dialog.getByLabel('Commands run').selectOption('keeps')
     await expect.poll(() => dialog.getByLabel('Made from').inputValue()).toBe('./.devcontainer/devcontainer.json')
     await dialog.getByText('Not taken over').waitFor(); expect(await dialog.innerText()).toContain('runArgs'); snap('container-from-the-project')

@@ -20,7 +20,7 @@ it('makes a project from nothing but a name', async () => {
   let dialog = await ask()
   expect(await dialog.getByRole('button', { name: 'Create project' }).isDisabled()).toBe(true)
   await page.keyboard.type('Copenhagen Trip!')
-  const folder = path.join(base, 'made/copenhagen-trip'); await dialog.getByText(folder).waitFor(); snap('new-project-name')
+  const folder = path.join(base, 'made/Copenhagen Trip!'); await dialog.getByText(folder).waitFor(); snap('new-project-name')
   await page.keyboard.press('Enter')
   await page.locator('.start-strip').getByText('Copenhagen Trip!').waitFor(); expect(existsSync(folder)).toBe(true)
   // Nobody else can have put anything there.
@@ -33,8 +33,8 @@ it('makes a project from nothing but a name', async () => {
   expect(existsSync(path.join(folder, '.git'))).toBe(true)
   await newThread(page); await page.getByRole('button', { name: 'How to work' }).click(); await page.getByText('Separate copies need a first commit').waitFor(); await page.keyboard.press('Escape')
   // The same name again gets a folder of its own.
-  dialog = await ask(); await dialog.getByLabel('Name').fill('copenhagen trip'); await dialog.getByText(`${folder}-2`).waitFor()
-  await page.keyboard.press('Escape'); await dialog.waitFor({ state: 'hidden' }); expect(existsSync(`${folder}-2`)).toBe(false)
+  dialog = await ask(); await dialog.getByLabel('Name').fill('copenhagen trip!'); await dialog.getByText(path.join(base, 'made/copenhagen trip! 2')).waitFor()
+  await page.keyboard.press('Escape'); await dialog.waitFor({ state: 'hidden' }); expect(existsSync(path.join(base, 'made/copenhagen trip! 2'))).toBe(false)
 })
 
 it('takes folders that are there, the first as the main one', async () => {
