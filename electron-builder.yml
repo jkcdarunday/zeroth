@@ -59,7 +59,7 @@ rpm:
   afterRemove: build/native/after-remove.tpl
   depends: [bubblewrap, socat, ripgrep, git, libnotify, nss, gtk3, alsa-lib, mesa-libgbm, libXScrnSaver, libXtst, xdg-utils]
   # The build IDs of Electron clash with other programs made with it.
-  fpm: ['--rpm-rpmbuild-define=_build_id_links none', build/cli/link.sh=/usr/bin/0th]
+  fpm: ['--rpm-rpmbuild-define=_build_id_links none', '--rpm-posttrans=build/native/rpm-last.sh', build/cli/link.sh=/usr/bin/0th]
 pacman:
   afterInstall: build/native/after-install.tpl
   afterRemove: build/native/after-remove.tpl
