@@ -4,6 +4,8 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 
 ## Next
 
+- Fixed: in the built-in browser, the first page of a site could be laid out for the wrong width, mostly on slower computers.
+
 ## 0.0.4 (2026-12-31)
 
 - When an update is installed while Zeroth runs, it goes on as before and says so in the sidebar, with a button to restart. If threads are still working, it can wait for them.

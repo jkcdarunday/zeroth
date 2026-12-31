@@ -153,9 +153,12 @@ it('does not click by an old picture after the page was resized or scrolled', as
 
 it('gives a page its place before it loads', async () => {
   a = await launch(model.settings()); await newThread(a.page)
-  model.script = [[{ tool: 'browser_open', args: { url: `http://localhost:${port}/drawn` } }], [{ tool: 'browser_read', args: {} }], 'ok']
+  // The second is another site, which has no zoom yet either.
+  model.script = ['localhost', '127.0.0.1'].flatMap((host) => [[{ tool: 'browser_open', args: { url: `http://${host}:${port}/drawn` } }], [{ tool: 'browser_read', args: {} }]]).concat('ok' as never)
   await send(a.page, 'open it')
   const yes = a.page.locator('.approval').getByRole('button', { name: /in this thread|Allow once/ }).first()
-  await yes.click({ timeout: 4000 }).catch(() => {}); await a.page.waitForTimeout(1500); await waitIdle(a.page)
-  expect(model.requests.at(-1).messages.findLast((m: any) => m.role === 'tool').content).toContain('It fits')
+  for (let i = 0; i < 2; i++) await yes.click({ timeout: 4000 }).catch(() => {})
+  await a.page.waitForTimeout(1500); await waitIdle(a.page)
+  const read = model.requests.at(-1).messages.filter((m: any) => m.role === 'tool' && /Drawn for/.test(m.content)).map((m: any) => m.content)
+  expect(read.at(-1)).toContain('127.0.0.1'); for (const r of read) expect(r).toContain('It fits')
 })

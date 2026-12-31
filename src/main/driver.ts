@@ -1,3 +1,4 @@
+import path from 'node:path'
 import { type BrowserWindow, type Session, type WebContents, WebContentsView } from 'electron'
 import type { BrowserTab, PageView, Rect } from '../shared/types'
 
@@ -60,6 +61,7 @@ const WHY: Record<string, string> = {
 }
 /** Certificates the user accepted in spite of a fault, by host. */
 const trusted = new Map<string, string>()
+const hostOf = (url: string) => { try { return new URL(url).host } catch { return '' } }
 const own = (url: string) => /^(file|chrome-extension):/i.test(url)
 
 /** What the user chose by hand, on top of the fitting, by host as in Chrome. */
@@ -71,11 +73,14 @@ export const fitFor = (width: number) => Math.min(1, Math.max(.5, width / DESKTO
 export function embeddedPage(window: BrowserWindow, session: Session, /** Shows pages smaller in a narrow panel, instead of as on a phone. */ wide: () => boolean = () => false) {
   return (events: PageEvents): PageDriver => {
     let error: BrowserTab['error'], fault: { host: string; print: string } | undefined, acted = 0, rect: Rect | undefined, limit: PageView = {}
-    const view = new WebContentsView({ webPreferences: { session, sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false } })
+    const view = new WebContentsView({ webPreferences: { session, preload: path.join(import.meta.dirname, '../preload/page.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false } })
     view.setBackgroundColor('#ffffff')
     view.setBounds(PARKED)
     window.contentView.addChildView(view)
     const wc = view.webContents
+    // One zoom for each page instead of one for each site, so that it holds from the first moment.
+    wc.setZoomMode('isolated')
+    wc.ipc.on('page-zoom', (e, url) => { e.returnValue = rect && e.senderFrame === wc.mainFrame ? zoomFor(hostOf(String(url)), rect) : undefined })
     wc.setWindowOpenHandler(({ url }) => {
       if (isWeb(url)) events.opened(url, Date.now() - acted < 5000)
       return { action: 'deny' }
@@ -116,13 +121,14 @@ export function embeddedPage(window: BrowserWindow, session: Session, /** Shows 
     wc.debugger.on('message', (_e, method, params, session) => events.message(method, params, session || undefined))
     const nav = wc.navigationHistory
     const refit = () => { if (!wc.isDestroyed()) place(rect) }
-    const hostNow = () => { try { return new URL(wc.getURL()).host } catch { return '' } }
+    const hostNow = () => hostOf(wc.getURL())
+    const zoomFor = (host: string, to: Rect) => Math.min(5, Math.max(.25, (wide() && !limit.width ? fitFor(to.width) : 1) * (chosen.get(host) ?? 1)))
     const place = (to?: Rect) => {
       if (to && hostNow()) {
-        const factor = Math.min(5, Math.max(.25, (wide() && !limit.width ? fitFor(to.width) : 1) * (chosen.get(hostNow()) ?? 1)))
+        const factor = zoomFor(hostNow(), to)
         if (Math.abs(wc.getZoomFactor() - factor) > .004) wc.setZoomFactor(factor)
       }
-      // Chromium has one zoom for all pages of a site, so a page out of sight changes its size instead, and keeps its layout.
+      // A page out of sight changes its size instead of its zoom, and keeps its layout.
       const z = to ? 1 : wc.getZoomFactor(), at = to ?? { ...PARKED, width: Math.round(PARKED.width * z), height: Math.round(PARKED.height * z) }
       const width = Math.min(limit.width ?? at.width, at.width), height = Math.min(limit.height ?? at.height, at.height)
       view.setBounds({ x: at.x + Math.round((at.width - width) / 2), y: at.y, width, height })

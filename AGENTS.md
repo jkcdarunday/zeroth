@@ -91,6 +91,7 @@ same address inside the container.
 - **Prompt prefix:** never put changing data in the system prompt or tool descriptions, and never edit old messages.
   A test in `tests/engine.test.ts` guards this.
 - **History validity:** every tool call needs a tool result with its call ID, even after Stop or a crash (`closeOpenCalls`).
+- **Zoom of pages** is set in `src/preload/page.ts`, before their first script. From the main process it comes too late. Whatever is in that file must stay out of sight of the pages.
 - **`pageScript.ts`** is sent to pages as source text, so `pageAgent` cannot reference anything outside itself.
 - **Extension API:** changing `src/extension-api/index.ts` incompatibly means raising `API_VERSION`.
 - **Native page views float above the DOM.** Hide them while a dialog is open. Menus of the browser go into `OverPage`.
