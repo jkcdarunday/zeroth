@@ -5,6 +5,7 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 ## Next
 
 - When an update is installed while Zeroth runs, it goes on as before and says so in the sidebar, with a button to restart. If threads are still working, it can wait for them.
+- On Windows, the installer asks a running Zeroth to quit instead of ending it by force, so what you were typing is kept. It says first that agents at work will stop.
 - Fixed: updating the package on Fedora and openSUSE removed the command `zeroth`. `0th` was not affected.
 - Changed pictures show how they were and how they are, next to each other or one over the other with a slider. SVG files show their picture above the text.
 - What fills the context: click how much of it is in use, or write `/context`. It shows how much goes to tools, instructions, answers, thinking, files, commands, web pages and pictures, and the largest single pieces. Its button condenses earlier messages.

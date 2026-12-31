@@ -23,8 +23,8 @@ scripts/e2e.sh [name…]                      # the same, or only some of them; 
 scripts/watch.sh [name [part]]              # opens a second screen at port 47691 and runs UI tests there, for a person to watch
 docker compose exec desktop npm run texts    # collects the texts of the interface again, for translations
 scripts/wine.sh setup | check | installer | remove  # runs the Windows build under Wine; makes the installer
-scripts/windows.sh HOST check | remove      # runs the Windows build on a real Windows over SSH; WSL=Ubuntu before it tries WSL too
-scripts/mac.sh HOST helper | check | remove # builds the Mac helper on a Mac over SSH; runs the Mac build there
+scripts/windows.sh HOST check | update | remove # runs the Windows build on a real Windows over SSH; WSL=Ubuntu before it tries WSL too
+scripts/mac.sh HOST helper | check | update | remove # builds the Mac helper on a Mac over SSH; runs the Mac build there
 npm run manifests                           # Homebrew cask, winget, PKGBUILD and latest.json (updates) for release/
 docker compose exec desktop sh scripts/jetbrains.sh # the plugin for JetBrains IDEs, after a build
 node scripts/rename.mjs "New Name" --dry       # what giving the app another name would change; without --dry it does it
@@ -108,6 +108,7 @@ same address inside the container.
 - **The commands `0th` and `zeroth`** are the launchers in `build/cli`, shipped in `resources/bin`. Write `0th` in docs. Linux packages link them (`scripts/linux-links.mjs`), the Windows installer adds the folder to the PATH.
 - **Updates while the app runs:** the running copy holds its old `app.asar` open, so Electron's `fs` never shows the new one; `original-fs` does. Start programs by `PROGRAM`, not by a path looked up later. The scripts of the packages are made by `scripts/linux-links.mjs`:
   rpm runs the removal script of the old version after the new one is installed. `ZEROTH_APP=<unpacked build> ZEROTH_NEXT=<another>` with `e2e/update.test.ts` tries a real one.
+  The Windows installer asks a running app to quit (`--quit`) before it ends it by force, see `build/installer.nsh`. `update` of `scripts/windows.sh` and `scripts/mac.sh` tries it there.
 - `electron-builder.yml`: every list of files needs `out/**`, or the whole project is packed.
 - **The name of the app:** when it stands alone in quotes and people read it, use `NAME`; find the app's own folders with `ownFolder` (`core/folder.ts`). In sentences just write it: `rename.mjs` finds it.
 - File writes must go through `authorizeWrite`; page actions must go through `authorize`.

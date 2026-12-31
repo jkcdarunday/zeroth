@@ -66,7 +66,9 @@ if (['run', 'review', 'threads', 'models', 'serve', 'help', '--help', '-h'].incl
   for (const s of ['SIGINT', 'SIGTERM'] as const) process.on(s, () => child.kill(s))
   app.exit(await new Promise<number>((r) => { child.on('close', (code) => r(code ?? 1)); child.on('error', () => r(1)) }))
 }
-if (!app.requestSingleInstanceLock()) app.exit(0)
+// The Windows installer asks the running copy to quit with this. Without one there is nothing to do.
+const quitting = words.includes('--quit')
+if (!app.requestSingleInstanceLock() || quitting) app.exit(0)
 // Without it Windows shows no notifications.
 if (process.platform === 'win32' && app.isPackaged) app.setAppUserModelId(APP_ID)
 /** Known before anything can take its place. */
@@ -682,7 +684,7 @@ async function main() {
     window.show(); window.focus()
     if (link) emit({ type: 'link', link })
   }
-  app.on('second-instance', (_, argv) => { const raw = argv.find((a) => a.startsWith('zeroth://')); if (raw) openLink(raw); else { window.show(); window.focus() } })
+  app.on('second-instance', (_, argv) => { if (argv.includes('--quit')) return app.quit(); const raw = argv.find((a) => a.startsWith('zeroth://')); if (raw) openLink(raw); else { window.show(); window.focus() } })
   app.on('activate', () => window.show())
 
   if (process.env.ELECTRON_RENDERER_URL) await window.loadURL(process.env.ELECTRON_RENDERER_URL)
