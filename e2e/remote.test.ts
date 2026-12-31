@@ -46,9 +46,11 @@ it('works on a project of another machine over SSH', async () => {
   await newThread(page)
   await button('Computer').click()
   await page.getByRole('menuitemradio', { name: 'farbox' }).click()
-  await page.getByPlaceholder('/path/to/project').fill(project)
+  await page.getByRole('dialog', { name: 'Create project' }).getByRole('button', { name: 'Add', exact: true }).click()
+  await page.getByPlaceholder('/path/to/project').fill(project); await button('Use this folder').click()
   await page.getByText(/A git repository, on/).waitFor() // it sees the repository there
-  await button('Open').click()
+  snap('new-project-on-another-computer')
+  await page.locator('.new-project').getByRole('button', { name: 'Create project' }).click()
   await page.locator('.start-strip').getByText('farbox').waitFor()
   model.script = [[{ tool: 'shell', args: { command: 'cat far.txt; echo "$HOME"; touch made.txt' } }], 'It is far away.']
   await send(page, 'look around')

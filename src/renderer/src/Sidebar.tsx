@@ -92,7 +92,7 @@ export function Sidebar({ threads: all, second, statuses, approvals, hosts, doin
           {dots.length > 0 && <section>{heading('dots', 'Assistants', null)}{!folded.includes('dots') && dots.map((x) => { const t = all.find((y) => y.id === x.threadId), s = t ? stateOf(t) : ''; return <button key={x.id} className={`entry lasting-one ${x.threadId === current ? 'on' : ''}`} onClick={() => d.open(x.threadId)}><Face look={x.look} mood={s === 'running' ? 'work' : s === 'waiting' ? 'ask' : s === 'unread' ? 'done' : 'rest'} /><span className="grow" translate="no">{x.name}</span>{s && <i className={`dot ${s}`} />}</button> })}</section>}
           {pinned.length > 0 && <section>{heading('pinned', 'Pinned', null)}{!folded.includes('pinned') && pinned.map(row)}</section>}
           {grouped && <section>
-            {heading('projects', 'Projects', <><MenuButton icon={<ListFilter />} className="icon" label="Sort and group" title="Sort and group" items={() => sorting} />{!isRemote && <button className="icon" aria-label="Add a project" title="Add a project" onClick={d.add}><FolderPlus /></button>}</>)}
+            {heading('projects', 'Projects', <><MenuButton icon={<ListFilter />} className="icon" label="Sort and group" title="Sort and group" items={() => sorting} />{!isRemote && <button className="icon" aria-label="Create project" title="Create project" onClick={d.add}><FolderPlus /></button>}</>)}
             {!folded.includes('projects') && (projects.length ? projects.map((p) => {
               const mine = rest.filter((t) => t.project === p && !t.loose), shut = folded.includes(p), name = projectName(settings, p)
               return (

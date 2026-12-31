@@ -1,4 +1,4 @@
-import { Archive, ArchiveRestore, AppWindow, Columns2, Copy, FileText, Folder, FolderInput, FolderOpen, FolderX, GitBranch, GitFork, Link, Mail, MailOpen, MessageCircle, Monitor, Pencil, Pin, PinOff, Plus, SquareArrowOutUpRight, Settings2, Share, Trash2 } from 'lucide-react'
+import { Archive, ArchiveRestore, AppWindow, Columns2, Copy, FileText, Folder, FolderInput, FolderOpen, FolderPlus, FolderX, GitBranch, GitFork, Link, Mail, MailOpen, MessageCircle, Monitor, Pencil, Pin, PinOff, Plus, SquareArrowOutUpRight, Settings2, Share, Trash2 } from 'lucide-react'
 import type { Settings, Thread, ThreadMeta } from '../../shared/types'
 import { api, isRemote } from './api'
 import type { MenuEntry } from './Menu'
@@ -81,7 +81,7 @@ export function projectChoices(d: Doings, now: string | undefined, host: string 
   return [
     ...d.projects.filter((p) => hostName(p) === host).map((p) => ({ label: projectName(d.settings, p), note: projectName(d.settings, p) === folderName(p) ? undefined : folderName(p), own: true, on: p === now, icon: <Folder />, run: () => pick(p) })),
     '-',
-    !isRemote && { label: host ? 'Another folder…' : 'Open a folder…', icon: <FolderOpen />, run: other },
+    !isRemote && { label: 'New project…', icon: <FolderPlus />, run: other },
     !host && { label: 'No project', icon: <MessageCircle />, on: now === '', run: () => pick('') },
   ]
 }

@@ -78,6 +78,7 @@ same address inside the container.
 - `src/renderer/src/RunHere.tsx` leads from no server to a first model, QVAC first; `ModelParts.tsx` what it shares with the Models page
 - `src/renderer/src/Button.tsx` every button with a text (`kind`, `icon`, `end`); `MenuButton` in `Menu.tsx` opens a menu and is built on it. Do not write `<button>` for these. A box takes its colour from `--fill`, which lights up under the pointer; what has no box needs a `:hover` of its own
 - `src/renderer/src/focus.ts` gives the keyboard back: whatever opens over the rest calls `useGiveBack()`. Dialogs are an `Overlay` (in the settings a `Sheet`), which does that, closes with Escape and keeps Tab inside. `Empty.tsx` is what a place shows while there is nothing in it
+- `src/renderer/src/NewProject.tsx` the window that makes a project; a project is still its main folder, `folderFor` in `places.ts` names a new one
 - `src/renderer/src/PictureChange.tsx` pictures in the changes, before and after; both sides are read from git by the IDs in the diff (`sidesOf`, `pictureAt`)
 - `src/renderer/src/Boundary.tsx` keeps a fault in one part from emptying the window
 - `src/renderer/src/Place.tsx` full pages next to the sidebar; use it for new places instead of a dialog

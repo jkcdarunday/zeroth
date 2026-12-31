@@ -17,12 +17,12 @@ it.skipIf(!host || !project)('works on a project of a computer of another kind',
   await button('Computer').click()
   await page.getByRole('menuitemradio', { name: host }).click()
   // The other computer remembers what was opened before, and then does not ask.
-  const strip = page.locator('.start-strip').getByText(host!), folder = page.getByPlaceholder('/path/to/project')
-  await strip.or(folder).first().waitFor()
-  if (await folder.isVisible()) {
-    await folder.fill(project!)
+  const strip = page.locator('.start-strip').getByText(host!), add = page.locator('.new-project').getByRole('button', { name: 'Add', exact: true })
+  await strip.or(add).first().waitFor()
+  if (await add.isVisible()) {
+    await add.click(); await page.getByPlaceholder('/path/to/project').fill(project!); await button('Use this folder').click()
     await page.getByText(/A git repository, on/).waitFor()
-    await button('Open').click()
+    await page.locator('.new-project').getByRole('button', { name: 'Create project' }).click()
   }
   await page.locator('.start-strip').getByText(host!).waitFor()
   model.script = [[{ tool: 'shell', args: { command: 'uname; cat far.txt; echo x > inside.txt; echo x > ../outside.txt; ls ..' } }], [{ tool: 'write_file', args: { path: 'made.ts', content: 'export {}\n' } }], 'It is far away.']

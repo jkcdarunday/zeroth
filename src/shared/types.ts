@@ -484,6 +484,8 @@ export interface Settings {
   fullView: boolean
   /** Folder for the files of chats without a project; inside the data folder when empty. */
   chatsFolder: string
+  /** Where projects are made that begin with only a name; a usual place when empty. */
+  projectsFolder: string
   /** Where a click on a file in a thread leads. */
   openFiles: 'here' | 'editor' | 'system'
   /** Days without anything new after which a thread goes to the archive; 0 is never. */

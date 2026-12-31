@@ -16,7 +16,8 @@ import { Button } from './Button'
 import { DOCUMENT, madeIn } from './Made'
 import { type Picture, Viewer } from './Viewer'
 import { Composer, type ComposerHandle, EFFORTS, MODES } from './Composer'
-import { FolderPrompt, ProjectPicker, StartStrip } from './Start'
+import { NewProject, type NewProjectChoice } from './NewProject'
+import { ProjectPicker, StartStrip } from './Start'
 import { MoveThread } from './MoveThread'
 import { Overview } from './Overview'
 import { type Command, type Filter, Palette } from './Palette'
@@ -91,6 +92,8 @@ export function App() {
   useEffect(() => { api.dots().then(setDots, () => {}) }, [])
   const [sshAsk, setSshAsk] = useState<{ id: string; host: string; prompt: string }[]>([])
   const [prompting, setPrompting] = useState<{ host?: string; initial?: string }>()
+  /** Straight to the system's window for folders; what was chosen can still be named and changed. */
+  const openFolder = () => void (isRemote ? Promise.resolve(undefined) : api.pickFolder()).then((initial) => { if (initial || isRemote) setPrompting({ initial }) })
   const [palette, setPalette] = useState<Filter>()
   const [scheduled, setScheduled] = useState(false)
   const [moving, setMoving] = useState(false), [help, setHelp] = useState(false), [shelf, setShelf] = useState(false)
@@ -515,7 +518,7 @@ export function App() {
     undo: () => takeBack(false), redo: () => takeBack(true), fullscreen: () => void api.windowDo('fullscreen').catch(fail), quit, help: () => setHelp(true), library: () => setShelf(true),
     searchSent: () => composer.current?.search(), background: () => composer.current?.background(),
     window: () => { if (thread) void api.popOut(thread.id).catch(fail) }, quick: () => void api.quickChat().catch(fail),
-    chat: () => void start(''), web: () => void start('', { webOnly: true }), temporary: () => void start('', { temporary: true }), folder: () => setPrompting({}), keys: () => openSettings('shortcuts'),
+    chat: () => void start(''), web: () => void start('', { webOnly: true }), temporary: () => void start('', { temporary: true }), folder: () => openFolder(), keys: () => openSettings('shortcuts'),
     reopen: () => { const id = closed.current.findLast((x) => threads?.some((t) => t.id === x) && !openTabs.includes(x)); if (id) { closed.current = closed.current.filter((x) => x !== id); void openThread(id).catch(fail) } },
     closeOthers: () => { if (thread) { closed.current.push(...openTabs.filter((x) => x !== thread.id)); setOpenTabs([thread.id]) } },
     find: () => { if (thread) setFinding((f) => f ?? { n: 0, by: 1 }); document.querySelector<HTMLInputElement>('.chat .find input')?.select() },
@@ -683,13 +686,14 @@ export function App() {
   const narrow = () => { if (innerWidth <= 860 && !isRemote) setSidebar(false) }
   const ownPlace = thread && !thread.loose && !isRemote ? state.settings.projects[thread.project] : undefined, inUse = ownPlace?.environments?.find((e) => e.name === ownPlace.environment) ?? ownPlace, contained = inUse?.containerKeeps ? inUse.container : undefined
   const beginning = !!thread && !thread.messages.length && run.status === 'idle' && !thread.parentId
-  const other = (host?: string) => { if (host || isRemote) setPrompting({ host }); else setPrompting({}) }
-  const addProject = async (p: string, choice?: ContainerChoice) => {
-    if (choice) await saveSettings({ projects: { ...state.settings.projects, [p]: { actions: [], ...state.settings.projects[p], ...choice } } })
+  const other = (host?: string) => setPrompting({ host })
+  const addProject = async (p: string, { folders = [], ...choice }: NewProjectChoice) => {
+    const had = state.settings.projects[p], all = [...new Set([...had?.folders ?? [], ...folders])]
+    if (had || all.length || Object.values(choice).some((v) => v !== undefined)) await saveSettings({ projects: { ...state.settings.projects, [p]: { actions: [], ...had, ...choice, ...(all.length && { folders: all }) } } })
     setPrompting(undefined)
     await start(p)
     // Made at once, so that the first command does not have to wait for it.
-    if (choice?.container && choice.containerKeeps) api.containerAct(p, 'start').catch(fail)
+    if (choice.container && choice.containerKeeps) api.containerAct(p, 'start').catch(fail)
   }
 
   const appActions = { onText: (x: string) => composer.current?.insert(x), onContext: (n: string, x: string) => composer.current?.attachText(n, x), aside: panel.items.flatMap((x) => (x.kind === 'app' && x.of ? [x.of] : [])), onAside: (call: string) => { if (thread) setPanel(thread.id, (p) => showItem(p, itemOf('app', call))) } }
@@ -785,12 +789,12 @@ export function App() {
       {moving && thread && <MoveThread thread={thread} hosts={state.hosts} folders={[...new Set([...state.settings.recentWorkspaces, ...state.threads.map((t) => t.project)])]} onClose={() => setMoving(false)}
         onMoved={async (id) => { setMoving(false); await openThread(id); setNotice('The thread goes on here. The earlier one is in the archive.') }} />}
       {sshAsk[0] && <SshAsk key={sshAsk[0].id} {...sshAsk[0]} onDone={() => setSshAsk((x) => x.slice(1))} />}
-      {prompting && <FolderPrompt host={prompting.host} initial={prompting.initial && pathOn(prompting.initial)} projects={state.settings.projects} onDone={(p, choice) => addProject(p, choice)} onClose={() => { prefill.current = undefined; setPrompting(undefined) }} />}
+      {prompting && <NewProject host={prompting.host} hosts={state.hosts.filter((h) => h.status === 'on').map((h) => h.name)} initial={prompting.initial && pathOn(prompting.initial)} settings={state.settings} onDone={addProject} onClose={() => { prefill.current = undefined; setPrompting(undefined) }} />}
       {palette && <Palette key={palette} first={palette} commands={commands} threads={state.threads.filter((t) => !t.parentId && !t.empty)} placeOf={(t) => (t.loose ? 'Chat' : projectName(state.settings, t.project))} threadId={isRemote ? undefined : thread?.id} recent={panel.items.concat(panel.closed.toReversed()).filter((x) => x.kind === 'file').map((x) => x.of!)}
         onThread={(id) => void openThread(id).catch(fail)} onFile={openFile} onClose={() => setPalette(undefined)} />}
       {help && <Help onClose={() => setHelp(false)} onKeys={() => { setHelp(false); openSettings('shortcuts') }} onError={fail} />}
       {setup && <Welcome away={settingsOpen || place === 'models'} settings={state.settings} models={models} extensions={state.extensions} shipped={state.shipped} onSave={saveSettings} onReload={() => void api.getState().then((s) => loadModels(s.settings), fail)} onError={fail}
-        onFolder={(text) => { prefill.current = text; setPrompting({}) }} onChat={(text) => { prefill.current = text; void start('') }} />}
+        onFolder={(text) => { prefill.current = text; if (text) setPrompting({}); else openFolder() }} onChat={(text) => { prefill.current = text; void start('') }} />}
       {party > 0 && <Confetti key={party} onDone={() => setParty(0)} />}
       {trouble && dialogOpen && <Trouble over text={trouble} onClose={() => setTrouble(undefined)} />}
       <div className="spoken" role="status">{spoken}</div>

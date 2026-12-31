@@ -1,6 +1,7 @@
 import { Copy, Download, Pencil, Plus, Search, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { AppState } from '../../shared/api'
+import { NAME } from '../../shared/brand'
 import type { ApprovalMode, Colours, FontStyle, ReasoningEffort, Settings, UpdateInfo } from '../../shared/types'
 import { api, bridge } from './api'
 import { Button } from './Button'
@@ -43,6 +44,7 @@ export function General({ draft, set, state }: PageProps & { state: AppState }) 
           <Switch on={draft.fullAccess} onChange={(fullAccess) => set({ fullAccess, ...(!fullAccess && full && { defaultApprovalMode: 'review' }) })} /></Row>
       </Section>
       <Section title="General">
+        <Row label="Folder for new projects" note="A project made with only a name gets a folder in it"><FolderPick value={draft.projectsFolder} usual={`${NAME}, in your home folder`} onPick={api.pickFolder} onChange={(projectsFolder) => set({ projectsFolder })} /></Row>
         <Row label="Folder for chats without a project" note="Each chat gets a folder in it for its files"><FolderPick value={draft.chatsFolder} usual={`${state.dataDir}/chats`} onPick={api.pickFolder} onChange={(chatsFolder) => set({ chatsFolder })} /></Row>
         <Row label="Terminals open" note="At the bottom they can stand side by side"><Pick value={draft.terminals} options={{ side: 'In the side panel', bottom: 'Across the bottom' }} onChange={(terminals: Settings['terminals']) => set({ terminals })} /></Row>
         <Row label="Open files in" note="Where a click on a file in a thread leads"><Pick value={draft.openFiles} options={{ here: 'The side panel', editor: 'Your editor', system: 'The file manager' }} onChange={(openFiles: Settings['openFiles']) => set({ openFiles })} /></Row>

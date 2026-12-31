@@ -5,7 +5,7 @@ import { homedir } from 'node:os'
 import path from 'node:path'
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from 'vitest'
 import { FakeModel } from './fake-model'
-import { type App, launch, newThread, openSettings, send, snap, startDisplay, stopDisplay, waitIdle } from './harness'
+import { type App, launch, newThread, openSettings, send, snap, startDisplay, stopDisplay, waitIdle, choose } from './harness'
 
 const podman = (...args: string[]) => execFileSync('podman', args, { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim()
 const ready = (() => { try { podman('image', 'exists', 'docker.io/library/debian:stable-slim'); return true } catch { return false } })()
@@ -21,18 +21,19 @@ afterEach(async (t) => {
 })
 
 it.skipIf(!ready)('makes a project with a container of its own, and works in it', async () => {
-  a = await launch({ ...model.settings(), defaultMode: 'auto' })
+  a = await launch({ ...model.settings(), defaultMode: 'auto', projectsFolder: base })
   const { page } = a, results = () => model.requests.at(-1).messages.filter((m: any) => m.role === 'tool').map((m: any) => m.content as string)
   page.setDefaultTimeout(8000)
   await newThread(page)
-  await page.getByRole('button', { name: 'Add a project' }).click()
-  const dialog = page.getByRole('dialog', { name: 'Add a project' })
-  await dialog.getByPlaceholder('/path/to/project').fill(`${base}/shop`)
-  await dialog.getByText('This folder will be made.').waitFor()
+  await page.getByRole('button', { name: 'Create project' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Create project' })
+  await dialog.getByLabel('Name').fill('Shop')
+  await dialog.getByText(`${base}/shop`).waitFor()
+  await dialog.getByText('Where commands run').click()
   await dialog.getByLabel('Commands run').selectOption('keeps')
   await dialog.getByLabel('Made from').fill('debian:stable-slim'); await dialog.getByLabel('Made from').press('Tab')
   snap('new-project-with-a-container')
-  await dialog.getByRole('button', { name: 'Make and open' }).click()
+  await dialog.getByRole('button', { name: 'Create project' }).click()
   const tag = page.getByRole('button', { name: 'Container', exact: true })
   await expect.poll(() => tag.getAttribute('title'), { timeout: 60_000 }).toContain('Running'); expect(existsSync(`${base}/shop`)).toBe(true)
 
@@ -87,13 +88,13 @@ it.skipIf(!ready)('opens the servers of a container made from a devcontainer.jso
   const { page } = a; page.setDefaultTimeout(8000)
   try {
     await newThread(page)
-    await page.getByRole('button', { name: 'Add a project' }).click()
-    const dialog = page.getByRole('dialog', { name: 'Add a project' })
-    await dialog.getByPlaceholder('/path/to/project').fill(`${base}/shop`); await page.waitForTimeout(700)
+    await page.getByRole('button', { name: 'Create project' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Create project' })
+    await choose(a, `${base}/shop`); await dialog.getByRole('button', { name: 'Add', exact: true }).click(); await dialog.getByText('Where commands run').click(); await page.waitForTimeout(700)
     await dialog.getByLabel('Commands run').selectOption('keeps')
     await expect.poll(() => dialog.getByLabel('Made from').inputValue()).toBe('./.devcontainer/devcontainer.json')
     await dialog.getByText('Not taken over').waitFor(); expect(await dialog.innerText()).toContain('runArgs'); snap('container-from-the-project')
-    await dialog.getByRole('button', { name: 'Open', exact: true }).click()
+    await dialog.getByRole('button', { name: 'Create project' }).click()
     const tag = page.getByRole('button', { name: 'Container', exact: true })
     await expect.poll(() => tag.innerText(), { timeout: 40_000 }).toBe('devcontainer.json')
     model.script = [

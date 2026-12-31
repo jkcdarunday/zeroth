@@ -53,6 +53,7 @@ export const DEFAULTS: Settings = {
   startScreen: 'last', welcomed: false, terminals: 'side',
   fullView: false,
   chatsFolder: '',
+  projectsFolder: '',
   openFiles: 'here',
   archiveAfter: 0,
   compressHistory: true,

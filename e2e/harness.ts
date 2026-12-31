@@ -77,6 +77,8 @@ export async function launch(settings: object, files: Record<string, string> = {
   return self
 }
 
+/** What the system's window for folders answers from now on. */
+export const choose = (a: App, folder: string) => a.app.evaluate(({ dialog }, f) => { dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [f] })) as never }, folder)
 export async function newThread(page: Page) {
   await page.locator('.sidebar').getByRole('button', { name: 'New thread', exact: true }).click()
   // The previous thread stays on screen until the new one has opened.

@@ -1,15 +1,11 @@
 import { Ellipsis, Folder, GitBranch, Laptop, MessageCircle, Server } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
-import { farProject } from '../../shared/far'
 import type { HostInfo, RepoInfo } from '../../shared/api'
-import type { ContainerChoice, Settings, Thread } from '../../shared/types'
-import { ContainerRows } from './ContainerParts'
-import { api, isRemote } from './api'
-import { Button } from './Button'
+import type { Thread } from '../../shared/types'
+import { api } from './api'
 import { MenuButton, type MenuEntry } from './Menu'
-import { hostName, isFull, projectName } from './places'
+import { hostName, projectName } from './places'
 import { type Doings, computerChoices, projectChoices } from './threadMenu'
-import { Overlay } from './Overlay'
 
 interface Where { thread: Thread; doings: Doings; hosts: HostInfo[]; /** Lets the user name a folder on a computer. */ onOther(host?: string): void; /** Starts there instead, with what was typed. */ onMove(project: string): void }
 
@@ -42,39 +38,5 @@ export function StartStrip({ thread, doings: d, hosts, onOther, onMove }: Where)
       <ProjectPicker icon={thread.loose ? <MessageCircle /> : <Folder />} thread={thread} doings={d} onOther={onOther} onMove={onMove}><span translate={thread.loose ? undefined : 'no'}>{thread.loose ? 'No project' : projectName(d.settings, thread.project)}</span></ProjectPicker>
       <MenuButton icon={start.worktree || thread.worktree ? <GitBranch /> : <Ellipsis />} label="How to work" title="Work in a separate copy, and more" items={more}>{start.worktree || thread.worktree ? start.base ? `Copy of ${start.base}` : 'Separate copy' : undefined}</MenuButton>
     </div>
-  )
-}
-
-/** Adds a project: a folder that is there or a new one, and where its commands run. */
-export function FolderPrompt({ host, initial = '', projects, onDone, onClose }: { host?: string; initial?: string; projects: Settings['projects']; onDone(project: string, choice?: ContainerChoice): Promise<void>; onClose(): void }) {
-  const [there, setThere] = useState<boolean>(), [choice, setChoice] = useState<ContainerChoice>(), [busy, setBusy] = useState(false), [wrong, setWrong] = useState<string>()
-  const [path, setPath] = useState(initial), full = isFull(path.trim()), project = host ? farProject(host, path.trim()) : path.trim()
-  const [repo, setRepo] = useState<RepoInfo | null>(), [dirs, setDirs] = useState<Awaited<ReturnType<typeof api.listFolders>>>()
-  const near = path.trim().replace(/[^/\\]*$/, '') || (full ? path.trim() : '~'), end = path.trim().slice(near === '~' ? 0 : near.length).toLowerCase()
-  useEffect(() => { let live = true; api.listFolders(host ? farProject(host, near) : near).then((d) => live && setDirs(d), () => live && setDirs(undefined)); return () => { live = false } }, [near, host])
-  useEffect(() => {
-    let live = true
-    setRepo(undefined)
-    setThere(undefined)
-    const timer = setTimeout(() => { if (full) { api.projectInfo(project).then((r) => live && setRepo(r ?? null), () => {}); api.listFolders(project).then(() => live && setThere(true), () => live && setThere(false)) } }, 150)
-    return () => { live = false; clearTimeout(timer) }
-  }, [project])
-  const folder = project.replace(/(?<=[^/\\:])[/\\]$/, '')
-  const add = async () => {
-    setBusy(true); setWrong(undefined)
-    try { if (there === false) await api.makeFolder(folder); await onDone(folder, choice) } catch (e) { setWrong((e as Error).message) } finally { setBusy(false) }
-  }
-  return (
-    <Overlay onClose={onClose}>
-      <form className="dialog small new-project" role="dialog" aria-label="Add a project" onSubmit={(e) => { e.preventDefault(); if (full && !busy) void add() }}>
-        <h1>{host ? `Add a project on ${host}` : 'Add a project'}</h1>
-        <label>Folder<div className="row"><input autoFocus value={path} onChange={(e) => setPath(e.target.value)} placeholder="/path/to/project" />{!host && !isRemote && <Button type="button" onClick={async () => { const p = await api.pickFolder(); if (p) setPath(p) }}>Browse…</Button>}</div></label>
-        {dirs && (host || isRemote) && <div className="dirs" role="group" aria-label="Folders there">{dirs.up && <Button type="button" onClick={() => setPath(`${dirs.up!.replace(/[/\\]$/, '')}/`)}>↑ Up</Button>}{dirs.names.filter((n) => n.toLowerCase().startsWith(end)).slice(0, 200).map((n) => <Button type="button" key={n} translate="no" onClick={() => setPath(`${dirs.at.replace(/[/\\]$/, '')}/${n}/`)}>{n}</Button>)}</div>}
-        <p className="hint">{there === false ? 'This folder will be made.' : repo ? `A git repository${repo.branch ? `, on ${repo.branch}` : ''}.` : repo === null ? 'Not a git repository, so changes cannot be reviewed or undone there.' : ' '}</p>
-        {!isRemote && <div className="rows"><ContainerRows value={{ ...projects[folder], ...choice }} project={full ? folder : undefined} onChange={(p) => setChoice({ ...choice, ...p })} /></div>}
-        {wrong && <p className="warning" role="alert">{wrong}</p>}
-        <footer><span className="grow" /><Button type="button" onClick={onClose}>Cancel</Button><Button kind="primary" disabled={!full || busy}>{there === false ? 'Make and open' : 'Open'}</Button></footer>
-      </form>
-    </Overlay>
   )
 }
