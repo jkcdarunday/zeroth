@@ -2,7 +2,7 @@
   "name": "zeroth-editor",
   "displayName": "Zeroth",
   "description": "Your Zeroth threads in the editor, and what you look at in the editor for the agent",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "publisher": "zeroth",
   "private": true,
   "license": "Apache-2.0",
