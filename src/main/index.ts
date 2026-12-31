@@ -7,6 +7,7 @@ import path from 'node:path'
 import { ForArm } from '../core/android/phone'
 import { offer, systems } from '../core/android/sdk'
 import { openAndroid } from './android'
+import originalFs from 'original-fs'
 import { BrowserWindow, Menu, Notification, app, clipboard, dialog, ipcMain, nativeImage, nativeTheme, powerMonitor, powerSaveBlocker, globalShortcut, protocol, safeStorage, shell, WebContentsView } from 'electron'
 import { type DESKTOP_METHODS, createHost } from '../core/host'
 import { parseLink } from '../core/links'
@@ -40,6 +41,7 @@ import { Chrome } from './chrome'
 import { offerDevices } from './devices'
 import { computerTools, frontWindow } from './computer'
 import { ComputerHistory, historyFile } from './computerHistory'
+import { Installed } from './installed'
 import { Updates, updatedBy } from './updates'
 import { Windows } from './windows'
 import { openDesktop } from './desktop'
@@ -67,6 +69,8 @@ if (['run', 'review', 'threads', 'models', 'serve', 'help', '--help', '-h'].incl
 if (!app.requestSingleInstanceLock()) app.exit(0)
 // Without it Windows shows no notifications.
 if (process.platform === 'win32' && app.isPackaged) app.setAppUserModelId(APP_ID)
+/** Known before anything can take its place. */
+const PROGRAM = process.execPath
 const PAGE = 'zeroth-page'
 protocol.registerSchemesAsPrivileged([{ scheme: PAGE, privileges: { standard: true, secure: true } }])
 let openLink = (raw: string) => { startLink = raw }
@@ -252,6 +256,20 @@ async function main() {
   let locked = false
   powerMonitor.on('lock-screen', () => { locked = true }); powerMonitor.on('unlock-screen', () => { locked = false })
   const updates = new Updates({ version: app.getVersion(), folder: path.join(data, 'updates'), url: () => engine.settings.updates.url, found: (info) => { emit({ type: 'update', info }); if (Notification.isSupported()) new Notification({ title: `Zeroth ${info.version} is there`, body: 'It is in the settings, under General.' }).show() } })
+  const replaced: Installed = new Installed({
+    file: path.join(process.resourcesPath, 'app.asar'), version: app.getVersion(), fs: originalFs.promises,
+    working: () => ({ threads: busy.size, programs: host.terminals.programs() }),
+    unwatched: () => !window.isFocused() || powerMonitor.getSystemIdleTime() >= 30,
+    found: () => {
+      emit({ type: 'installed' }); windows?.menu()
+      const { version, waiting } = replaced.info()
+      if (version && !waiting && version !== toldOf && Notification.isSupported()) { const n = new Notification({ title: `${NAME} ${version} is installed`, body: 'Restart to use it. Until then the earlier version goes on.' }); n.on('click', () => { window.show(); window.focus() }); n.show() }
+      toldOf = version
+    },
+    // The path by name: the program that runs has none any more once it was replaced.
+    restart: () => { app.relaunch({ execPath: PROGRAM, args: process.argv.slice(1).filter((a) => !a.startsWith('zeroth://')) }); app.quit() },
+  })
+  let toldOf: string | undefined
   const android = openAndroid({ seen: () => !window.isDestroyed() && window.isVisible(), choose: async (system) => { await host.api.saveSettings({ ...engine.settings, android: { ...engine.settings.android, system } }); emit({ type: 'settings', settings: engine.settings }) }, data, sight: (id) => engine.sight(id, 'square'), settings: () => engine.settings, emit, title: (id) => engine.listThreads().find((t) => t.id === id)?.title, frame: (f) => { if (!window.isDestroyed()) window.webContents.send('android', f) } })
   const history = new ComputerHistory(historyFile(data), { settings: () => engine.settings.history, desktop: desk, idle: () => (locked ? Infinity : powerMonitor.getSystemIdleTime()),
     picture: async () => { const { image } = await frontWindow(desk as Exclude<typeof desk, string>), all = nativeImage.createFromBuffer(Buffer.from(image.base64, 'base64')); return (all.getSize().width > 1100 ? all.resize({ width: 1100, quality: 'good' }) : all).toJPEG(55) },
@@ -420,6 +438,7 @@ async function main() {
     },
     checkUpdate: () => updates.check(),
     updatedBy: async () => updatedBy(),
+    installed: async () => replaced.info(), restart: async (when) => replaced.restart(when),
     getUpdate: async () => {
       const file = await updates.download((done) => emit({ type: 'update-progress', done }))
       // Packages that no program opens by itself are shown where they lie.
@@ -589,7 +608,7 @@ async function main() {
   }
   windows = new Windows({
     main: window, talk: () => emit({ type: 'talk' }), settings: () => engine.settings, threads: () => engine.listThreads(), busy: () => busy, openThread: (id) => emit({ type: 'open-thread', threadId: id }), newThread: () => emit({ type: 'new-thread' }), history: () => (engine.settings.history.on ? { paused: history.paused, toggle: () => { history.paused = !history.paused; windows!.menu() } } : undefined),
-    shot: () => void shotOfFront(false).catch((e: Error) => { window.show(); dialog.showErrorBox('The window could not be captured', e.message) }), quit: () => app.quit(),
+    shot: () => void shotOfFront(false).catch((e: Error) => { window.show(); dialog.showErrorBox('The window could not be captured', e.message) }), quit: () => app.quit(), newer: () => replaced.info().version, restart: () => { const { threads, programs } = replaced.info(); if (threads || programs) window.show(); else replaced.restart('now') },
     told: () => { engine.setSettings({ ...engine.settings, trayTold: true }); emit({ type: 'settings', settings: engine.settings }); void host.api.saveSettings(engine.settings) },
     keepQuick: (quickAt) => { engine.setSettings({ ...engine.settings, quickAt }); emit({ type: 'settings', settings: engine.settings }) },
   })
@@ -620,7 +639,7 @@ async function main() {
   remotes.start(host)
   await history.start()
   // A copy that was not installed cannot be replaced by a package.
-  if (app.isPackaged) updates.start()
+  if (app.isPackaged) { updates.start(); await replaced.start() }
   await control.apply()
   windows.apply()
   const channels = new Channels({

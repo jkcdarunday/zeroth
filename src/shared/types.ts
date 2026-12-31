@@ -200,6 +200,8 @@ export interface PluginInfo { author?: string; about?: string; category?: string
 export interface CatalogueEntry { /** A single skill instead of a plugin. */ skill?: boolean; name: string; title: string; description?: string; category?: string; /** Why it cannot be installed. */ problem?: string }
 export interface Catalogue { source: string; name: string; plugins: CatalogueEntry[] }
 
+/** Another version was put in the place of the one that runs. */
+export interface InstalledInfo { version?: string; /** Restarts by itself once all is done. */ waiting: boolean; threads: number; programs: number }
 export interface UpdateInfo { current: string; /** A newer one. */ version?: string; notes?: string; size?: number; /** There is a package for this computer. */ available: boolean }
 export interface ProjectEnvironment extends ContainerChoice { name: string; setup?: string; vars?: Record<string, string> }
 export interface ContainerChoice {
@@ -718,7 +720,7 @@ export type EngineEvent =
   | { type: 'language'; done: number; all: number }
   /** The agent took its thread to another computer, where it has another name. */
   | { type: 'thread-moved'; threadId: string; to: string }
-  | { type: 'update'; info: UpdateInfo } | { type: 'update-progress'; done: number }
+  | { type: 'installed' } | { type: 'update'; info: UpdateInfo } | { type: 'update-progress'; done: number }
   | { type: 'quick-shown' }
   | { type: 'talk' }
   /** A thread that a command of another one started. */

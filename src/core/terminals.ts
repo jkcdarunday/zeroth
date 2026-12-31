@@ -61,6 +61,8 @@ export class Terminals {
     if (!e || (threadId && e.info.threadId !== threadId)) throw new Error(`There is no terminal "${id}".`)
     return e
   }
+  /** How many programs run in them, other than a shell that waits for the user. */
+  programs = () => [...this.all.values()].filter((e) => e.info.command && e.info.exitCode === undefined).length
   info = (id: string, threadId: string) => ({ ...this.get(id, threadId).info })
   /** Raw output, to fill a newly opened view. `end` tells which data events it already includes. */
   replay(id: string) { const e = this.get(id); return { text: e.pendingOut ? e.buffer.slice(0, -e.pendingOut.length) : e.buffer, end: e.sent } }

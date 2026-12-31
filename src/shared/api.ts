@@ -1,7 +1,7 @@
 import type { AndroidFrame, AndroidOffer, AndroidState, AndroidSystem } from './android'
 import type { LISTS, SERVERS } from '../core/suggested'
 import type { Trial, LlamaVariant, ModelsState, OfferedFamily, OfferedModel } from './models'
-import type { ImageData, ModelRef, FoundServer, ContainerInfo, SearchServer, ShippedExtension, StatusInfo, ContextUse, ServerPrompt } from './types'
+import type { ImageData, ModelRef, FoundServer, ContainerInfo, SearchServer, ShippedExtension, StatusInfo, ContextUse, InstalledInfo, ServerPrompt } from './types'
 import type { UpdateInfo, MadeThing, Finding, ProjectEnvironment, ScheduledTask, QueuedMessage, ApprovalDecision, ApprovalRequest, ForgetHistory, Bookmark, BrowserExtension, Contact, PasswordTool, BrowserDownload, BrowserVisit, Catalogue, ChromeTab, ClearBrowserData, DeepLink, ThreadStart, EditorInfo, EngineEvent, ExtensionInfo, McpStatus, HelperTool, HistoryEntry, ImportItem, Memory, ModelInfo, PackInfo, PageAction, PageHosts, PageInfo, PluginInfo, PullDetail, PullFilter, PullReview, PullSummary, Recording, Rect, ReviewScope, RunStatus, SavedLogin, Settings, SkillInfo, Statistics, StorageInfo, Suggestion, TerminalInfo, TextFile, Thread, ThreadMeta, VoiceTake } from './types'
 
 import type { Dot, DotChange, DotLook } from './dots'
@@ -242,6 +242,10 @@ export interface Api {
   updatedBy(): Promise<string | undefined>
   /** Downloads the newer version and opens the package; the system installs it. */
   getUpdate(): Promise<void>
+  /** Whether another version was installed since this one started. */
+  installed(): Promise<InstalledInfo>
+  /** Starts the app again: at once, when all threads are done, or after all not. */
+  restart(when: 'now' | 'idle' | 'never'): Promise<void>
   /** Has the model describe how the user writes, from messages they sent. */
   describeWriting(): Promise<string>
   /** Node.js, Python and the like, as commands of the agent see them. */

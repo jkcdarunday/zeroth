@@ -74,7 +74,7 @@ same address inside the container.
 - `jetbrains` the same pages in the IDEs of JetBrains, in Java; `browser-extension` the same in the side panel of Chrome
 - `native` helpers: desktop and command runner with sandbox for Windows in C, built by `scripts/native.sh`; desktop for macOS in Objective-C, built on a Mac by `scripts/mac.sh`; `android/Helper.java` runs in the phone
 - `src/main` window, IPC, `computer.ts` (desktop use; `desktopX11.ts`, `desktopKde.ts` with `dbus.ts`, `desktopSway.ts`, `desktopWindows.ts` and `desktopMac.ts` with `desktopHelper.ts`), browser (`browser.ts`, `browserTools.ts`, `pageScript.ts`; pages through `driver.ts` or `chrome.ts`), `recorder.ts`,
-  `trayThere.ts` (whether closing the window may hide it), `extensions.ts`, `passwordTools.ts`, `computerHistory.ts`, `updates.ts`
+  `trayThere.ts` (whether closing the window may hide it), `extensions.ts`, `passwordTools.ts`, `computerHistory.ts`, `updates.ts` (looks for new versions), `installed.ts` (notices that one was installed meanwhile)
 - `src/renderer/src/RunHere.tsx` leads from no server to a first model, QVAC first; `ModelParts.tsx` what it shares with the Models page
 - `src/renderer/src/Button.tsx` every button with a text (`kind`, `icon`, `end`); `MenuButton` in `Menu.tsx` opens a menu and is built on it. Do not write `<button>` for these. A box takes its colour from `--fill`, which lights up under the pointer; what has no box needs a `:hover` of its own
 - `src/renderer/src/focus.ts` gives the keyboard back: whatever opens over the rest calls `useGiveBack()`. Dialogs are an `Overlay` (in the settings a `Sheet`), which does that, closes with Escape and keeps Tab inside. `Empty.tsx` is what a place shows while there is nothing in it
@@ -106,6 +106,8 @@ same address inside the container.
 - **Android:** never use the usual adb server or a phone plugged in; go through `Phone`. Nothing of Google's SDK is shipped.
 - **MCP views** (`McpApp.tsx`) are pages of strangers: whatever they ask for needs an approval or the user's own click.
 - **The commands `0th` and `zeroth`** are the launchers in `build/cli`, shipped in `resources/bin`. Write `0th` in docs. Linux packages link them (`scripts/linux-links.mjs`), the Windows installer adds the folder to the PATH.
+- **Updates while the app runs:** the running copy holds its old `app.asar` open, so Electron's `fs` never shows the new one; `original-fs` does. Start programs by `PROGRAM`, not by a path looked up later. The scripts of the packages are made by `scripts/linux-links.mjs`:
+  rpm runs the removal script of the old version after the new one is installed. `ZEROTH_APP=<unpacked build> ZEROTH_NEXT=<another>` with `e2e/update.test.ts` tries a real one.
 - `electron-builder.yml`: every list of files needs `out/**`, or the whole project is packed.
 - **The name of the app:** when it stands alone in quotes and people read it, use `NAME`; find the app's own folders with `ownFolder` (`core/folder.ts`). In sentences just write it: `rename.mjs` finds it.
 - File writes must go through `authorizeWrite`; page actions must go through `authorize`.

@@ -3,6 +3,7 @@ import { useRef, useState } from 'react'
 import type { HostInfo } from '../../shared/api'
 import type { ApprovalRequest, RunStatus, SidebarEntry, ThreadMeta } from '../../shared/types'
 import { Mark } from './Mark'
+import { NewVersion } from './NewVersion'
 import { api, isRemote } from './api'
 import { Button } from './Button'
 import { hasDraft } from './drafts'
@@ -120,6 +121,7 @@ export function Sidebar({ threads: all, second, statuses, approvals, hosts, doin
         </>}
       </nav>
       {noting && !isRemote && <small className="noting" title="Settings, Computer history"><i className="dot running" />Noting which windows you use</small>}
+      {!isRemote && <NewVersion onError={d.fail} />}
       {!isRemote && <div className="foot"><Button icon={<Settings />} className="entry" onClick={onSettings}>Settings</Button>
         <MenuButton icon={<CircleHelp />} above className="icon" label="Help and more" title="Help and more" items={() => [{ label: 'What’s new and troubleshooting', icon: <CircleHelp />, run: () => onGo('help') }, { label: 'Quick chat', icon: <PawPrint />, run: () => onGo('quick') }, { label: 'Keyboard shortcuts', icon: <Keyboard />, run: () => onGo('keys') }]} /></div>}
       {isRemote && <div className="foot"><NotifyHere onError={d.fail} /></div>}

@@ -22,6 +22,9 @@ export interface WindowDeps {
   /** The notes on what the user does, while they are switched on. */
   history(): { paused: boolean; toggle(): void } | undefined
   quit(): void
+  /** The version that was installed while this one runs. */
+  newer(): string | undefined
+  restart(): void
   keepQuick(at: { x: number; y: number }): void
   /** The user has been told where the window went. */
   told(): void
@@ -142,7 +145,7 @@ export class Windows {
     return taken
   }
   menu() {
-    const notes = this.deps.history(), busy = this.deps.busy(), threads = this.deps.threads().filter((t) => !t.parentId && !t.archived)
+    const notes = this.deps.history(), newer = this.deps.newer(), busy = this.deps.busy(), threads = this.deps.threads().filter((t) => !t.parentId && !t.archived)
     const working = threads.filter((t) => busy.has(t.id)), recent = threads.filter((t) => !busy.has(t.id)).slice(0, 5)
     this.tray?.setContextMenu(Menu.buildFromTemplate([
       { label: 'Open Zeroth', click: () => this.showMain() },
@@ -153,6 +156,7 @@ export class Windows {
       ...recent.map((t) => ({ label: t.title.slice(0, 60), click: () => this.showMain(t.id) })),
       ...(notes ? [{ label: notes.paused ? 'Go on with the computer history' : 'Pause the computer history', click: notes.toggle }] : []),
       { type: 'separator' },
+      ...(newer ? [{ label: `Restart to use ${NAME} ${newer}`, click: () => this.deps.restart() }] : []),
       { label: 'Quit', click: () => this.deps.quit() },
     ]))
   }

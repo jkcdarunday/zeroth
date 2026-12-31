@@ -6,7 +6,8 @@ import react from '@vitejs/plugin-react'
 const strictScripts = { name: 'strict-scripts', apply: 'build' as const, transformIndexHtml: (html: string) => html.replace("script-src 'self' 'unsafe-inline'", "script-src 'self'") }
 
 export default defineConfig({
-  main: {},
+  // Built into Electron, which the bundler does not know.
+  main: { build: { rollupOptions: { external: ['original-fs'] } } },
   // Sandboxed preloads must be CommonJS.
   preload: { build: { rollupOptions: { output: { format: 'cjs', entryFileNames: '[name].cjs' } } } },
   renderer: {
