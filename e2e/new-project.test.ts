@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from 'vitest'
 import { FakeModel } from './fake-model'
-import { type App, choose, launch, newThread, send, snap, startDisplay, stopDisplay, waitIdle } from './harness'
+import { type App, choose, launch, newThread, openPane, send, snap, startDisplay, stopDisplay, waitIdle } from './harness'
 
 let a: App, base: string
 const model = new FakeModel()
@@ -28,6 +28,10 @@ it('makes a project from nothing but a name', async () => {
   // The agent works in it.
   model.script = [[{ tool: 'write_file', args: { path: 'plan.md', content: 'Go.\n' } }], 'Written.']
   await send(page, 'Plan it'); await waitIdle(page); expect(existsSync(path.join(folder, 'plan.md'))).toBe(true)
+  // Its changes can be reviewed, before there is any commit.
+  await openPane(page, 'Changes'); await page.locator('.review, .diff, .changes').getByText('plan.md').first().waitFor(); snap('new-project-changes')
+  expect(existsSync(path.join(folder, '.git'))).toBe(true)
+  await newThread(page); await page.getByRole('button', { name: 'How to work' }).click(); await page.getByText('Separate copies need a first commit').waitFor(); await page.keyboard.press('Escape')
   // The same name again gets a folder of its own.
   dialog = await ask(); await dialog.getByLabel('Name').fill('copenhagen trip'); await dialog.getByText(`${folder}-2`).waitFor()
   await page.keyboard.press('Escape'); await dialog.waitFor({ state: 'hidden' }); expect(existsSync(`${folder}-2`)).toBe(false)
@@ -42,6 +46,7 @@ it('takes folders that are there, the first as the main one', async () => {
   snap('new-project-folders')
   await dialog.getByRole('button', { name: 'Create project' }).click()
   await page.locator('.start-strip').getByText('shop').waitFor(); await expect.poll(async () => (await projects())[shop]?.folders).toEqual([docs])
+  expect(existsSync(path.join(shop, '.git'))).toBe(false)
   await page.getByRole('button', { name: 'Yes, I trust it' }).click()
   model.script = [[{ tool: 'write_file', args: { path: path.join(docs, 'guide.md'), content: 'Hello.\n' } }], 'Written.']
   await send(page, 'Write the guide'); await waitIdle(page); expect(existsSync(path.join(docs, 'guide.md'))).toBe(true)

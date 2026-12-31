@@ -50,7 +50,7 @@ export function NewProject({ host: first, hosts, initial, settings, onDone, onCl
     setBusy(true); setWrong(undefined)
     try {
       if (fresh) await api.makeFolder(on(usual!.at))
-      if (fresh || !there) await api.makeFolder(on(folder))
+      if (fresh || !there) await api.makeFolder(on(folder), !!fresh)
       await onDone(on(folder), { ...choice, name: name.trim() && name.trim() !== folderName(folder) ? name.trim() : undefined, folders: folders.slice(1),
         // Nothing is in it yet that could come from a stranger.
         ...(fresh && { trust: 'yes' as const }) })

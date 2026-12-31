@@ -1869,6 +1869,7 @@
  "Sends the signal called Global Privacy Control. In some places it is binding for websites.",
  "Sent. The thread works in the background.",
  "Separate copies",
+ "Separate copies need a first commit",
  "Separate copies of the project have their own",
  "Separate copy",
  "Separate light and dark modes",

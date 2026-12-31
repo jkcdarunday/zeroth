@@ -569,10 +569,11 @@ export async function createHost(data: string, ui: HostUi): Promise<Host> {
       return url
     },
     testTask: (task) => scheduler.test(task),
-    makeFolder: async (folder) => {
+    makeFolder: async (folder, repository) => {
       if (!path.isAbsolute(folder)) throw new Error('Give the whole path of the folder.')
       if (!existsSync(path.dirname(folder))) throw new Error(`There is no folder ${path.dirname(folder)}.`)
-      await mkdir(folder, { recursive: true })
+      // Only in one that was not there before. Without git the project works as well, only without a review of changes.
+      if ((await mkdir(folder, { recursive: true })) && repository) await git.git(folder, ['init', '-q']).catch(() => {})
     },
     containerState: async (project, id) => { const folder = id ? engine.getThread(id).workspace : project; return { ...(await containers.state(folder)), suggest: suitable(folder), files: recipesIn(folder) } },
     containerUrl: (id, url) => engine.reachUrl(engine.getThread(id), url),

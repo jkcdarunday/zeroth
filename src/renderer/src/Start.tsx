@@ -22,7 +22,7 @@ export function StartStrip({ thread, doings: d, hosts, onOther, onMove }: Where)
   useEffect(() => { let live = true; setRepo(undefined); if (!thread.loose) api.projectInfo(thread.project).then((r) => { if (live) setRepo(r) }, () => {}); return () => { live = false } }, [thread.project, thread.loose])
   const start = thread.start ?? {}, set = (p: Thread['start']) => void api.updateThread(thread.id, { start: p }).catch(d.fail)
   const goTo = (h?: string) => { const known = d.projects.find((p) => hostName(p) === h); if (known) onMove(known); else if (h) onOther(h); else onMove('') }
-  const more = (): MenuEntry[] => repo && !thread.worktree ? [
+  const more = (): MenuEntry[] => repo && !repo.lastCommit ? [{ label: 'Separate copies need a first commit', off: true }] : repo && !thread.worktree ? [
     { label: 'Work in the folder itself', icon: <Folder />, on: !start.worktree, run: () => set(undefined) },
     { label: 'Work in a separate copy', note: 'So threads cannot overwrite each other', icon: <GitBranch />, on: !!start.worktree, run: () => set({ withChanges: true, ...start, worktree: true }) },
     '-',

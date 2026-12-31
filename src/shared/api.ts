@@ -208,7 +208,8 @@ export interface Api {
   /** Runs a task that is not saved yet, once. */
   testTask(task: ScheduledTask): Promise<string>
   /** What the project's own `.agents/environment.json` suggests. */
-  makeFolder(folder: string): Promise<void>
+  /** `repository` begins one in git there, unless the folder was there already. */
+  makeFolder(folder: string, repository?: boolean): Promise<void>
   /** The lasting container of a project, or of the separate copy that a thread works in. */
   containerState(project: string, thread?: string): Promise<ContainerInfo & { /** An image or a file of the project that suits what is there. */ suggest?: string; /** Files of the project that describe a container, and what they ask for in vain. */ files?: { file: string; skips: string[]; problem?: string }[] }>
   /** The same address as it is reached from this computer, when a server in the container of the thread answers there. */
