@@ -12,6 +12,7 @@ import type { ExtensionInfo, Hook, ModelRef, ModelSettings, ProjectEnvironment, 
 import { FOREIGN_EVENTS } from '../../core/foreignHooks'
 import { api, isRemote } from './api'
 import type { ModelsByProvider } from './App'
+import { hostName } from './places'
 import { Button } from './Button'
 import { manageModels } from './Pickers'
 import { QVAC } from './RunHere'
@@ -199,6 +200,7 @@ export function Projects({ draft, set, first }: PageProps & { first?: string }) 
         <Row label="Name" note="Shown instead of the name of the folder"><Text label="Name of the project" value={own.name ?? ''} placeholder={project.split(/[\\/]/).pop()} onChange={(name) => update({ name: name.trim() || undefined })} /></Row>
         <Row label="More folders" note="The agent can read and change these as freely as the project itself, also from a thread in a separate copy"><Button type="button" onClick={() => void api.pickFolder().then((f) => { if (f && !folders.includes(f)) update({ folders: [...folders, f] }) })}>Add folder</Button></Row>
         {folders.map((f) => <Row key={f} className="inner" label={<code translate="no">{f}</code>}><button type="button" className="icon" aria-label={`Remove ${f}`} title={`Remove ${f}`} onClick={() => update({ folders: folders.filter((x) => x !== f) })}><Trash2 /></button></Row>)}
+        {!hostName(project) && <Row label="Own browser data" note="Cookies and sign-ins in the built-in browser stay apart from those of other projects, so it can have accounts of its own. It starts signed out. Saved passwords, bookmarks and history are shared."><Switch on={!!own.ownBrowser} onChange={(on) => update({ ownBrowser: on || undefined })} /></Row>}
         <Row below label="Setup for separate copies" note="Runs once in every new copy, before the agent starts"><Text label="Setup script" lines={3} value={own.setup ?? ''} placeholder="npm ci" onChange={(setup) => update({ setup })} /></Row>
       </Section>
       <Environments key={`${project} environment`} project={project} own={own} update={update} />

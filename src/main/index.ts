@@ -36,7 +36,7 @@ import { PasswordTools } from './passwordTools'
 import { BrowserTabs } from './browserTabs'
 import { browserTools } from './browserTools'
 import { BrowserData, readPasswordCsv, siteOf } from './browserData'
-import { browserSession, certificates, clearAlone, setBrowserProxy, setSessionDeps } from './browser'
+import { type Profile, browserSession, certificates, clearProfile, hasProfile, setBrowserProxy, setSessionDeps } from './browser'
 import { Hush } from './hush'
 import { Chrome } from './chrome'
 import { offerDevices } from './devices'
@@ -170,12 +170,21 @@ async function main() {
     // A thread on another computer has no files here, and its agent no hand in this browser.
     const threadOf = () => (remotes.hostOf(id) ? ({ ...remotes.meta(id)!, workspace: path.join(data, 'downloads') } as unknown as Thread) : engine.getThread(id))
     if (!b) browsers.set(id, (b = new BrowserTabs(id, window, {
-      emit, workspace: () => threadOf().workspace, webOnly: () => !!threadOf().webOnly, tempDir: path.join(data, 'downloads'), recordings: () => (engine.settings.recordBrowser && !remotes.hostOf(id) ? filmsOf(id) : undefined), confirm: (title, detail) => engine.confirm(id, title, detail),
+      emit, workspace: () => threadOf().workspace, webOnly: () => !!threadOf().webOnly, profile: () => profileOf(id), tempDir: path.join(data, 'downloads'), recordings: () => (engine.settings.recordBrowser && !remotes.hostOf(id) ? filmsOf(id) : undefined), confirm: (title, detail) => engine.confirm(id, title, detail),
       data: browserData, settings: () => engine.settings.browser, working: () => busy.has(id), downloadRule: (url) => engine.siteAccess(threadOf(), url, false, 'download'), openOutside: openUrl,
       browseRule: (url) => engine.siteAccess(threadOf(), url, false, 'browse'), right: rightOf,
     })))
     return b
   }
+  const profileOf = (id: string): Profile => {
+    if (remotes.hostOf(id)) return undefined
+    const { webOnly, project } = engine.getThread(id)
+    return webOnly ? { alone: id } : engine.settings.projects[project]?.ownBrowser ? { project } : undefined
+  }
+  /** What is shared, and what projects have or had of their own. */
+  const signedIn = () => [browserSession(), ...Object.entries(engine.settings.projects).filter(([p, s]) => s.ownBrowser || hasProfile(p)).map(([project]) => browserSession({ project }))]
+  /** Opens pages again that belong to other sign-ins by now. */
+  const sortBrowsers = () => { for (const [id, b] of [...browsers]) if (b.outdated) { closeBrowser(id); browserFor(id).changed() } }
   const filmsOf = (id: string) => path.join(data, 'recordings', engine.getThread(id).id)
   let chrome: Chrome | undefined
   const ownChrome = async () => {
@@ -190,6 +199,7 @@ async function main() {
     return own ?? (what === 'camera' || what === 'microphone' ? b[what] : b.rights[what])
   }
   setSessionDeps({
+    made: (ses) => offerDevices(ses, devices),
     right: rightOf,
     reach: async (url, contentsId) => {
       const id = [...browsers].find(([, t]) => t.owns(contentsId ?? -1))?.[0]
@@ -215,13 +225,13 @@ async function main() {
     },
   })
   const hush = new Hush((pid) => pid === process.pid || app.getAppMetrics().some((m) => m.pid === pid))
-  offerDevices(browserSession(), {
+  const devices: Parameters<typeof offerDevices>[1] = {
     usable: (contents) => [...browsers.values()].some((b) => b.owns(contents.id) && !b.drives(contents.id)),
     ask: async (message, detail, choices) => {
       const { response } = await dialog.showMessageBox(window, { type: 'question', message, detail, buttons: [...choices, 'Cancel'], defaultId: choices.length, cancelId: choices.length, noLink: true })
       return response < choices.length ? response : undefined
     },
-  })
+  }
   const closeBrowser = (id: string) => {
     browsers.get(id)?.destroy()
     browsers.delete(id)
@@ -241,8 +251,8 @@ async function main() {
   })
   const data = app.getPath('userData')
   const passwords = new PasswordTools(() => engine.settings.browser.passwordTools)
-  const browserData = new BrowserData(path.join(data, 'browser'), browserSession, passwords)
-  const addons = new Extensions(browserSession, () => engine.settings.browser.extensions)
+  const browserData = new BrowserData(path.join(data, 'browser'), signedIn, passwords)
+  const addons = new Extensions(signedIn, () => engine.settings.browser.extensions)
   const desk = await openDesktop(data)
   const wayland = process.platform === 'linux' && process.env.XDG_SESSION_TYPE === 'wayland'
   let stopKey = false, listenForStop: (() => Promise<void>) | undefined
@@ -308,7 +318,7 @@ async function main() {
     taskFailed: (task, error) => { if (Notification.isSupported()) new Notification({ title: `${task.name} did not run`, body: error }).show() },
     shown: (id) => { if (browserData.tabsOf(id).length) browserFor(id); browsers.get(id)?.changed() },
     openFile: (file, line) => editors.open(file, line),
-    deleted: (id) => { closeBrowser(id); clearAlone(id); browserData.keepTabs(id, []); desktops.delete(id); android.forget(id) },
+    deleted: (id) => { closeBrowser(id); void clearProfile({ alone: id }); browserData.keepTabs(id, []); desktops.delete(id); android.forget(id) },
   })
   const { engine } = host
   /** Folders that the user can lose together with a project. Only projects can be asked for, and of the system's own folders none. */
@@ -550,7 +560,7 @@ async function main() {
       const tab = browserFor(id).active, url = URL.canParse(tab.url) ? new URL(tab.url) : undefined, c = url && certificates.get(url.hostname), site = url && siteOf(url.hostname)
       return {
         host: url?.host ?? '', secure: url?.protocol === 'https:', ...(url?.protocol === 'https:' && c && { certificate: { subject: c.subjectName, issuer: c.issuerName, until: c.validExpiry * 1000 } }),
-        cookies: (await browserData.cookies()).find((x) => x.site === site)?.count ?? 0, logins: url && !tab.external ? await browserData.logins(url.origin) : [],
+        cookies: (await browserData.cookies([browserSession(profileOf(id))])).find((x) => x.site === site)?.count ?? 0, logins: url && !tab.external ? await browserData.logins(url.origin) : [],
         tools: tab.siteTools.map(({ name, description }) => ({ name, description })), zoom: Math.round((tab.driver.zoom?.() ?? 1) * 100),
       }
     },
@@ -583,7 +593,7 @@ async function main() {
       return [...count].map(([site, n]) => ({ site, count: n })).sort((x, y) => x.site.localeCompare(y.site))
     },
     takeCookies: async (sites) => browserData.takeCookies((await (await ownChrome()).cookies()).filter((c) => sites.includes(siteOf(c.domain)))),
-    browserClearSite: (site) => browserData.clearSite(site),
+    browserClearSite: (site, id) => browserData.clearSite(siteOf(site), id ? [browserSession(profileOf(id))] : undefined),
     browserClear: (what) => browserData.clear(what),
     browserDownloads: async () => browserData.downloaded(),
     showDownload: async (id) => { const d = browserData.downloaded().find((x) => x.id === id); if (d?.path) shell.showItemInFolder(d.path) },
@@ -637,9 +647,10 @@ async function main() {
   const known = (method: string): method is keyof Api => Object.hasOwn(own, method) || Object.hasOwn(host.api, method)
   const call = (method: keyof Api, args: unknown[]) => ((Object.hasOwn(own, method) ? own : remotes.api) as Record<string, (...a: unknown[]) => Promise<unknown>>)[method]!(...args)
   const run = async (method: keyof Api, args: unknown[]) => {
-    const value = await call(method, args)
+    const before = Object.keys(engine.settings.projects), value = await call(method, args)
+    if (method === 'moveTo') sortBrowsers()
     if (method === 'getState') return { ...(value as AppState), editors: editors.list() }
-    if (method === 'saveSettings') { windows!.send('event', { type: 'settings', settings: engine.settings }); nativeTheme.themeSource = engine.settings.theme; void android.phone.changed().catch(() => {}); for (const b of browsers.values()) b.refit(); await viaProxy(); await addons.apply(); await control.apply(); const taken = windows!.apply(); if (taken.length) throw new Error(`Saved, but another program already uses ${taken.join(' and ')}.`) }
+    if (method === 'saveSettings') { windows!.send('event', { type: 'settings', settings: engine.settings }); nativeTheme.themeSource = engine.settings.theme; void android.phone.changed().catch(() => {}); for (const b of browsers.values()) b.refit(); await viaProxy(); await addons.apply(); sortBrowsers(); for (const p of before) if (!engine.settings.projects[p] && hasProfile(p)) await clearProfile({ project: p }); await control.apply(); const taken = windows!.apply(); if (taken.length) throw new Error(`Saved, but another program already uses ${taken.join(' and ')}.`) }
     return value
   }
   const setDevices = async (devices: Settings['devices']) => {

@@ -105,6 +105,7 @@ same address inside the container.
 - **`src/core` also runs on SSH machines**, where node-pty and Electron do not exist.
 - Commands of the agent need `authorizeCommand`, `sandboxArgv` and `commandEnv` together, with the same box. Stopping one in a container needs `endJob` as well.
 - **Chats with only the web** (`t.webOnly`) get nothing of the user. Tools reach them only through the list in `webOnly.ts`; whatever else goes into a prompt or a tool of theirs (instructions, skills, files, sessions) has to look at `webOnly` too.
+- **Sign-ins of the browser:** never `browserSession()` for the page of a thread; `profileOf` in `src/main/index.ts` says whose cookies it has. What clears or lists cookies goes over `signedIn()`.
 - **Points in pictures:** send pictures only through `fit` and `hint` of `sight.ts`, and refuse points when what was shown has moved since.
 - **Android:** never use the usual adb server or a phone plugged in; go through `Phone`. Nothing of Google's SDK is shipped.
 - **MCP views** (`McpApp.tsx`) are pages of strangers: whatever they ask for needs an approval or the user's own click.

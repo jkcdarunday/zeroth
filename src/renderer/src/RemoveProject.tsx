@@ -60,7 +60,7 @@ export function RemoveProject({ project: p, threads, settings, onSave, onGone, o
     <Overlay onClose={onClose}>
       <div className="dialog small" role="alertdialog" aria-label="Remove project">
         <h1>Remove {name}?</h1>
-        <p className="hint">It goes off the list.{mine.length > 0 && ` ${mine.length === 1 ? 'Its thread goes' : `Its ${mine.length} threads go`} into the archive.`}{!too && ' The folder itself stays as it is.'}</p>
+        <p className="hint">It goes off the list.{mine.length > 0 && ` ${mine.length === 1 ? 'Its thread goes' : `Its ${mine.length} threads go`} into the archive.`}{own?.ownBrowser && ' Its cookies and sign-ins in the browser are deleted.'}{!too && ' The folder itself stays as it is.'}</p>
         {here && <div className="check"><input type="checkbox" id="folder-too" checked={too} disabled={!loss || !!loss.refused || busy} onChange={(e) => setToo(e.target.checked)} />
           <label htmlFor="folder-too">Also delete the folder<small className="path" translate="no">{p}</small>{loss?.refused && <small>{loss.refused}</small>}</label></div>}
         {too && loss && <div className="warning losses" role="alert"><div>

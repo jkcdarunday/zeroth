@@ -1,5 +1,8 @@
+import { createHash } from 'node:crypto'
+import { existsSync } from 'node:fs'
+import path from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { type Certificate, type ContextMenuParams, type DownloadItem, nativeImage, session } from 'electron'
+import { type Certificate, type ContextMenuParams, type DownloadItem, type Session, app, nativeImage, session } from 'electron'
 import { type Shown, type Sight, fit, partOf, shareOf } from '../core/sight'
 import { USUAL } from '../shared/picture'
 import { framed } from './framed'
@@ -64,8 +67,17 @@ const ready = new Set<string>()
 let proxy: Electron.ProxyConfig | undefined
 /** For the browser of the user and those of chats that only have the web. */
 export const setBrowserProxy = (p: Electron.ProxyConfig) => { proxy = p; browserSession(); return Promise.all([...ready].map((r) => session.fromPartition(r).setProxy(p))) }
-/** What sites left in the browser of a chat that only has the web. */
-export const clearAlone = (id: string) => { if (ready.has(`zeroth-web-${id}`)) void browserSession(id).clearStorageData() }
+/** Whose cookies and sign-ins a page has: those that all share, those of one project, or none, in a chat that only has the web. */
+export type Profile = { alone: string } | { project: string } | undefined
+export const partitionOf = (of: Profile) => (!of ? PARTITION : 'alone' in of ? `zeroth-web-${of.alone}` : `${PARTITION}-${createHash('sha256').update(of.project).digest('hex').slice(0, 16)}`)
+/** Whether a project ever had sign-ins of its own. */
+export const hasProfile = (project: string) => existsSync(path.join(app.getPath('userData'), 'Partitions', partitionOf({ project }).slice('persist:'.length)))
+/** Takes away what sites left in one of these. */
+export async function clearProfile(of: Profile) {
+  if (of && 'alone' in of && !ready.has(partitionOf(of))) return
+  const ses = browserSession(of)
+  await Promise.all([ses.clearStorageData(), ses.clearCache(), ses.clearAuthCache()])
+}
 export interface SessionDeps {
   /** Asks sites not to sell or share data. */
   privacy(): boolean
@@ -75,17 +87,20 @@ export interface SessionDeps {
   right(url: string, what: SiteRight): SiteRule
   ask(origin: string, what: SiteRight, contentsId?: number): Promise<boolean>
   place(): { latitude: number; longitude: number } | undefined
+  /** Prepares a browser that the user can sign in with. */
+  made(ses: Session): void
   /** Where an address on localhost leads for the thread of a page. */
   reach(url: string, contentsId?: number): Promise<string>
 }
 const RIGHTS: Record<string, SiteRight> = { geolocation: 'location', notifications: 'notifications', 'clipboard-read': 'clipboard' }
 let deps: SessionDeps | undefined
 export const setSessionDeps = (d: SessionDeps) => { deps = d }
-/** The browser of the user, with their sign-ins. With `alone`, the id of a chat that only has the web, one that starts empty, is never saved, and does not reach this computer or its network. */
-export function browserSession(alone?: string) {
-  const partition = alone ? `zeroth-web-${alone}` : PARTITION, ses = session.fromPartition(partition)
+/** The browser with the sign-ins of the user, or of one project. That of a chat with only the web starts empty, is never saved, and does not reach this computer or its network. */
+export function browserSession(of?: Profile) {
+  const partition = partitionOf(of), alone = !!of && 'alone' in of, ses = session.fromPartition(partition)
   if (!ready.has(partition)) {
     ready.add(partition)
+    if (!alone) deps?.made(ses)
     if (proxy) void ses.setProxy(proxy)
     // An ordinary Chromium. Many sites treat unknown additions to the name as an outdated browser.
     ses.setUserAgent(ses.getUserAgent().replace(/ (?!AppleWebKit|Chrome|Safari)[\w.-]+\/\S+/g, '').replace(/(Chrome\/\d+)[\d.]*/, '$1.0.0.0'))

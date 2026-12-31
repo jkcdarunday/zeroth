@@ -26,11 +26,14 @@ export async function unpackExtension(file: string, root: string): Promise<strin
 /** Extensions of Chrome in the built-in browser. Electron runs those that work on pages, not those that need the toolbar. */
 export class Extensions {
   private problems = new Map<string, string>()
-  constructor(private session: () => Session, private wanted: () => { path: string; on: boolean }[]) {}
+  constructor(private sessions: () => Session[], private wanted: () => { path: string; on: boolean }[]) {}
 
   /** Brings what runs in line with the settings. */
   async apply() {
-    const { extensions } = this.session(), wanted = this.wanted().filter((e) => e.on).map((e) => path.resolve(e.path)), running = extensions.getAllExtensions()
+    for (const ses of this.sessions()) await this.applyTo(ses)
+  }
+  private async applyTo({ extensions }: Session) {
+    const wanted = this.wanted().filter((e) => e.on).map((e) => path.resolve(e.path)), running = extensions.getAllExtensions()
     for (const e of running) if (!wanted.includes(path.resolve(e.path))) extensions.removeExtension(e.id)
     for (const p of wanted) {
       if (running.some((e) => path.resolve(e.path) === p)) continue
@@ -38,7 +41,7 @@ export class Extensions {
     }
   }
   async list(): Promise<BrowserExtension[]> {
-    const running = this.session().extensions.getAllExtensions()
+    const running = this.sessions()[0]!.extensions.getAllExtensions()
     return Promise.all(this.wanted().map(async ({ path: p, on }) => {
       type Manifest = { name?: string; version?: string; default_locale?: string; options_page?: string; options_ui?: { page?: string }; action?: { default_popup?: string }; browser_action?: { default_popup?: string } }
       const live = running.find((e) => path.resolve(e.path) === path.resolve(p))

@@ -6,7 +6,7 @@ import { type BrowserWindow, type ContextMenuParams, type DownloadItem, Menu, ty
 import type { BrowserSettings, EngineEvent, Rect, SiteRight, SiteRule } from '../shared/types'
 import type { BrowserData } from './browserData'
 import { resolveReal } from '../core/tools/paths'
-import { AgentBrowser, type TabHost, browserSession } from './browser'
+import { AgentBrowser, type Profile, type TabHost, browserSession, partitionOf } from './browser'
 import { type PageDriver, type PageEvents, embeddedPage } from './driver'
 import { Recorder } from './recorder'
 
@@ -15,6 +15,8 @@ export interface TabsDeps {
   workspace(): string
   /** For a chat that only has the web, see core/webOnly.ts. */
   webOnly(): boolean
+  /** Whose sign-ins its pages have. */
+  profile(): Profile
   tempDir: string
   /** Where recordings go, or nothing when they are switched off. */
   recordings(): string | undefined
@@ -53,7 +55,9 @@ export class BrowserTabs implements TabHost {
     return steps
   }
 
+  private profile: Profile
   constructor(readonly threadId: string, private window: BrowserWindow, private deps: TabsDeps) {
+    this.profile = deps.profile()
     for (const t of deps.data.tabsOf(threadId).slice(0, MAX_TABS)) { const tab = this.add(); tab.later = t }
     if (this.tabs[0]) { this.current = this.tabs[0]; this.changed() }
   }
@@ -108,7 +112,7 @@ export class BrowserTabs implements TabHost {
 
   add(make?: (events: PageEvents) => PageDriver): AgentBrowser {
     if (this.tabs.length >= MAX_TABS) throw new Error(`There are already ${MAX_TABS} tabs. Close one first.`)
-    const tab = new AgentBrowser(make ?? embeddedPage(this.window, browserSession(this.deps.webOnly() ? this.threadId : undefined), () => this.deps.settings().desktopWidth), this)
+    const tab = new AgentBrowser(make ?? embeddedPage(this.window, browserSession(this.profile), () => this.deps.settings().desktopWidth), this)
     tab.driver.contents?.on('found-in-page', (_e, r) => { this.found = { at: r.activeMatchOrdinal, of: r.matches }; this.changed() })
     if (this.deps.webOnly()) tab.driver.contents?.setWebRTCIPHandlingPolicy('disable_non_proxied_udp')
     tab.offerTools = this.deps.settings().siteTools
@@ -146,6 +150,8 @@ export class BrowserTabs implements TabHost {
     tab.later = last
     this.select(tab.id)
   }
+  /** Its thread now belongs to other sign-ins than its pages were opened with. */
+  get outdated() { return partitionOf(this.profile) !== partitionOf(this.deps.profile()) }
   private over = false
   destroy() {
     this.over = true

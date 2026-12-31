@@ -53,7 +53,7 @@ export class BrowserData {
   contacts: Contact[] = []
   /** Open tabs by thread, to bring them back after a restart. */
   private openTabs: Record<string, { url: string; title: string }[]> = {}
-  constructor(private dir: string, private session: () => Session, private others?: PasswordTools) {
+  constructor(private dir: string, /** All that the user can be signed in with, the shared one first. */ private sessions: () => Session[], private others?: PasswordTools) {
     try {
       const kept = JSON.parse(readFileSync(path.join(dir, 'browser.json'), 'utf8')) as { visits?: BrowserVisit[]; downloads?: BrowserDownload[]; bookmarks?: Bookmark[]; contacts?: Contact[]; tabs?: Record<string, { url: string; title: string }[]> }
       this.visits = kept.visits ?? []
@@ -135,14 +135,14 @@ export class BrowserData {
 
   // --- cookies and the rest ---
 
-  async cookies(): Promise<{ site: string; count: number }[]> {
+  async cookies(of = this.sessions()): Promise<{ site: string; count: number }[]> {
     const count = new Map<string, number>()
-    for (const c of await this.session().cookies.get({})) { const s = siteOf(c.domain ?? ''); count.set(s, (count.get(s) ?? 0) + 1) }
+    for (const ses of of) for (const c of await ses.cookies.get({})) { const s = siteOf(c.domain ?? ''); count.set(s, (count.get(s) ?? 0) + 1) }
     return [...count].map(([site, n]) => ({ site, count: n })).sort((a, b) => a.site.localeCompare(b.site))
   }
-  /** Puts cookies of the user's own Chrome into this browser. Returns how many it accepted. */
+  /** Puts cookies of the user's own Chrome into the browser that all share. Returns how many it accepted. */
   async takeCookies(list: ChromeCookie[]): Promise<number> {
-    const ses = this.session()
+    const ses = this.sessions()[0]!
     const done = await Promise.allSettled(list.map((c) => ses.cookies.set({
       url: `http${c.secure ? 's' : ''}://${c.domain.replace(/^\./, '')}${c.path}`, name: c.name, value: c.value, path: c.path, secure: c.secure, httpOnly: c.httpOnly,
       // Without a leading dot the cookie belongs to that one host, which is said by leaving the domain out.
@@ -152,8 +152,9 @@ export class BrowserData {
     await ses.cookies.flushStore()
     return done.filter((d) => d.status === 'fulfilled').length
   }
-  async clearSite(site: string) {
-    const ses = this.session(), origins = new Set<string>()
+  async clearSite(site: string, of = this.sessions()) { for (const ses of of) await this.clearIn(ses, site) }
+  private async clearIn(ses: Session, site: string) {
+    const origins = new Set<string>()
     for (const c of await ses.cookies.get({})) {
       const domain = c.domain!.replace(/^\./, '')
       if (siteOf(domain) !== site) continue
@@ -168,10 +169,10 @@ export class BrowserData {
     const recent = this.visits.filter((v) => v.at >= from)
     if (what.cookies) {
       // Chromium does not tell when a cookie was made, so "the last hour" means the sites used in it.
-      if (!what.since) await this.session().clearStorageData()
+      if (!what.since) await Promise.all(this.sessions().map((s) => s.clearStorageData()))
       else for (const site of new Set(recent.map((v) => siteOf(new URL(v.url).hostname)))) await this.clearSite(site)
     }
-    if (what.cache) await this.session().clearCache()
+    if (what.cache) await Promise.all(this.sessions().map((s) => s.clearCache()))
     if (what.history) this.visits = this.visits.filter((v) => v.at < from)
     if (what.downloads) this.downloads = this.downloads.filter((d) => d.at < from || d.state === 'running')
     await this.flush()

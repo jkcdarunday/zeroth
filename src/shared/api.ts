@@ -429,7 +429,8 @@ export interface Api {
   /** Sites with cookies in the user's own Chrome, and copying those of some. */
   chromeCookies(): Promise<{ site: string; count: number }[]>
   takeCookies(sites: string[]): Promise<number>
-  browserClearSite(site: string): Promise<void>
+  /** Everywhere, or only where a thread is signed in. */
+  browserClearSite(site: string, thread?: string): Promise<void>
   browserClear(what: ClearBrowserData): Promise<void>
   browserDownloads(): Promise<BrowserDownload[]>
   showDownload(id: string): Promise<void>
