@@ -11,7 +11,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 :is(button, select) { --fill: var(--raised); } :is(button, select):hover:not(:disabled) { --fill: color-mix(in srgb, var(--text) 10%, var(--raised)); }
 button { background: var(--fill); border: 1px solid var(--line); border-radius: 8px; padding: 4px 11px; cursor: default; white-space: nowrap; }
 button:hover:not(:disabled) { border-color: color-mix(in srgb, var(--dim) 55%, var(--line)); }
-button:disabled { opacity: .4; cursor: default; }
+button:disabled { opacity: .4; cursor: default; } button.danger { color: var(--bad); }
 /* The box of the text goes from the top of the capitals to the baseline, so that these are centred whatever the font and the scale of the screen; the padding gives the line its height back. */
 .button-text { display: block; min-width: 0; overflow: inherit; text-overflow: inherit; text-box: trim-both cap alphabetic; padding-block: calc((1lh - 1cap) / 2); }
 /* Without weight, so that any place can lay it out differently. */
@@ -131,7 +131,7 @@ details summary { cursor: pointer; color: var(--dim); font-size: 13px; }
 .dialog .row > input:not([type=checkbox]) { flex: 1; } .dialog small { color: var(--dim); } .dialog small.bad { color: var(--bad); }
 .dialog > label { display: flex; justify-content: space-between; align-items: center; gap: 12px; } .dialog > label input:not([type=checkbox]) { width: 140px; }
 .field { display: flex; align-items: center; gap: 12px; } .field span { width: 170px; flex: none; color: var(--dim); } .field input:not([type=checkbox]) { flex: 1; }
-.dialog.small > label { flex-direction: column; align-items: stretch; } .dialog.small > label input { width: auto; }
+.dialog.small > .hint { padding: 0; margin: 0; } .dialog.small > label { flex-direction: column; align-items: stretch; } .dialog.small > label input { width: auto; }
 .dialog footer { display: flex; justify-content: flex-end; gap: 8px; position: sticky; bottom: -20px; background: var(--side); padding: 12px 0 20px; margin-bottom: -20px; }
 .recent { display: flex; flex-direction: column; gap: 4px; } .recent button { text-align: left; overflow: hidden; text-overflow: ellipsis; }
 
@@ -160,7 +160,7 @@ details summary { cursor: pointer; color: var(--dim); font-size: 13px; }
 
 .overlay.top { place-items: start center; padding-top: 12vh; }
 kbd { font: 12px var(--mono); color: var(--dim); }
-.check { display: flex; gap: 8px; align-items: baseline; } .check small { display: block; } .sub { padding-left: 24px; display: flex; flex-direction: column; gap: 8px; } .field select { flex: 1; }
+.check { display: flex; gap: 8px; align-items: baseline; } .check small { display: block; } .check small.path { white-space: normal; overflow-wrap: anywhere; } .sub { padding-left: 24px; display: flex; flex-direction: column; gap: 8px; } .field select { flex: 1; }
 .rule { align-items: center; } .rule code { flex: 1; }
 
 .dialog textarea { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px; resize: vertical; flex: 1; width: 100%; }

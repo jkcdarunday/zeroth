@@ -17,6 +17,7 @@ import { DOCUMENT, madeIn } from './Made'
 import { type Picture, Viewer } from './Viewer'
 import { Composer, type ComposerHandle, EFFORTS, MODES } from './Composer'
 import { NewProject, type NewProjectChoice } from './NewProject'
+import { RemoveProject } from './RemoveProject'
 import { ProjectPicker, StartStrip } from './Start'
 import { MoveThread } from './MoveThread'
 import { Overview } from './Overview'
@@ -91,6 +92,7 @@ export function App() {
   useEffect(() => { api.pages().then(setWritten, () => {}) }, [])
   useEffect(() => { api.dots().then(setDots, () => {}) }, [])
   const [sshAsk, setSshAsk] = useState<{ id: string; host: string; prompt: string }[]>([])
+  const [removing, setRemoving] = useState<string>()
   const [prompting, setPrompting] = useState<{ host?: string; initial?: string }>()
   /** Straight to the system's window for folders; what was chosen can still be named and changed. */
   const openFolder = () => void (isRemote ? Promise.resolve(undefined) : api.pickFolder()).then((initial) => { if (initial || isRemote) setPrompting({ initial }) })
@@ -655,7 +657,7 @@ export function App() {
   if (!state) return <div className="boot">{trouble ?? 'Starting…'}</div>
   const run = thread ? statuses[thread.id] ?? { status: 'idle' as const } : { status: 'idle' as const }
   // Native page views sit above the DOM, so they must hide while a dialog is open.
-  const dialogOpen = settingsOpen || !!sshAsk.length || !!prompting || !!palette || scheduled || pulls || !!place || films || !!mark || !!viewing || help || shelf || !state.settings.welcomed
+  const dialogOpen = settingsOpen || !!sshAsk.length || !!prompting || !!removing || !!palette || scheduled || pulls || !!place || films || !!mark || !!viewing || help || shelf || !state.settings.welcomed
 
   const children = new Map(state.threads.filter((t) => t.parentId === thread?.id && t.parentCall).map((meta) => [meta.parentCall!, { meta, running: (statuses[meta.id]?.status ?? 'idle') !== 'idle' }]))
   // A side chat asks in its own tab while that is open.
@@ -681,8 +683,9 @@ export function App() {
   )
   const doings: Doings = {
     settings: state.settings, projects: recent, current: thread?.id, fail, say: setNotice, save: (p) => { noteSettings(state.settings, p); return saveSettings(p) }, removed: gone, start: (p) => { narrow(); void start(p) }, add: () => setPrompting({}),
-    open: (id) => { narrow(); if (id === second) setSecond(undefined); openThread(id).catch(fail) }, beside: setSecond, rename: (id) => setRenaming(id), configure: (p) => { setConfiguring(p); openSettings('projects') },
+    open: (id) => { narrow(); if (id === second) setSecond(undefined); openThread(id).catch(fail) }, beside: setSecond, rename: (id) => setRenaming(id), configure: (p) => { setConfiguring(p); openSettings('projects') }, remove: setRemoving,
   }
+  const said = notice && <div className="aside"><div><span className="lines">{notice}</span><button className="icon" aria-label="Dismiss" title="Dismiss" onClick={() => setNotice(undefined)}><X /></button></div></div>
   const narrow = () => { if (innerWidth <= 860 && !isRemote) setSidebar(false) }
   const ownPlace = thread && !thread.loose && !isRemote ? state.settings.projects[thread.project] : undefined, inUse = ownPlace?.environments?.find((e) => e.name === ownPlace.environment) ?? ownPlace, contained = inUse?.containerKeeps ? inUse.container : undefined
   const beginning = !!thread && !thread.messages.length && run.status === 'idle' && !thread.parentId
@@ -734,7 +737,7 @@ export function App() {
           {beginning && !thread.temporary && !thread.webOnly && <Suggestions key={`ideas-${thread.id}`} id={thread.id} onText={(x) => { composer.current?.insert(x) }} onOpen={(id) => void openThread(id).catch(fail)} />}
           <Trust key={thread.project} project={thread.project} check={`${thread.id} ${run.status === 'idle'}`} known={thread.loose || state.settings.trustNew ? 'yes' : state.settings.projects[thread.project]?.trust} onTrust={(trust) => void saveSettings({ projects: { ...state.settings.projects, [thread.project]: { actions: [], ...state.settings.projects[thread.project], trust } } }).catch(fail)} onError={fail} />
           {trouble && !dialogOpen && <Trouble text={trouble} onClose={() => setTrouble(undefined)} />}
-          {notice && <div className="aside"><div><span className="lines">{notice}</span><button className="icon" aria-label="Dismiss" title="Dismiss" onClick={() => setNotice(undefined)}><X /></button></div></div>}
+          {said}
           {aside?.thread === thread.id && (
             <div className="aside"><div><strong>{aside.question}</strong><Button aria-label="Dismiss" onClick={() => setAside(undefined)}>×</Button></div>{aside.answer ? <Markdown text={aside.answer} /> : <span>Thinking about it…</span>}</div>
           )}
@@ -752,6 +755,7 @@ export function App() {
           <h1>What are we working on?</h1>
           <div className="row"><Button icon={<Plus />} kind="primary" onClick={() => void start()}>New thread</Button><Button onClick={() => void start('')}>Chat without a project</Button><Button title="It has the web, and nothing of this computer" onClick={() => void start('', { webOnly: true })}>Web only</Button></div>
           {trouble && !dialogOpen && <Trouble text={trouble} onClose={() => setTrouble(undefined)} />}
+          {said}
         </main>
       )}
 
@@ -790,6 +794,7 @@ export function App() {
         onMoved={async (id) => { setMoving(false); await openThread(id); setNotice('The thread goes on here. The earlier one is in the archive.') }} />}
       {sshAsk[0] && <SshAsk key={sshAsk[0].id} {...sshAsk[0]} onDone={() => setSshAsk((x) => x.slice(1))} />}
       {prompting && <NewProject host={prompting.host} hosts={state.hosts.filter((h) => h.status === 'on').map((h) => h.name)} initial={prompting.initial && pathOn(prompting.initial)} settings={state.settings} onDone={addProject} onClose={() => { prefill.current = undefined; setPrompting(undefined) }} />}
+      {removing && <RemoveProject project={removing} threads={state.threads} settings={state.settings} onSave={doings.save} onGone={gone} onDone={(said) => { setRemoving(undefined); setNotice(said) }} onClose={() => setRemoving(undefined)} />}
       {palette && <Palette key={palette} first={palette} commands={commands} threads={state.threads.filter((t) => !t.parentId && !t.empty)} placeOf={(t) => (t.loose ? 'Chat' : projectName(state.settings, t.project))} threadId={isRemote ? undefined : thread?.id} recent={panel.items.concat(panel.closed.toReversed()).filter((x) => x.kind === 'file').map((x) => x.of!)}
         onThread={(id) => void openThread(id).catch(fail)} onFile={openFile} onClose={() => setPalette(undefined)} />}
       {help && <Help onClose={() => setHelp(false)} onKeys={() => { setHelp(false); openSettings('shortcuts') }} onError={fail} />}

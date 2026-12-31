@@ -1,7 +1,7 @@
 import type { AndroidFrame, AndroidOffer, AndroidState, AndroidSystem } from './android'
 import type { LISTS, SERVERS } from '../core/suggested'
 import type { Trial, LlamaVariant, ModelsState, OfferedFamily, OfferedModel } from './models'
-import type { ImageData, ModelRef, FoundServer, ContainerInfo, SearchServer, ShippedExtension, StatusInfo, ContextUse, InstalledInfo, ServerPrompt } from './types'
+import type { FolderLoss, ImageData, ModelRef, FoundServer, ContainerInfo, SearchServer, ShippedExtension, StatusInfo, ContextUse, InstalledInfo, ServerPrompt } from './types'
 import type { UpdateInfo, MadeThing, Finding, ProjectEnvironment, ScheduledTask, QueuedMessage, ApprovalDecision, ApprovalRequest, ForgetHistory, Bookmark, BrowserExtension, Contact, PasswordTool, BrowserDownload, BrowserVisit, Catalogue, ChromeTab, ClearBrowserData, DeepLink, ThreadStart, EditorInfo, EngineEvent, ExtensionInfo, McpStatus, HelperTool, HistoryEntry, ImportItem, Memory, ModelInfo, PackInfo, PageAction, PageHosts, PageInfo, PluginInfo, PullDetail, PullFilter, PullReview, PullSummary, Recording, Rect, ReviewScope, RunStatus, SavedLogin, Settings, SkillInfo, Statistics, StorageInfo, Suggestion, TerminalInfo, TextFile, Thread, ThreadMeta, VoiceTake } from './types'
 
 import type { Dot, DotChange, DotLook } from './dots'
@@ -45,6 +45,10 @@ export interface Api {
   searchText(id: string, text: string): Promise<TextHit[]>
   /** Shows a project in the file manager. */
   openFolder(project: string): Promise<void>
+  /** What would be gone with the folder of a project on this computer. */
+  projectLoss(project: string): Promise<FolderLoss>
+  /** Moves the folder of a project to the trash. It is never deleted for good. */
+  trashProject(project: string): Promise<void>
   setArchived(id: string, archived: boolean): Promise<void>
   /** With `copyFiles`, the new thread works in a separate copy with the same changes. */
   fork(id: string, upTo?: string, copyFiles?: boolean): Promise<Thread>

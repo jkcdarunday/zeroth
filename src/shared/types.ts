@@ -376,6 +376,17 @@ export interface BoardPost { n: number; from: string; to?: string; text: string;
 export interface ThreadStart { worktree?: boolean; base?: string; withChanges?: boolean }
 export type ThreadMeta = Pick<Thread, 'branch' | 'id' | 'title' | 'project' | 'createdAt' | 'updatedAt' | 'side' | 'temporary' | 'webOnly' | 'lasting' | 'pinned' | 'archived' | 'unread' | 'parentId' | 'parentCall' | 'loose' | 'role' | 'phase'> & { worktree: boolean; /** Nothing was said yet. */ empty?: boolean }
 
+/** What would be gone with the folder of a project. */
+export interface FolderLoss {
+  /** Why it must not be deleted. */
+  refused?: string
+  files: number; bytes: number; /** Counting took too long, so there is more. */ more?: boolean
+  /** Git repositories below it. */
+  repos: number
+  /** Work that may be saved nowhere else, `unknown` when git could not tell. `commits` are those on no remote. */
+  git?: { changes: number; commits: number; stashes: number; remote: boolean } | 'unknown'
+}
+
 export type FontStyle = 'medium' | 'bold' | 'italic'
 export interface Colours { accent?: string; background?: string; text?: string; contrast?: number }
 

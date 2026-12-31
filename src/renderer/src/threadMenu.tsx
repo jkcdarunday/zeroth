@@ -10,7 +10,7 @@ import { base64, sharePage } from './share'
 export interface Doings {
   settings: Settings; projects: string[]; current?: string
   open(id: string): void; beside(id: string): void; rename(id: string): void; removed(id: string): void
-  start(project?: string): void; /** Asks for the folder of another project. */ add(): void; configure(project: string): void; save(p: Partial<Settings>): Promise<void>
+  start(project?: string): void; /** Asks for the folder of another project. */ add(): void; configure(project: string): void; /** Asks before it takes a project off the list. */ remove(project: string): void; save(p: Partial<Settings>): Promise<void>
   say(text: string): void; fail(e: unknown): void
 }
 
@@ -65,15 +65,8 @@ export function projectMenu(p: string, threads: ThreadMeta[], d: Doings): MenuEn
     !hostName(p) && !isRemote && { label: 'Open in the file manager', letter: 'O', icon: <FolderOpen />, run: () => void api.openFolder(p).catch(d.fail) },
     '-',
     { label: 'Archive threads', letter: 'A', off: !mine.length, icon: <Archive />, run: () => { if (confirm(`Put ${mine.length} thread${mine.length > 1 ? 's' : ''} of ${projectName(d.settings, p)} into the archive?`)) void archive().catch(d.fail) } },
-    { label: 'Remove project', bad: true, icon: <FolderX />, run: () => removeProject(p, threads, d) },
+    { label: 'Remove project…', bad: true, icon: <FolderX />, run: () => d.remove(p) },
   ]
-}
-/** Takes a project off the list. Nothing on disk is touched. */
-export function removeProject(p: string, threads: ThreadMeta[], d: Doings) {
-  const mine = threads.filter((t) => t.project === p && !t.loose && !t.archived && !t.parentId)
-  if (!confirm(`Remove ${projectName(d.settings, p)} from the list? ${mine.length ? 'Its threads go into the archive. ' : ''}The folder itself stays as it is.`)) return
-  const { [p]: _, ...projects } = d.settings.projects
-  void Promise.all(mine.map((t) => api.setArchived(t.id, true).then(() => d.removed(t.id)))).then(() => d.save({ projects, recentWorkspaces: d.settings.recentWorkspaces.filter((x) => x !== p) })).catch(d.fail)
 }
 
 /** Where to work: a computer's projects, another folder, or none. */

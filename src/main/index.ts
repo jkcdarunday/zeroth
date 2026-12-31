@@ -17,6 +17,7 @@ import { forDevice, RemoteControl, localAddresses } from '../core/remoteControl'
 import { EditorLink } from '../core/editorLink'
 import { Remotes } from '../core/remotes'
 import { sshAliases } from '../core/ssh'
+import { losses, refusal } from '../core/removal'
 import { locate } from '../core/tools/paths'
 import { toMarkdown } from '../core/transcript'
 import chartJs from '../../node_modules/chart.js/dist/chart.umd.min.js?raw'
@@ -310,6 +311,14 @@ async function main() {
     deleted: (id) => { closeBrowser(id); clearAlone(id); browserData.keepTabs(id, []); desktops.delete(id); android.forget(id) },
   })
   const { engine } = host
+  /** Folders that the user can lose together with a project. Only projects can be asked for, and of the system's own folders none. */
+  const around = (project: string) => {
+    const { projects, recentWorkspaces, projectsFolder, chatsFolder, copies } = engine.settings, active = engine.listThreads().filter((t) => !t.archived && !t.loose).map((t) => t.project)
+    const known = [...new Set([...recentWorkspaces, ...Object.keys(projects), ...active])]
+    if (!known.includes(project)) throw new Error('This is not a project.')
+    const system = (['home', 'appData', 'desktop', 'documents', 'downloads', 'music', 'pictures', 'videos', 'exe'] as const).flatMap((n) => { try { return [app.getPath(n)] } catch { return [] } })
+    return { keep: [data, ...system, path.join(homedir(), NAME), projectsFolder, chatsFolder, copies.folder].filter((f) => path.isAbsolute(f)), others: known.filter((k) => k !== project).flatMap((k) => [k, ...(projects[k]?.folders ?? [])]).filter((f) => path.isAbsolute(f)) }
+  }
   // Until this is known the agent has no phone. It needs the settings, so it cannot be done any earlier.
   void android.phone.look()
   /** The system draws its window buttons over the page, so they need the theme too. */
@@ -394,6 +403,12 @@ async function main() {
       if (!path.isAbsolute(project) || !(await stat(project).catch(() => undefined))?.isDirectory()) throw new Error('That folder is not on this computer.')
       const problem = await shell.openPath(project)
       if (problem) throw new Error(problem)
+    },
+    projectLoss: async (project) => losses(project, around(project)),
+    trashProject: async (project) => {
+      const refused = await refusal(project, around(project))
+      if (refused) throw new Error(refused)
+      await shell.trashItem(project).catch((e: Error) => { throw new Error(`The folder could not be moved to the trash, so nothing was deleted. ${e.message}`) })
     },
     openExternally: async (id, file) => {
       here(id)
