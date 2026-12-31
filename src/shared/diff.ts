@@ -45,6 +45,12 @@ export function parseDiff(text: string): FileDiff[] {
   return files
 }
 
+/** The IDs git gives what a file held before and after. Undefined where there was no file. */
+export function sidesOf(file: FileDiff): { before?: string; after?: string } {
+  const [, before, after] = /^index ([0-9a-f]+)\.\.([0-9a-f]+)/m.exec(file.header) ?? [], there = (id?: string) => (id && !/^0+$/.test(id) ? id : undefined)
+  return { before: there(before), after: there(after) }
+}
+
 const unquote = (s: string) => (s.startsWith('"') ? s.slice(1, -1).replace(/\\(["\\])/g, '$1') : s)
 
 /** A patch holding just one hunk, for staging or reverting it alone. */

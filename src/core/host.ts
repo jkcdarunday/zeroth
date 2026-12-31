@@ -15,7 +15,7 @@ import { Dots } from './dots'
 import { Pages } from './pages'
 import { Sites } from './sites'
 import { Security } from './security'
-import { editLine, editorCommand, keepFile, findInFolders, findText, listDir, saveFile, viewFile } from './files'
+import { SHOWN_TYPES, editLine, editorCommand, keepFile, findInFolders, findText, listDir, saveFile, viewFile } from './files'
 import * as git from './git'
 import { McpHub } from './mcp'
 import { AuthStore } from './mcpAuth'
@@ -625,6 +625,11 @@ export async function createHost(data: string, ui: HostUi): Promise<Host> {
       if (!repo) return { diff: '' }
       const diff = await git.diff(workspace, { scope, turnTree: t.turnTree, base: base ?? (scope === 'branch' && !repo.branch && !folder ? t.worktree?.base : undefined), commit: opts?.commit && (await git.isCommit(workspace, opts.commit)) ? opts.commit : undefined, space: opts?.space })
       return { repo, diff: diff.slice(0, 2_000_000) }
+    },
+    pictureAt: async (id, file, blob, folder) => {
+      const mime = SHOWN_TYPES[path.extname(file).toLowerCase()]
+      const data = mime && await git.blob((await place(id, folder)).workspace, blob)
+      return data ? { mime: mime!, base64: data.toString('base64') } : undefined
     },
     gitAction: async (id, action, folder) => {
       const { t, workspace: cwd } = await place(id, folder)

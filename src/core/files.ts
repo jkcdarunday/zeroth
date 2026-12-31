@@ -10,6 +10,8 @@ import { exec } from './tools/sandbox'
 export const IMAGE_TYPES: Record<string, string> = {
   '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif',
 }
+/** What the interface can show as well, though models do not take it. */
+export const SHOWN_TYPES: Record<string, string> = { ...IMAGE_TYPES, '.svg': 'image/svg+xml', '.avif': 'image/avif', '.bmp': 'image/bmp', '.ico': 'image/x-icon' }
 
 const cache = new Map<string, { at: number; files: Promise<string[]> }>()
 function allFiles(workspace: string): Promise<string[]> {

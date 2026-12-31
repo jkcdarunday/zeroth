@@ -314,6 +314,8 @@ export interface Api {
   /** What fills the context of a thread. Asks nothing of the model. */
   contextUse(id: string): Promise<ContextUse>
   getChanges(id: string, scope: ReviewScope, base?: string, folder?: string, opts?: { /** Only this one. */ commit?: string; /** Leaves out changes of spaces alone. */ space?: boolean }): Promise<Changes>
+  /** A picture as it was on one side of a diff; `blob` is the ID git gives it there. */
+  pictureAt(id: string, file: string, blob: string, folder?: string): Promise<ImageData | undefined>
   /** Returns a sentence to show the user, if there is something to say. */
   gitAction(id: string, action: GitAction, folder?: string): Promise<string | undefined>
   threadFolders(id: string): Promise<string[]>

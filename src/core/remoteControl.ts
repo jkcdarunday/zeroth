@@ -12,7 +12,7 @@ import { ownCertificate } from './certificate'
 /** What a paired device may ask for: follow the work, talk to the agent, answer it. Nothing that changes
  *  settings, runs commands directly or writes files, so that a lost phone cannot widen its own rights. */
 const ALLOWED = ['dots', 'pages', 'readPage', 'createPage', 'writePage', 'changePage', 'pageVersions', 'pageVersion', 'addPagePicture', 'pagePicture', 'askPage', 'stopPageAsk', 'getState', 'getThread', 'projectInfo', 'createThread', 'updateThread', 'sideChat', 'rewind', 'retry', 'transcript', 'setArchived', 'fork', 'editMessage', 'unqueue', 'arrangeQueue', 'goalLimits', 'keepFile', 'search', 'send', 'approvePlan', 'aside', 'getSkills', 'listRoles', 'setRole',
-  'findFiles', 'readFile', 'listDir', 'threadFolders', 'terminalReplay', 'getChanges', 'contextUse', 'stop', 'hurry', 'resolveApproval', 'listModels', 'listPulls', 'viewPull', 'projectPack', 'browserShot', 'recordings',
+  'findFiles', 'readFile', 'listDir', 'threadFolders', 'terminalReplay', 'getChanges', 'pictureAt', 'contextUse', 'stop', 'hurry', 'resolveApproval', 'listModels', 'listPulls', 'viewPull', 'projectPack', 'browserShot', 'recordings',
   'recordingFrame', 'taskTimes', 'connectHost', 'takeLink', 'transcribe', 'speak', 'language'] as const satisfies (keyof Api)[]
 /** What the user can open to devices as well. */
 const RIGHTS: Record<DeviceRight, (keyof Api)[]> = {

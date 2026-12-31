@@ -116,6 +116,15 @@ export async function diff(cwd: string, req: DiffRequest): Promise<string> {
   return git(root, ['diff', ...flags, from, await snapshot(root), ...spec])
 }
 
+/** What a file held, by the ID that the `index` line of a diff gives. Larger ones than `max` are left out. */
+export async function blob(cwd: string, id: string, max = 20e6): Promise<Buffer | undefined> {
+  if (!/^[0-9a-f]{4,64}$/.test(id) || /^0+$/.test(id)) return undefined
+  return new Promise((resolve) => {
+    // It is there already, so nothing has to be fetched from a server of the repository.
+    execFile(GIT, [...SAFE, 'cat-file', 'blob', id], { cwd, encoding: 'buffer', maxBuffer: max, env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_OPTIONAL_LOCKS: '0', GIT_NO_LAZY_FETCH: '1' } }, (e, out) => resolve(e ? undefined : out))
+  })
+}
+
 export type PatchAction = 'stage' | 'unstage' | 'revert' | 'apply'
 
 export async function applyPatch(cwd: string, patch: string, action: PatchAction): Promise<void> {

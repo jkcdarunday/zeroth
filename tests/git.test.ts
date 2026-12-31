@@ -3,10 +3,10 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { applyPatch, commit, diff, repoState, snapshot } from '../src/core/git'
+import { applyPatch, blob, commit, diff, repoState, snapshot } from '../src/core/git'
 import { decide, parseCommand, suggestRule } from '../src/core/rules'
 import { Worktrees } from '../src/core/worktrees'
-import { hunkPatch, parseDiff } from '../src/shared/diff'
+import { hunkPatch, parseDiff, sidesOf } from '../src/shared/diff'
 
 let dir: string, repo: string
 const sh = (...a: string[]) => execFileSync('git', a, { cwd: repo, encoding: 'utf8' })
@@ -62,6 +62,16 @@ describe('review', () => {
     expect(await diff(repo, { scope: 'staged' })).toBe('')
   })
 
+  it('gives both sides of a changed picture, in every scope', async () => {
+    const one = Buffer.from([0x89, 0, 1]), two = Buffer.from([0x89, 0, 2]), three = Buffer.from([0x89, 0, 3])
+    put('p.png', one); sh('add', '-A'); sh('commit', '-qm', 'one'); const turnTree = await snapshot(repo)
+    put('p.png', two); sh('add', '-A'); put('p.png', three); put('new.png', one)
+    const sides = async (req: Parameters<typeof diff>[1], file = 'p.png') => { const { before, after } = sidesOf(parseDiff(await diff(repo, req)).find((f) => f.path === file)!); return [before && await blob(repo, before), after && await blob(repo, after)] }
+    expect(await sides({ scope: 'unstaged' })).toEqual([two, three]); expect(await sides({ scope: 'staged' })).toEqual([one, two])
+    expect(await sides({ scope: 'turn', turnTree })).toEqual([one, three]); expect(await sides({ scope: 'unstaged' }, 'new.png')).toEqual([undefined, one])
+    expect(await sides({ scope: 'staged', commit: 'HEAD' })).toEqual([undefined, one])
+    expect(await blob(repo, '--batch')).toBeUndefined(); expect(await blob(repo, 'HEAD')).toBeUndefined()
+  })
   it('handles new, deleted, binary and oddly named files', async () => {
     put('dir/é "q" b.txt', 'hi\n'); put('bin.dat', Buffer.from([0, 1, 2, 255])); rmSync(path.join(repo, 'a.txt'))
     const files = parseDiff(await diff(repo, { scope: 'unstaged' }))

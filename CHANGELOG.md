@@ -4,6 +4,7 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 
 ## Next
 
+- Changed pictures show how they were and how they are, next to each other or one over the other with a slider. SVG files show their picture above the text.
 - What fills the context: click how much of it is in use, or write `/context`. It shows how much goes to tools, instructions, answers, thinking, files, commands, web pages and pictures, and the largest single pieces. Its button condenses earlier messages.
 - Fixed: after `/compact`, the thread showed only with the next message that something was condensed.
 - Fixed: a newly made phone sometimes hung after its first start, and every tap or key took ten seconds.

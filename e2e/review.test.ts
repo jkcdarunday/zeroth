@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from 'vitest'
 import { FakeModel } from './fake-model'
@@ -137,4 +137,29 @@ it('edits, forks, queues, searches and finds commands, and survives a restart', 
   await page.getByText('Blue is nice.').waitFor()
   await a.restart()
   await expect.poll(() => a.page.locator('.thread').count()).toBe(2)
+})
+
+it('shows a changed picture before and after, next to each other and one over the other', async () => {
+  a = await launch({ ...model.settings(), defaultMode: 'full' }, { 'logo.svg': '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>' })
+  const { page, workspace } = a
+  // Pictures that can be told apart, drawn by the page itself.
+  const draw = async (colour: string, width = 480) => Buffer.from(await page.evaluate(([c, w]) => { const e = document.createElement('canvas'); e.width = w as number; e.height = 300; const x = e.getContext('2d')!; x.fillStyle = c as string; x.fillRect(40, 40, 400, 220); return e.toDataURL().split(',')[1]! }, [colour, width]), 'base64')
+  const git = (...x: string[]) => execFileSync('git', ['-c', 'user.name=T', '-c', 'user.email=t@example.com', ...x], { cwd: workspace }), put = (f: string, b: Buffer | string) => writeFileSync(path.join(workspace, f), b)
+  put('same.png', await draw('#c33')); put('wider.png', await draw('#c33')); put('gone.png', await draw('#c33')); git('add', '-A'); git('commit', '-qm', 'pictures')
+  put('same.png', await draw('#36c')); put('wider.png', await draw('#36c', 700)); rmSync(path.join(workspace, 'gone.png')); put('new.png', await draw('#3a5'))
+  put('logo.svg', '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><circle cx="20" cy="20" r="18" fill="teal"/></svg>')
+  await newThread(page); await send(page, 'hello'); await waitIdle(page); await openPane(page, 'Changes')
+  const of = (f: string) => page.locator('.file').filter({ has: page.locator('header').getByText(f, { exact: true }) }), looks = (f: string) => of(f).locator('img').evaluateAll((x) => x.map((i) => [(i as HTMLImageElement).alt.split(':')[0], (i as HTMLImageElement).naturalWidth]))
+  for (const [f, want] of [['same.png', [['Before', 480], ['After', 480]]], ['wider.png', [['Before', 480], ['After', 700]]], ['gone.png', [['Before', 480]]], ['new.png', [['After', 480]]], ['logo.svg', [['Before', 10], ['After', 40]]]] as const) {
+    await of(f).scrollIntoViewIfNeeded(); await expect.poll(() => looks(f), { timeout: 10_000 }).toEqual(want)
+  }
+  expect(await of('wider.png').getByRole('tab').count()).toBe(0)
+  await of('same.png').scrollIntoViewIfNeeded(); await page.screenshot({ path: '.artifacts/tour/picture-1.png' })
+  await of('same.png').getByRole('tab', { name: 'One over the other' }).click()
+  const over = of('same.png').locator('.over'), b = (await over.boundingBox())!
+  await page.mouse.move(b.x + b.width / 2, b.y + 60); await page.mouse.down(); await page.mouse.move(b.x + b.width * .25, b.y + 60, { steps: 4 }); await page.mouse.up()
+  expect(Math.abs(Number(await of('same.png').getByRole('slider').inputValue()) - 25)).toBeLessThan(2)
+  await page.screenshot({ path: '.artifacts/tour/picture-2.png' })
+  await of('same.png').getByRole('tab', { name: 'Side by side' }).click(); await of('same.png').getByTitle('Look at it closely').first().click()
+  await page.getByRole('dialog', { name: 'Picture', exact: true }).waitFor(); await page.screenshot({ path: '.artifacts/tour/picture-3.png' })
 })

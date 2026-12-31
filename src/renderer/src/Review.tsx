@@ -8,6 +8,7 @@ import { Button } from './Button'
 import { type FindingActions, FindingView, Hidden, HunkView, type LineTools } from './Hunks'
 import { langOf } from './code'
 import { MenuButton } from './Menu'
+import { PictureChange } from './PictureChange'
 import { folderName } from './places'
 import { Diff } from './Timeline'
 
@@ -146,11 +147,11 @@ export function Review({ git, onOpenThread, thread, running, comments, onComment
         {elsewhere.map((f) => <FindingView key={f.id} f={f} actions={actions} where />)}
         {!changes ? null : !repo ? <><p className="hint">{own.length ? 'This folder is not a git repository. These are the edits made in this thread, in their order.' : 'This folder is not a git repository, so there is nothing to compare against.'}</p>{own.map(([f, parts]) => <section className="file" key={f}><header><Button className="name" onClick={() => onFile(f)}>{f}</Button></header>{parts.map((p, i) => <pre className="own" key={i}><Diff text={p} lang={langOf(f)} /></pre>)}</section>)}</>
           : folder === ALL ? (groups.length ? groups.map((g) => <div key={g.folder} className="folder-group"><h3 translate="no">{folderName(g.folder || thread.project)}</h3>{g.files.map((f) => { const at = g.folder || undefined, whole = at ? `${at}/${f.path}` : f.path; return (
-            <FileView key={whole} threadId={thread.id} full={whole} folded={folded?.all} fixed={space} split={split} file={f} scope={scope} busy={!!busy} comments={comments} onComments={onComments} act={(a, l) => act(a, l, at)} findings={at ? [] : findings.filter((x) => x.file === f.path)} actions={actions}
+            <FileView key={whole} threadId={thread.id} folder={at} full={whole} folded={folded?.all} fixed={space} split={split} file={f} scope={scope} busy={!!busy} comments={comments} onComments={onComments} act={(a, l) => act(a, l, at)} findings={at ? [] : findings.filter((x) => x.file === f.path)} actions={actions}
               tools={{ open: () => onFile(whole), editor: (_f, line) => void api.openInEditor(thread.id, f.path, line, at).catch(onError), save: async (_f, line, before, text) => { await api.editLine(thread.id, f.path, line, before, text, at).catch(onError); load() } }} />) })}</div>) : <p className="hint">Nothing here in any of the folders.</p>)
           : !files.length ? <p className="hint">{fixed ? 'This commit changed no files.' : { unstaged: 'Nothing here. All changes are staged or committed.', staged: 'Nothing is staged.', turn: 'The last turn changed no files.', branch: 'No changes compared with the starting branch.' }[scope]}</p>
           : files.map((f) => (
-            <FileView key={`${f.path} ${folded?.n ?? ''}`} threadId={thread.id} full={full(f.path)} folded={folded?.all} fixed={fixed || space} split={split} file={f} tools={tools} scope={scope} busy={!!busy} comments={comments} onComments={onComments} act={act} findings={findings.filter((x) => x.file === f.path)} actions={actions} />
+            <FileView key={`${f.path} ${folded?.n ?? ''}`} threadId={thread.id} folder={folder} full={full(f.path)} folded={folded?.all} fixed={fixed || space} split={split} file={f} tools={tools} scope={scope} busy={!!busy} comments={comments} onComments={onComments} act={act} findings={findings.filter((x) => x.file === f.path)} actions={actions} />
           ))}
       </div>
       {repo && folder !== ALL && (
@@ -202,12 +203,13 @@ function BranchControl({ prefix, thread, branch, branches, busy, act }: { prefix
   )
 }
 
-const FileView = memo(({ threadId, full, folded, fixed, split, file, tools, scope, busy, comments, onComments, act, findings, actions }: {
-  threadId: string; full: string; folded?: boolean; fixed: boolean; split: boolean; findings: Finding[]; actions: FindingActions; tools: LineTools
+const FileView = memo(({ threadId, folder, full, folded, fixed, split, file, tools, scope, busy, comments, onComments, act, findings, actions }: {
+  threadId: string; /** A further one of the project that it is in. */ folder?: string; full: string; folded?: boolean; fixed: boolean; split: boolean; findings: Finding[]; actions: FindingActions; tools: LineTools
   file: FileDiff; scope: ReviewScope; busy: boolean; comments: ReviewComment[]; onComments(c: ReviewComment[]): void; act(a: GitAction, l: string): Promise<void>
 }) => {
   const [open, setOpen] = useState(folded === undefined ? file.adds + file.dels < 800 : !folded)
   const text = useRef<Promise<string[]>>(undefined)
+  const picture = <PictureChange threadId={threadId} file={file} folder={folder} />
   useEffect(() => { text.current = undefined }, [file])
   // Only the files as they are now can be read, so what is staged or in a commit shows no more than git gives.
   const more = !fixed && scope !== 'staged' && file.status === 'modified' ? () => (text.current ??= api.readFile(threadId, full).then((v) => { if (v.text === undefined) throw new Error('no text'); return v.text.split('\n') })) : undefined
@@ -223,11 +225,11 @@ const FileView = memo(({ threadId, full, folded, fixed, split, file, tools, scop
       <header>
         <button className="name" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? <ChevronDown /> : <ChevronRight />}{file.path}</button>
         {file.status !== 'modified' && <small>{file.status}</small>}
-        <span className="counts"><i className="plus">+{file.adds}</i> <i className="minus">-{file.dels}</i></span>
+        {!file.binary && <span className="counts"><i className="plus">+{file.adds}</i> <i className="minus">-{file.dels}</i></span>}
         {file.status !== 'deleted' && !file.binary && <span className="ops"><Button title="See and edit the whole file" onClick={() => tools.open(file.path)}>Open</Button></span>}
         {buttons()}
       </header>
-      {open && (file.binary ? <PictureChange threadId={threadId} file={full} gone={file.status === 'deleted' || fixed} /> : <>{file.hunks.map((h, i) => (
+      {open && (file.binary ? picture : <>{/\.svg$/i.test(file.path) && picture}{file.hunks.map((h, i) => (
         <div className="hunk" key={h.header + h.raw.length}>
           {more && <Hidden file={file.path} load={more} from={i ? end(file.hunks[i - 1]!) + 1 : 1} to={start(h) - 1} />}
           {file.hunks.length > 1 && <div className="hunkbar"><code>{h.header}</code>{buttons(hunkPatch(file, h))}</div>}
@@ -240,9 +242,3 @@ const FileView = memo(({ threadId, full, folded, fixed, split, file, tools, scop
 
 const start = (h: FileDiff['hunks'][number]) => h.lines.find((l) => l.newNo)?.newNo ?? 1
 const end = (h: FileDiff['hunks'][number]) => h.lines.findLast((l) => l.newNo)?.newNo ?? 0
-
-function PictureChange({ threadId, file, gone }: { threadId: string; file: string; gone: boolean }) {
-  const [src, setSrc] = useState<string>()
-  useEffect(() => { if (!gone) api.readFile(threadId, file).then((v) => setSrc(v.image && `data:${v.image.mime};base64,${v.image.base64}`), () => {}) }, [threadId, file, gone])
-  return src ? <figure className="picture"><img src={src} alt={file} /><figcaption>As it is now</figcaption></figure> : <p className="hint">Binary file</p>
-}
