@@ -9,6 +9,8 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 - Removing a project can delete its folder too. It goes to the trash, after a list of what is saved nowhere else, such as commits that were never pushed. Folders that the system or another project needs are refused.
 - A project can have cookies and sign-ins of its own in the built-in browser, so that it can use other accounts than the rest: Settings, Projects, "Own browser data".
 - With "Approve for me", the model checks a website once per chat instead of before almost every step. Payments, passwords, uploads, downloads, sent forms and deletions are still looked at separately. Sites you allow or block yourself stay as they are.
+- When "Approve for me" refuses a step, the agent hears why and may find a safer way. You are asked only if it needs that step after all.
+- Settings, Permissions shows what you were asked in the last 30 days and why, so you can see what a rule would save you.
 - Fixed: allowing forms of a site in a thread was forgotten, so the next one asked again.
 - "Approve for me" no longer checks commands that only look at something, such as `ps aux` or `ss -tln`. This makes the agent faster.
 - Fixed: with "Approve for me", the model could decide itself whether the agent may use a site in your own Chrome. That is always asked now.

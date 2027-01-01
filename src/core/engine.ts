@@ -8,7 +8,7 @@ import type { ContainerSpec, Containers, Inside } from './containers'
 import { readFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import path from 'node:path'
-import type { ContextUse, CoordinateSpace, AgentQuestion, ApprovalDecision, ApprovalRequest, EngineEvent, Finding, Goal, Grant, Hook, HookEvent, ImageData, McpServer, PackInfo, Message, ModelInfo, ModelRef, ModelSettings, RunStatus, Settings, TextFile, Thread, ThreadMeta, ThreadStart, ToolCall, SiteAction, SiteRule } from '../shared/types'
+import type { Decision, Judged, ContextUse, CoordinateSpace, AgentQuestion, ApprovalDecision, ApprovalRequest, EngineEvent, Finding, Goal, Grant, Hook, HookEvent, ImageData, McpServer, PackInfo, Message, ModelInfo, ModelRef, ModelSettings, RunStatus, Settings, TextFile, Thread, ThreadMeta, ThreadStart, ToolCall, SiteAction, SiteRule } from '../shared/types'
 import { type AgentRole, REVIEWER, loadRoles, roleAllows } from './agents'
 import { type HookOutput, runHooks } from './hooks'
 import { type Parcel, type RepoFacts, arrivingMode, carry, packFiles } from './move'
@@ -131,6 +131,11 @@ interface Run {
   grants?: Grant[]
   /** How often in a row the model did not approve something itself. */
   refused?: number
+  /** It was told no and may find another way. The next time the user is asked. */
+  warned?: boolean
+  /** Decisions of the call in progress, and why the model left the next one to the user. */
+  decisions?: Decision[]
+  doubt?: string
   /** What that check has let through, by app or site and purpose. */
   passed?: Set<string>
   span?: Span
@@ -1069,7 +1074,7 @@ export class Engine {
     if (mode === 'all') box.net = 'all'
     else if (this.deps.nets && mode !== 'none' && (mode === 'ask' || hosts.some((h) => !h.startsWith('!')))) {
       const quiet = this.runs.get(t.id)?.unattended || this.asksAs(t) === 'never'
-      const ask = mode === 'ask' && !quiet ? (host: string) => approve(`Let commands reach ${host}`, 'A command in the sandbox wants to connect to it. It could also send files of the project there.', { grant: { kind: 'site', value: host } }).then(() => true, () => false) : undefined
+      const ask = mode === 'ask' && !quiet ? (host: string) => approve(`Let commands reach ${host}`, 'A command in the sandbox wants to connect to it. It could also send files of the project there.', { grant: { kind: 'site', value: host }, unheard: true }).then(() => true, () => false) : undefined
       const socket = ask || hosts.length ? await this.deps.nets.open(t.id, { hosts, ports: s.commandPorts, ask }) : undefined
       if (socket) box.net = { socket, hosts, socks: s.commandPorts.length > 0 }
     }
@@ -1077,14 +1082,15 @@ export class Engine {
   }
 
   /** Lets the model judge an action, seeing only the user's own words and the action itself. */
-  private async autoReview(t: Thread, run: Run, tool: string, title: string, detail: string, site = false): Promise<{ allow: boolean; risk: Risk; reason: string }> {
+  private async autoReview(t: Thread, run: Run, tool: string, title: string, detail: string, site = false): Promise<{ allow: boolean; risk: Risk; reason: string; /** It gave a clear answer. */ judged?: boolean }> {
     if (!canReview(tool, title, detail)) return { allow: false, risk: 'high', reason: 'this kind of action is always yours to decide' }
     let top = t
     while (top.parentId && this.threads.has(top.parentId)) top = this.threads.get(top.parentId)!
     const said = top.messages.filter((m) => m.role === 'user' && (!m.synthetic || m.synthetic === 'plan' || (m.synthetic === 'goal' && m.text.startsWith('Goal:'))))
     this.status(t, 'tool', 'Checking whether this is safe')
     try {
-      return parseReview(await this.ask(t.id, REVIEW_SYSTEM, reviewPrompt(said, t.workspace, tool, title, detail, { site, policy: this.settings.reviewer.policy, steps: t.messages.flatMap((m) => m.toolCalls ?? []).slice(-12, -1).map((c) => `- ${c.name} ${JSON.stringify(c.args).slice(0, 200)}`) }), { signal: run.abort.signal, model: this.settings.subagentModel }))
+      const answer = await this.ask(t.id, REVIEW_SYSTEM, reviewPrompt(said, t.workspace, tool, title, detail, { site, policy: this.settings.reviewer.policy, steps: t.messages.flatMap((m) => m.toolCalls ?? []).slice(-12, -1).map((c) => `- ${c.name} ${JSON.stringify(c.args).slice(0, 200)}`) }), { signal: run.abort.signal, model: this.settings.subagentModel })
+      return { ...parseReview(answer), judged: /^\W*(ALLOW|ASK)\b/im.test(answer) }
     } catch (e) {
       run.abort.signal.throwIfAborted()
       return { allow: false, risk: 'high', reason: `the check failed: ${(e as Error).message}` }
@@ -1257,7 +1263,7 @@ export class Engine {
         for (const [i, call] of message.toolCalls.entries()) {
           run.abort.signal.throwIfAborted()
           const result = early ? await early[i]! : await this.runTool(t, run, call)
-          this.append(t, { role: 'tool', toolCallId: call.id, toolName: call.name, text: result.text, isError: result.isError, review: result.review, app: result.app, lines: result.lines })
+          this.append(t, { role: 'tool', toolCallId: call.id, toolName: call.name, text: result.text, isError: result.isError, review: result.review, decisions: result.decisions, app: result.app, lines: result.lines })
           images.push(...(result.images ?? []))
         }
         // Few local servers accept images inside tool results, so they follow as a user message.
@@ -1560,9 +1566,16 @@ export class Engine {
           if (same && run.passed?.has(same)) return given()
           const verdict = await this.autoReview(t, run, call.name, title, detail, !!remember?.site)
           const fits = verdict.allow && (verdict.risk === 'low' || (verdict.risk === 'medium' && risk === 'medium'))
+          if (!fits && verdict.judged && !run.warned && !remember?.unheard && !run.unattended) {
+            run.warned = true
+            ;(run.decisions ??= []).push({ what: title, about: detail.split('\n')[0]!.slice(0, 300), by: 'model', ok: false, why: verdict.reason })
+            throw new ToolDenied(`Not approved: ${verdict.reason}. Find a safer way if there is one, or do without it. If this exact step is needed, make the same call again and the user is asked.`)
+          }
+          run.warned = false
           run.refused = fits ? 0 : (run.refused ?? 0) + 1
           if (fits) { if (same) (run.passed ??= new Set()).add(same); reviews.push(verdict.reason); if (remember?.site) this.patch(top, { judgedSites: [...new Set([...(top.judgedSites ?? []), new URL(detail).origin])] }); return given() }
           detail += `\n\nNot approved for you: ${verdict.reason}`
+          run.doubt = verdict.reason
           if (run.unattended) throw new ToolDenied(`This was refused, and nobody is here to ask: ${verdict.reason}. Continue without it or find a safer way, and mention it in your summary.`)
         }
         if (await this.askApproval(t, run, call.name, title, detail, remember, remember?.always)) given()
@@ -1683,6 +1696,7 @@ export class Engine {
     signal.throwIfAborted()
     // One long answer must not fill a small context.
     result = { ...result, text: clip(result.text, Math.floor((await this.contextWindow(t).catch(() => Infinity)) * .9)) }
+    if (run.decisions) { result = { ...result, decisions: run.decisions }; run.decisions = undefined }
     if (reviews.length) result = { ...result, review: [...new Set(reviews)].join(' ') }
 
     if (this.settings.stopCircles) {
@@ -1804,6 +1818,8 @@ export class Engine {
     if (this.asksAs(t) === 'never') throw new ToolDenied(`This goes beyond what this thread may do ("${title}"), and it never asks. Find a way within the sandbox, or say in your summary what is missing.`)
     if (run.unattended) throw new ToolDenied(`This needs the user's approval ("${title}"), and this run is unattended, so it was denied. Continue without it and mention it in your summary.`)
     const { decision, note } = await this.request(t, run.abort.signal, { tool, title, detail, origin: remember?.origin, site: remember?.site ?? remember?.app, rule: remember?.rule, mcpTool: remember?.mcpTool, session: remember?.session?.label, grant: remember?.grant })
+    ;(run.decisions ??= []).push({ what: title, about: detail.split('\n')[0]!.slice(0, 300), by: 'user', ok: decision !== 'deny' && decision !== 'block', why: run.doubt })
+    run.doubt = undefined
     if (remember?.site && (decision === 'site' || decision === 'block')) {
       const { siteRules } = this.settings, host = remember.site, was = siteRules.sites.find((s) => s.host === host)
       this.settings.siteRules = { ...siteRules, sites: [...siteRules.sites.filter((s) => s !== was), { ...was, host, browse: decision === 'site' ? 'allow' : 'block' }] }
@@ -1828,6 +1844,13 @@ export class Engine {
     if (remember?.mcpTool) this.settings.mcpAllowed = [...this.settings.mcpAllowed, remember.mcpTool]
     if (remember?.rule || remember?.mcpTool) this.deps.onSettings?.()
     return true
+  }
+
+  /** What was decided in the last days. It is kept with the messages, so it goes when a thread is deleted. */
+  judged(days = 30): Judged {
+    const since = Date.now() - days * 86_400_000, all = [...this.threads.values()].flatMap((t) => t.messages.filter((m) => m.role === 'tool' && m.createdAt > since).map((m) => ({ t, m })))
+    const made = all.flatMap(({ t, m }) => (m.decisions ?? []).map((d) => ({ ...d, at: m.createdAt, threadId: t.id, title: t.title })))
+    return { approved: all.filter(({ m }) => m.review).length, refused: made.filter((d) => d.by === 'model').length, asked: made.filter((d) => d.by === 'user').sort((x, y) => y.at - x.at) }
   }
 
   /** Shows a request to the user and waits for the answer. */

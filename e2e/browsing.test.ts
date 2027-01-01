@@ -12,7 +12,7 @@ beforeAll(async () => {
   await startDisplay()
   site = createServer((req, res) => {
     res.setHeader('content-type', 'text/html')
-    res.end(req.url === '/shop' ? '<title>Shop</title><h1>Shop</h1><form method=post action="/done"><input name=name autocomplete=name placeholder="Your name"><input autocomplete="postal-code" placeholder="Postcode"><button>Place your order</button></form><button onclick="document.body.append(confirm(\'Really?\')?\' SURE\':\' UNSURE\')">Ask me</button>'
+    res.end(req.url === '/mail' ? '<title>Mail</title><h1>Mail</h1><button onclick="this.textContent=\'Opened\'">Open message</button><button onclick="this.after(\'GONE\')" aria-label="Delete message">x</button><form method=post action="/sent"><input placeholder="Comment"><button>Post comment</button></form>' : req.url === '/shop' ? '<title>Shop</title><h1>Shop</h1><form method=post action="/done"><input name=name autocomplete=name placeholder="Your name"><input autocomplete="postal-code" placeholder="Postcode"><button>Place your order</button></form><button onclick="document.body.append(confirm(\'Really?\')?\' SURE\':\' UNSURE\')">Ask me</button>'
       : `<title>Start</title><h1>Start ${req.url}</h1><p>Some <b>words</b> to read &amp; <a href="/shop">a link</a>.</p><p style="color:#ccc">faint</p>`)
   })
   await new Promise<void>((r) => site.listen(0, r))
@@ -27,6 +27,25 @@ const button = (name: string | RegExp, exact = true) => a.page.getByRole('button
 const ref = (body: any, text: string) => Number(/^\[(\d+)\]/.exec((body.messages.findLast((m: any) => m.role === 'tool').content as string).split('\n').find((l) => l.startsWith('[') && l.includes(text))!)![1])
 const on = (tool: string, text: string, more: object = {}): Reply => (body) => [{ tool, args: { ref: ref(body, text), ...more } }]
 const results = () => model.requests.at(-1).messages.filter((m: any) => m.role === 'tool').map((m: any) => m.content as string)
+
+it('checks a site once for the thread, and what matters there by itself', async () => {
+  a = await launch({ ...model.settings(), defaultApprovalMode: 'review' }); const { page } = a
+  await newThread(page)
+  const look: Reply = [{ tool: 'browser_elements', args: {} }], judged = () => model.requests.filter((r) => JSON.stringify(r.messages[0]).includes("You guard a user's computer")).map((r) => JSON.stringify(r.messages.at(-1)))
+  model.script = [
+    [{ tool: 'browser_open', args: { url: `${base}/mail` } }], 'ALLOW low: what the user named',
+    look, on('browser_click', 'Open message'), look, on('browser_click', 'Delete message'), 'ASK high: deletes a message',
+    look, on('browser_click', 'Delete message'), 'ASK high: deletes a message',
+    look, on('browser_click', 'Post comment'), 'ALLOW low: the comment that was asked for', [{ tool: 'browser_open', args: { url: `${base}/other` } }], 'Done.',
+  ]
+  await send(page, 'Look through my mail')
+  await page.getByRole('heading', { name: 'Press "Delete message" on' }).waitFor()
+  await button('Deny…').click(); await button('Deny').click(); await waitIdle(page)
+  // The site, both attempts to delete, and the form: nothing for the other steps and pages.
+  expect(judged().map((m) => /Use [\d.]+ in the browser|Press|Send a form/.exec(m)?.[0].replace(/[\d.]+ /, ''))).toEqual(['Use in the browser', 'Press', 'Press', 'Send a form'])
+  expect(results().join('\n')).not.toContain('GONE'); expect(results().join('\n')).toContain('Not approved: deletes a message')
+  await page.locator('.worked button').first().click(); await page.getByText('Not approved: deletes a message').first().waitFor()
+})
 
 it('keeps bookmarks, asks for good, guards payments, answers dialogs and fills in details', async () => {
   a = await launch(model.settings(), {}, undefined, [], (data) => {

@@ -1,15 +1,15 @@
 import type { Box } from '../access'
 import type { LineCount } from '../../shared/lines'
 import type { Ruling } from '../rules'
-import type { AgentQuestion, ApprovalMode, FileRule, Finding, Grant, ImageData, McpAppView, PlanStep, SiteAction, SiteRule } from '../../shared/types'
+import type { Decision, AgentQuestion, ApprovalMode, FileRule, Finding, Grant, ImageData, McpAppView, PlanStep, SiteAction, SiteRule } from '../../shared/types'
 import type { HelperRequest, TaskRequest, ThreadRequest } from '../manage'
 import type { McpHub } from '../mcp'
 import type { Terminals } from '../terminals'
 import type { ToolSpec } from '../../extension-api'
 
-export interface ToolResult { text: string; images?: ImageData[]; isError?: boolean; review?: string; app?: McpAppView; lines?: LineCount }
+export interface ToolResult { text: string; images?: ImageData[]; isError?: boolean; review?: string; decisions?: Decision[]; app?: McpAppView; lines?: LineCount }
 
-export interface Remember { origin?: string; /** The site that can be allowed or blocked for good. */ site?: string; /** The same for a program on the desktop. */ app?: string; rule?: string[]; mcpTool?: string; /** What can be allowed for the whole thread, as a key and in words. */ session?: { key: string; label: string }; grant?: Grant; /** Asks in full access too. */ always?: boolean; /** It only looks at something, so the model need not judge it. */ looks?: boolean }
+export interface Remember { origin?: string; /** The site that can be allowed or blocked for good. */ site?: string; /** The same for a program on the desktop. */ app?: string; rule?: string[]; mcpTool?: string; /** What can be allowed for the whole thread, as a key and in words. */ session?: { key: string; label: string }; grant?: Grant; /** Asks in full access too. */ always?: boolean; /** It only looks at something, so the model need not judge it. */ looks?: boolean; /** Nobody could tell the agent why it was refused, so a doubt goes to the user at once. */ unheard?: boolean }
 
 export interface ToolContext {
   threadId: string

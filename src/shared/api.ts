@@ -2,7 +2,7 @@ import type { AndroidFrame, AndroidOffer, AndroidState, AndroidSystem } from './
 import type { LISTS, SERVERS } from '../core/suggested'
 import type { Trial, LlamaVariant, ModelsState, OfferedFamily, OfferedModel } from './models'
 import type { FolderLoss, ImageData, ModelRef, FoundServer, ContainerInfo, SearchServer, ShippedExtension, StatusInfo, ContextUse, InstalledInfo, ServerPrompt } from './types'
-import type { UpdateInfo, MadeThing, Finding, ProjectEnvironment, ScheduledTask, QueuedMessage, ApprovalDecision, ApprovalRequest, ForgetHistory, Bookmark, BrowserExtension, Contact, PasswordTool, BrowserDownload, BrowserVisit, Catalogue, ChromeTab, ClearBrowserData, DeepLink, ThreadStart, EditorInfo, EngineEvent, ExtensionInfo, McpStatus, HelperTool, HistoryEntry, ImportItem, Memory, ModelInfo, PackInfo, PageAction, PageHosts, PageInfo, PluginInfo, PullDetail, PullFilter, PullReview, PullSummary, Recording, Rect, ReviewScope, RunStatus, SavedLogin, Settings, SkillInfo, Statistics, StorageInfo, Suggestion, TerminalInfo, TextFile, Thread, ThreadMeta, VoiceTake } from './types'
+import type { UpdateInfo, MadeThing, Finding, ProjectEnvironment, ScheduledTask, QueuedMessage, ApprovalDecision, ApprovalRequest, ForgetHistory, Bookmark, BrowserExtension, Contact, PasswordTool, BrowserDownload, BrowserVisit, Catalogue, ChromeTab, ClearBrowserData, DeepLink, ThreadStart, EditorInfo, EngineEvent, ExtensionInfo, McpStatus, HelperTool, HistoryEntry, ImportItem, Memory, ModelInfo, PackInfo, PageAction, PageHosts, PageInfo, PluginInfo, PullDetail, PullFilter, PullReview, PullSummary, Recording, Rect, ReviewScope, RunStatus, SavedLogin, Settings, SkillInfo, Judged, Statistics, StorageInfo, Suggestion, TerminalInfo, TextFile, Thread, ThreadMeta, VoiceTake } from './types'
 
 import type { Dot, DotChange, DotLook } from './dots'
 import type { PageAsk, PageChange, PageMeta } from './pages'
@@ -231,6 +231,8 @@ export interface Api {
   /** Saves the conversation as Markdown where the user chooses. */
   exportThread(id: string, withOutput: boolean): Promise<void>
   statistics(): Promise<Statistics>
+  /** What "Approve for me" decided in the last 30 days, and what you were asked. */
+  judged(): Promise<Judged>
   storage(): Promise<StorageInfo>
   /** Puts a separate copy away; it stays in git. */
   parkCopy(id: string): Promise<void>

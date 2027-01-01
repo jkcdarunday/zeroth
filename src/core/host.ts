@@ -379,6 +379,7 @@ export async function createHost(data: string, ui: HostUi): Promise<Host> {
     terminalResize: async (terminal, cols, rows) => terminals.resize(terminal, cols, rows),
     terminalClose: (terminal) => terminals.close(terminal),
     statistics: async () => stats.get(),
+    judged: async () => engine.judged(),
     storage: () => measure(data, [
       { name: 'Separate copies', path: engine.settings.copies.folder || path.join(data, 'worktrees'), kind: 'copies' }, { name: 'Chats without a project', path: engine.settings.chatsFolder || path.join(data, 'chats'), kind: 'chats' },
       { name: 'Fetched programs', path: path.dirname(TOOLS), kind: 'programs' },

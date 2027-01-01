@@ -1,7 +1,8 @@
 import { Settings2, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ruleOn } from '../../core/rules'
-import type { ApprovalMode, CommandRule, FileRule, NetMode, Profile } from '../../shared/types'
+import type { ApprovalMode, CommandRule, FileRule, Judged, NetMode, Profile } from '../../shared/types'
+import { api } from './api'
 import { Button } from './Button'
 import { MODES, NETS } from './Pickers'
 import { Num, type PageProps, Pick, Row, Section, Sheet, Switch, Text } from './SettingsParts'
@@ -17,6 +18,20 @@ function FileRules({ list, onChange }: { list: FileRule[]; onChange(l: FileRule[
       <Pick label="What the agent may do" value={r.access} options={ACCESS} onChange={(access: FileRule['access']) => onChange(list.with(i, { ...r, access }))} /><button type="button" className="icon" aria-label={`Remove the rule for ${r.path}`} title={`Remove the rule for ${r.path}`} onClick={() => onChange(list.filter((_, j) => j !== i))}><Trash2 /></button></div>)}
     <Button type="button" onClick={() => onChange([...list, { path: '', access: 'none' }])}>Add a path</Button>
   </>
+}
+
+/** Shows what still gets in the way, to write a rule for it. */
+function Lately() {
+  const [j, setJ] = useState<Judged>(), [all, setAll] = useState(false)
+  useEffect(() => { let on = true; void api.judged().then((x) => on && setJ(x), () => {}); return () => { on = false } }, [])
+  if (!j) return null
+  const yes = j.asked.filter((d) => d.ok).length, shown = all ? j.asked : j.asked.slice(0, 5)
+  return <Section title="What you were asked" note="In the last 30 days. Kept with the threads on this computer, and gone when they are deleted." actions={j.asked.length > 5 ? <Button type="button" onClick={() => setAll(!all)}>{all ? 'Show fewer' : 'Show all'}</Button> : undefined}>
+    <Row label="Approved for you">{j.approved}</Row>
+    <Row label="Refused by the model" note="The agent looks for another way first">{j.refused}</Row>
+    <Row label="Asked you">{j.asked.length ? `${j.asked.length}, allowed ${yes}` : 0}</Row>
+    {shown.map((d, i) => <Row key={i} label={d.what} note={<><code>{d.about}</code>{d.why && <><br />{d.why}</>}<br />{new Date(d.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })} · {d.title}</>}>{d.ok ? 'Allowed' : 'Denied'}</Row>)}
+  </Section>
 }
 
 export function Permissions({ draft, set }: PageProps) {
@@ -77,6 +92,7 @@ export function Permissions({ draft, set }: PageProps) {
         <Row label="Ask me directly after" note="So many refusals in a row in one run"><Num min={1} max={50} unit="refusals" value={r.limit} onChange={(limit) => set({ reviewer: { ...r, limit } })} /></Row>
         <Row below label="Your own rules" note="In plain words"><Text lines={3} value={r.policy} placeholder="For example: Installing packages is fine. Never touch the staging server." onChange={(policy) => set({ reviewer: { ...r, policy } })} /></Row>
       </Section>
+      <Lately />
       <Section title="MCP tools that run without asking">
         {!draft.mcpAllowed.length && <small className="nothing">None yet.</small>}
         {draft.mcpAllowed.map((t) => <Row key={t} label={<code>{t}</code>}><button type="button" className="icon" aria-label={`Ask again for ${t}`} title={`Ask again for ${t}`} onClick={() => set({ mcpAllowed: draft.mcpAllowed.filter((x) => x !== t) })}><Trash2 /></button></Row>)}

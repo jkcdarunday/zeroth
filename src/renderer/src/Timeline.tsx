@@ -452,6 +452,7 @@ const ToolRow = memo(({ call, result, image, child, childRunning, onOpenThread, 
       </button>
       {file && <button className="icon open-file" data-file={file} aria-label={`Open ${file}`} title="Open"><FileText /></button>}
       {result?.review && <small className="reviewed" title="The model judged this action, because the thread is set to approve for you">Approved for you: {result.review}</small>}
+      {result?.decisions?.map((d, i) => <small key={i} className="reviewed">{d.by === 'model' ? `Not approved: ${d.why}` : `${d.ok ? 'You allowed this' : 'You did not allow this'}${d.why ? `. Asked because: ${d.why}` : ''}`}</small>)}
       {child && <button className="card" onClick={() => onOpenThread(child.id)}><span className={`dot ${childRunning ? 'running' : ''}`} />{childRunning ? 'Watch the subagent' : 'See what the subagent did'}</button>}
       {call.name === 'present_plan' && result && <Button className="card" onClick={onShowPlan}>Read the plan</Button>}
       {shots?.map((s, i) => <button key={i} className="shot" title="Look at it closely" onClick={() => viewPictures(shots.map((x) => pictureOf(x, file || summarize(call))), i)}><img src={`data:${s.mime};base64,${s.base64}`} style={cut(s.part)} alt="What the model saw" /></button>)}

@@ -54,7 +54,7 @@ it('approves harmless actions for the user and says why', async () => {
   const { page } = a
   await newThread(page)
   await page.getByRole('button', { name: 'Permissions', exact: true }).click(); await page.getByRole('menuitemradio', { name: /Approve for me/ }).or(page.getByRole('menuitem', { name: /Approve for me/ })).first().click()
-  model.script = [[{ tool: 'shell', args: { command: 'echo installed', unsandboxed: true } }], 'ALLOW: installs what the project declares', [{ tool: 'shell', args: { command: 'git push', unsandboxed: true } }], 'Pushed nothing.']
+  model.script = [[{ tool: 'shell', args: { command: 'printf installed', unsandboxed: true } }], 'ALLOW: installs what the project declares', [{ tool: 'shell', args: { command: 'git push', unsandboxed: true } }], 'Pushed nothing.']
   await send(page, 'install the dependencies')
   await page.getByText('this kind of action is always yours to decide').waitFor()
   await page.getByText('Approved for you: installs what the project declares').waitFor()
@@ -62,6 +62,8 @@ it('approves harmless actions for the user and says why', async () => {
   await button('Deny…').click()
   await button('Deny').click()
   await waitIdle(page)
+  await page.locator('.worked button').first().click(); await page.getByText('You did not allow this. Asked because: this kind').waitFor()
+  await openSettings(page, 'Permissions'); await page.getByText('What you were asked').scrollIntoViewIfNeeded(); await page.getByText('git push', { exact: true }).waitFor(); await page.getByText('1, allowed 0').waitFor(); snap('what-you-were-asked')
 })
 
 it('moves a thread to a copy and back, and switches to a light look', async () => {

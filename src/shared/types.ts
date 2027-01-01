@@ -69,6 +69,8 @@ export interface ImageData { mime: string; base64: string; name?: string; /** Wh
 export interface ToolCall { id: string; name: string; args: Record<string, unknown>; parseError?: string; /** Came through use_tool, see tools/light.ts. */ via?: true }
 
 export type Role = 'user' | 'assistant' | 'tool'
+/** A step that the model or the user decided about. */
+export interface Decision { what: string; /** The command, address or file. */ about: string; by: 'model' | 'user'; ok: boolean; /** Why the model did not decide for it. */ why?: string }
 export interface Message {
   id: string
   role: Role
@@ -92,11 +94,15 @@ export interface Message {
   tree?: string
   /** Why this action went ahead without asking the user. */
   review?: string
+  /** What was not simply let through on the way. Not shown to the model. */
+  decisions?: Decision[]
   /** The MCP tool comes with a view of its own. Not shown to the model. */
   app?: McpAppView
   /** What a written file gained and lost. Not shown to the model. */
   lines?: LineCount
 }
+/** What "Approve for me" did lately, over all threads. */
+export interface Judged { approved: number; refused: number; asked: (Decision & { at: number; threadId: string; title: string })[] }
 export interface McpAppView { server: string; tool: string; uri: string; result: Record<string, unknown> }
 /** Hosts that a view may reach, as its server declares them. */
 export interface PageHosts { connect: string[]; resource: string[]; frame: string[] }
