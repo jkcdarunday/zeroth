@@ -984,6 +984,32 @@ it('sets up every new copy, and leaves copies of pinned threads alone', async ()
   expect(engine.getThread(first.id).worktree?.saved).toBeUndefined()
 })
 
+it('takes full access away everywhere once it is switched off', async () => {
+  engine.setSettings({ ...engine.settings, projects: { ...engine.settings.projects, [workspace]: { actions: [], approvalMode: 'full' } } })
+  const old = await engine.createThread(workspace)
+  expect(old.approvalMode).toBe('full')
+  await engine.send(old.id, 'hello')
+  engine.setSettings({ ...engine.settings, defaultApprovalMode: 'ask', fullAccess: false })
+  expect(engine.getThread(old.id).approvalMode).toBe('ask')
+  expect((await engine.createThread(workspace)).approvalMode).toBe('ask')
+})
+
+it('keeps what the user writes into the settings file', async () => {
+  const file = path.join(dir, 'settings.json'), store = new Store(dir), now = engine.settings
+  await store.saveSettings(now)
+  expect(await store.editedSettings(DEFAULTS)).toBeUndefined()
+  const there = JSON.parse(await readFile(file, 'utf8'))
+  await writeFile(file, JSON.stringify({ ...there, goalMaxTurns: 7 }))
+  expect(await store.editedSettings(DEFAULTS)).toEqual({ goalMaxTurns: 7 })
+  expect(await store.editedSettings(DEFAULTS)).toBeUndefined()
+  // Half a file is no change, and is not lost when something is saved over it.
+  await writeFile(file, '{"theme": ')
+  expect(await store.editedSettings(DEFAULTS)).toBeUndefined()
+  await store.saveSettings(now)
+  const aside = (await readdir(dir)).find((n) => n.startsWith('settings.json.broken-'))!
+  expect(await readFile(path.join(dir, aside), 'utf8')).toBe('{"theme": ')
+})
+
 it('keeps a settings file it cannot read', async () => {
   await writeFile(path.join(dir, 'settings.json'), '{"theme": ')
   const store = new Store(dir)

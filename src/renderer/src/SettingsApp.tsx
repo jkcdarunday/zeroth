@@ -5,10 +5,11 @@ import { NAME } from '../../shared/brand'
 import type { ApprovalMode, Colours, FontStyle, ReasoningEffort, Settings, UpdateInfo } from '../../shared/types'
 import { api, bridge } from './api'
 import { Button } from './Button'
-import { EFFORTS, MODES } from './Composer'
+import { EFFORTS } from './Composer'
 import { names } from './i18n'
 import { PRESETS, type Theme, colourMode, readTheme } from './look'
 import { Pet } from './Pet'
+import { modesFor } from './Pickers'
 import { FolderPick, GlobalKeys, Num, type PageProps, Pick, Row, Section, Segments, Sheet, Slider, Switch, Text } from './SettingsParts'
 import { GROUPS, SHORTCUTS, type ShortcutId, combosOf, comboOf } from './shortcuts'
 import { SOUNDS, play } from './sounds'
@@ -39,8 +40,8 @@ export function General({ draft, set, state }: PageProps & { state: AppState }) 
     <>
       <Section title="Permissions">
         <Row label="Default permissions" note={full ? 'New threads ask for nothing at the moment.' : 'Other than the projects with a choice of their own. You can change it in each thread.'}>
-          <Pick value={draft.defaultApprovalMode} options={MODES} onChange={(defaultApprovalMode: ApprovalMode) => set({ defaultApprovalMode })} /></Row>
-        <Row label="Full access" note="Offers a choice in threads that lets the agent run anything on this computer, with the network and without asking. Files can be lost or leak that way.">
+          <Pick value={draft.defaultApprovalMode} options={modesFor(draft, draft.defaultApprovalMode)} onChange={(defaultApprovalMode: ApprovalMode) => set({ defaultApprovalMode })} /></Row>
+        <Row label="Full access" note="Offers a choice in threads that lets the agent run anything on this computer, with the network and without asking. Files can be lost or leak that way. Switched off, threads and projects that have it go back to the default.">
           <Switch on={draft.fullAccess} onChange={(fullAccess) => set({ fullAccess, ...(!fullAccess && full && { defaultApprovalMode: 'review' }) })} /></Row>
       </Section>
       <Section title="General">

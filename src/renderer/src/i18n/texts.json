@@ -1430,7 +1430,7 @@
  "Off, the agent works in windows behind yours, and leaves the mouse and keyboard to you. Some programs only react in front.",
  "Offer to save passwords",
  "Offered in threads",
- "Offers a choice in threads that lets the agent run anything on this computer, with the network and without asking. Files can be lost or leak that way.",
+ "Offers a choice in threads that lets the agent run anything on this computer, with the network and without asking. Files can be lost or leak that way. Switched off, threads and projects that have it go back to the default.",
  "On",
  "On lines",
  "On the desktop",

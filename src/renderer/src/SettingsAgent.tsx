@@ -6,7 +6,8 @@ import type { ModelsByProvider } from './App'
 import { api } from './api'
 import { Button } from './Button'
 import { choosePicture } from './picture'
-import { EFFORTS, MODES } from './Composer'
+import { EFFORTS } from './Composer'
+import { modesFor } from './Pickers'
 import { GlobalKeys, Num, type PageProps, Pick, Row, Section, Sheet, Switch, Text } from './SettingsParts'
 import { SearchSettings } from './SearchSettings'
 import { SHORTCUTS, combosOf } from './shortcuts'
@@ -113,8 +114,8 @@ export function Configuration({ draft, set, state, models }: PageProps & { state
       </Section>
       <Section title="New threads">
         <Row label="Permissions" note="When the agent asks, and what its commands can reach">
-          {scope ? <Pick value={own.approvalMode ?? ''} options={{ '': 'As for all projects', ...MODES }} onChange={(v) => change({ approvalMode: (v || undefined) as ApprovalMode | undefined })} />
-            : <Pick value={kind!} options={MODES} onChange={(defaultApprovalMode: ApprovalMode) => set({ defaultApprovalMode })} />}</Row>
+          {scope ? <Pick value={own.approvalMode ?? ''} options={{ '': 'As for all projects', ...modesFor(draft, own.approvalMode) }} onChange={(v) => change({ approvalMode: (v || undefined) as ApprovalMode | undefined })} />
+            : <Pick value={kind!} options={modesFor(draft, draft.defaultApprovalMode)} onChange={(defaultApprovalMode: ApprovalMode) => set({ defaultApprovalMode })} />}</Row>
         <Row label="Model"><ModelPick {...{ draft, models }} usual={scope ? 'As for all projects' : 'The one picked last'} value={scope ? own.model : draft.defaultModel} onChange={(m) => (scope ? change({ model: m }) : set({ defaultModel: m }))} /></Row>
         <Row label="Reasoning effort" note="How much the model thinks before it answers">
           {scope ? <Pick value={own.effort ?? ''} options={{ '': 'As for all projects', ...EFFORTS }} onChange={(v) => change({ effort: (v || undefined) as ReasoningEffort | undefined })} />

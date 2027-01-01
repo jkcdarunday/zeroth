@@ -1,6 +1,6 @@
 import { Box, ChevronDown, Globe, Lock, LockOpen, RefreshCw } from 'lucide-react'
 import { useContext } from 'react'
-import type { ApprovalMode, ModelRef, NetMode, ReasoningEffort, Thread } from '../../shared/types'
+import type { ApprovalMode, ModelRef, NetMode, ReasoningEffort, Settings, Thread } from '../../shared/types'
 import type { ModelsByProvider } from './App'
 import { isRemote } from './api'
 import { inEditor } from './editorBridge'
@@ -9,6 +9,8 @@ import { MenuButton, type MenuEntry } from './Menu'
 import { shortCount } from './StatusLine'
 
 export const MODES: Record<ApprovalMode, string> = { 'read-only': 'Read only', ask: 'Ask every time', auto: 'Auto in workspace', review: 'Approve for me', never: 'Never ask', full: 'Full access' }
+/** What can be picked as a default: full access only while it is switched on, or where it is set already. */
+export const modesFor = (s: Settings, now?: ApprovalMode) => Object.fromEntries(Object.entries(MODES).filter(([m]) => m !== 'full' || s.fullAccess || now === 'full'))
 export const NETS: Record<NetMode, string> = { none: 'No network', listed: 'Listed hosts only', ask: 'Ask about other hosts', all: 'Everything' }
 const MODE_NOTES: Record<ApprovalMode, string> = {
   'read-only': 'Looks at files, changes nothing', ask: 'You allow each change and command', auto: 'Works freely in the project, asks for anything beyond',

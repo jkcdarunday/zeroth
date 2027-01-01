@@ -74,6 +74,8 @@ const MAIN_ONLY = new Set(['subagent', 'subagents', 'run_workflow', 'manage_thre
 /** What an agent file cannot take away, since the work itself depends on it. */
 const ALWAYS = new Set(['present_plan', 'update_plan', 'update_goal', 'ask_user', 'report_finding'])
 const stricter = (a: ApprovalMode | undefined, b: ApprovalMode) => (a && RANK[a] <= RANK[b] ? a : b)
+/** Full access that is switched off holds nowhere, whatever a project or an older thread says. */
+const withoutFull = (mode: ApprovalMode, s: Settings): ApprovalMode => (mode !== 'full' || s.fullAccess ? mode : s.defaultApprovalMode === 'full' ? 'review' : s.defaultApprovalMode)
 /** What is left in lockdown. */
 const LOCAL = new Set(['read_file', 'list_dir', 'search', 'shell', 'update_plan', 'update_goal', 'ask_user', 'present_plan', 'use_skill', 'past_threads', 'subagent', 'subagents', 'board'])
 const WRITES = new Set(['write_file', 'edit_file', 'make_document', 'terminal_start', 'terminal_write', 'terminal_stop'])
@@ -209,6 +211,7 @@ export class Engine {
       t.queued ??= []
       // What it had not read when Zeroth ended is kept for the user to send again.
       if (t.coming) { t.queued.unshift(...t.coming); t.coming = undefined }
+      t.approvalMode = withoutFull(t.approvalMode, this.settings)
       this.threads.set(t.id, t)
     }
     // Started from a chat by a version that took its folder for a project.
@@ -535,7 +538,7 @@ export class Engine {
     closeOpenCalls(messages, 'The thread moved to another computer before the call finished.')
     const t: Thread = {
       title: String(from.title), messages, compactedUpTo: from.compactedUpTo, summary: from.summary, plan: from.plan ?? [], planning: from.planning, planDoc: from.planDoc, findings: from.findings, goal: from.goal, effort: from.effort,
-      model: from.model && this.settings.providers.some((p) => p.id === from.model!.providerId) ? from.model : this.settings.defaultModel, approvalMode: arrivingMode(from.approvalMode, this.settings),
+      model: from.model && this.settings.providers.some((p) => p.id === from.model!.providerId) ? from.model : this.settings.defaultModel, approvalMode: withoutFull(arrivingMode(from.approvalMode, this.settings), this.settings),
       id, project, ...place, queued: [], allowedOrigins: [], createdAt: from.createdAt, updatedAt: Date.now(),
     }
     this.threads.set(id, t)
@@ -685,7 +688,7 @@ export class Engine {
   // --- models ---
 
   /** What a new thread in this project starts with. */
-  private defaults = (project: string, s = this.settings) => { const own = s.projects[project]; return { model: own?.model ?? s.defaultModel, approvalMode: own?.approvalMode ?? stricter(this.ownFile(project).approvalMode, s.defaultApprovalMode), effort: own?.effort ?? this.ownFile(project).effort ?? s.defaultEffort } }
+  private defaults = (project: string, s = this.settings) => { const own = s.projects[project]; return { model: own?.model ?? s.defaultModel, approvalMode: withoutFull(own?.approvalMode ?? stricter(this.ownFile(project).approvalMode, s.defaultApprovalMode), s), effort: own?.effort ?? this.ownFile(project).effort ?? s.defaultEffort } }
 
   setSettings(settings: Settings) {
     const before = this.settings
@@ -699,6 +702,7 @@ export class Engine {
       if (t.effort === was.effort && now.effort !== was.effort) next.effort = now.effort
       if (Object.keys(next).length) this.patch(t, next)
     }
+    if (!settings.fullAccess && before.fullAccess) for (const t of this.threads.values()) if (t.approvalMode === 'full') this.updateThread(t.id, { approvalMode: withoutFull('full', settings), profile: undefined })
     this.models.clear()
     void this.registry.retain(settings.providers.map((p) => p.id))
     void this.refreshPacks().then(() => this.deps.mcp.refresh([...this.servers(), ...[...this.packs.keys()].flatMap((p) => this.trustedPack(p)?.servers ?? [])]))
