@@ -474,7 +474,7 @@ async function main() {
     },
     trace: async (on) => {
       if (on) { await contentTracing.startRecording({ included_categories: ['devtools.timeline', 'v8.execute', 'blink.user_timing', 'toplevel', 'disabled-by-default-v8.cpu_profiler'] }); return undefined }
-      const at = await contentTracing.stopRecording(path.join(data, 'performance-trace.json'))
+      const at = await contentTracing.stopRecording(path.join(data, 'performance.pftrace'))
       shell.showItemInFolder(at)
       return at
     },

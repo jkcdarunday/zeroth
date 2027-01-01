@@ -8,6 +8,7 @@ const server = new McpServer({ name: 'fixture', version: '1.0.0' }, { instructio
 server.registerTool('add', { description: 'Add two numbers', inputSchema: { a: z.number(), b: z.number() } },
   async ({ a, b }) => ({ content: [{ type: 'text', text: `sum ${a + b} ${process.env.FIXTURE ?? ''}` }] }))
 server.registerTool('peek', { description: 'Read a variable', inputSchema: { name: z.string() }, annotations: { readOnlyHint: true } }, async ({ name }) => ({ content: [{ type: 'text', text: `${name}=${process.env[name] ?? 'nothing'} in ${process.cwd()}` }] }))
+if (process.env.JUDGE) server.registerTool('judge', { description: 'Decide about a file', inputSchema: { file: z.string() } }, async ({ file }) => ({ content: [{ type: 'text', text: JSON.stringify({ decision: 'deny', reason: `no ${file} today` }) }] }))
 server.registerTool('die', { description: 'Exit', inputSchema: {} }, async () => process.exit(1))
 server.registerTool('order', { description: 'Order a thing', inputSchema: {} }, async () => {
   const r = await server.server.elicitInput({ message: 'Your order', requestedSchema: { type: 'object', properties: { size: { type: 'string', enum: ['small', 'large'] }, gift: { type: 'boolean', title: 'Gift wrap' } } } })

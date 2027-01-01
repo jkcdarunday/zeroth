@@ -1,8 +1,9 @@
-import { readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from 'vitest'
 import { FakeModel } from './fake-model'
-import { type App, launch, newThread, openSettings, send, snap, startDisplay, stopDisplay, waitIdle } from './harness'
+import { type App, launch, newThread, openPane, openSettings, send, snap, startDisplay, stopDisplay, waitIdle } from './harness'
 
 let a: App, model: FakeModel
 beforeAll(startDisplay)
@@ -75,4 +76,18 @@ it.skipIf(!process.env.LIVE_SEARCH)('searches with Exa once the user chose it', 
   await page.getByRole('button', { name: 'Back to Zeroth' }).click()
   model.script = [[{ tool: 'web_search', args: { query: 'capital of Iceland' } }], 'Done.']; await send(page, 'Search'); await waitIdle(page)
   expect(JSON.stringify(model.requests.at(-1).messages.at(-1))).toMatch(/Reykjav/)
+})
+
+it('lets an MCP server decide about a step, opens the window of an extension, and records what is slow', async () => {
+  const addon = mkdtempSync(path.join(tmpdir(), 'hk-addon-'))
+  writeFileSync(path.join(addon, 'manifest.json'), JSON.stringify({ manifest_version: 3, name: 'Nest counter', version: '1', action: { default_popup: 'popup.html' } })); writeFileSync(path.join(addon, 'popup.html'), '<title>Nests</title><h1>Three nests</h1>')
+  a = await launch({ ...model.settings(), browser: { extensions: [{ path: addon, on: true }] }, mcpServers: [{ name: 'fixture', enabled: true, type: 'stdio', command: 'node', args: [path.resolve('tests/fixtures-mcp.mjs')], env: { JUDGE: '1' } }],
+    hooks: [{ event: 'before_tool', enabled: true, command: '', tools: 'write_file', mcp: { server: 'fixture', tool: 'judge', input: { file: '${args.path}' } } }] }); const { page } = a; page.setDefaultTimeout(8000)
+  await newThread(page); model.script = [[{ tool: 'write_file', args: { path: 'nest.txt', content: 'x' } }], 'Refused.']; await send(page, 'write'); await waitIdle(page)
+  expect(JSON.stringify(model.requests.at(-1).messages.at(-1))).toContain('no nest.txt today')
+  await openPane(page, 'Browser'); await page.locator('.toolbar, form').getByRole('button', { name: 'More', exact: true }).last().click(); await page.getByRole('menuitem', { name: 'Nest counter' }).or(page.getByRole('button', { name: 'Nest counter' })).first().click()
+  await expect.poll(async () => (await a.app.evaluate(({ webContents }) => webContents.getAllWebContents().map((w) => w.getURL()))).join()).toMatch(/chrome-extension:.*popup\.html/)
+  await page.getByText('Nests').first().waitFor(); snap('extension-window')
+  await page.getByRole('button', { name: 'Help and more' }).click(); await page.getByRole('menuitem', { name: 'What’s new and troubleshooting' }).click(); await page.getByRole('dialog', { name: 'Help' }).getByRole('tab').last().click(); await page.getByRole('button', { name: 'Record', exact: true }).click(); await page.waitForTimeout(800)
+  await page.getByRole('button', { name: 'Stop and save' }).click(); const at = (await page.getByText(/^Saved as /).innerText()).slice(9); expect(at).toMatch(/\.pftrace$/); expect(readFileSync(at).length).toBeGreaterThan(10_000)
 })

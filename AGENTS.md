@@ -52,6 +52,8 @@ same address inside the container.
   - `contextUse.ts` what fills the context, estimated and scaled to the server's count; a new part of the system prompt belongs in `offers` or `yours` of `prompt.ts` when it is one of those
   - `looks.ts` commands that only look, which "Approve for me" lets through unchecked; whatever can write, run a program or print a file stays out of it
   - What the model allowed for a thread (`judgedSites`) never counts as the user's own yes (`allowedOrigins`); `guard` in `browserTools.ts` looks again at what matters on such sites
+  - `ideas.ts` suggestions for an empty thread; `Thread.main` is the folder a thread began in, which stays when a project gets another main folder (`setMainFolder`)
+  - `Message.answers` are all answers to one message, `Message.kept` the folder in `attached` with files too long for it, removed by `tidy` once no thread has them
   - `circles.ts` stops models that repeat themselves; `findServers.ts` model servers on this computer; `trial.ts` tries a model out
   - `models.ts` the Models page, `llamaCpp.ts` fetches llama.cpp, `memory.ts` what the computer has
   - `tools/` workspace and agent tools, path checks, sandbox; `light.ts` short list for small contexts (a new tool belongs in a group there), `match.ts` tolerant edits, `named.ts` what `@browser` and the like mean, `savePicture.ts` pictures into files
@@ -80,6 +82,7 @@ same address inside the container.
 - `src/renderer/src/RunHere.tsx` leads from no server to a first model, QVAC first; `ModelParts.tsx` what it shares with the Models page
 - `src/renderer/src/Button.tsx` every button with a text (`kind`, `icon`, `end`); `MenuButton` in `Menu.tsx` opens a menu and is built on it. Do not write `<button>` for these. A box takes its colour from `--fill`, which lights up under the pointer; what has no box needs a `:hover` of its own
 - `src/renderer/src/focus.ts` gives the keyboard back: whatever opens over the rest calls `useGiveBack()`. Dialogs are an `Overlay` (in the settings a `Sheet`), which does that, closes with Escape and keeps Tab inside. `Empty.tsx` is what a place shows while there is nothing in it
+- `src/renderer/src/Sketch.tsx` draws into a message; `actionIcons.tsx` icons of project actions; `src/main/hush.ts` turns other programs down
 - `src/renderer/src/NewProject.tsx` the window that makes a project; a project is still its main folder, `folderFor` in `places.ts` names a new one
 - `src/core/followPulls.ts` passes failed checks and comments of a pull request on to its thread, only from people who may write; archives what was merged
 - `src/core/removal.ts` what would be gone with the folder of a project, and which folders must never go; `RemoveProject.tsx` asks. A folder only ever goes to the trash of the system, never deleted for good

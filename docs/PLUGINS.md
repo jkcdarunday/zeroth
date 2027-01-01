@@ -14,6 +14,8 @@ Zeroth shows the last two and asks before using them. It asks again when they, o
 Events: `thread_start`, `user_message`, `before_tool`, `after_tool`, `approval`, `before_compact`, `subagent_start`,
 `subagent_end`, `run_end`, `thread_end`, `after_compact`, `before_model`, `after_model`, `interrupt`. A hook gets JSON on standard input and may print
 `{"decision": "allow" | "ask" | "deny", "reason": "…", "text": "…", "args": {}}`.
+Further fields: `timeout` in seconds, `async` to run beside the work, `windows` for another command there, and `mcp`
+(`{"server": "…", "tool": "…", "input": {}}`) to ask a tool of an MCP server instead of running a command.
 
 ## As a plugin
 

@@ -47,7 +47,7 @@ function Use({ onError }: { onError(e: unknown): void }) {
       <tbody>{parts.map((p, i) => <tr key={i}><td translate="no">{p.name}</td><td>{p.cpu.toFixed(0)}%</td><td>{mb(p.memory)}</td></tr>)}</tbody>
       <tfoot><tr><td>Together</td><td>{parts.reduce((n, p) => n + p.cpu, 0).toFixed(0)}%</td><td>{mb(parts.reduce((n, p) => n + p.memory, 0))}</td></tr></tfoot></table>
     <small>100% is one core. Commands of the agent and model servers are programs of their own and not listed here.</small>
-    <h2>Recording</h2><small>If Zeroth is slow, record while you do what is slow. The file can hold titles and addresses of pages that were open, so look at whom you give it to.</small>
+    <h2>Recording</h2><small>If Zeroth is slow, record while you do what is slow. ui.perfetto.dev shows such files. The file can hold titles and addresses of pages that were open, so look at whom you give it to.</small>
     <Button onClick={() => void api.trace(!tracing).then((at) => { setTracing(!tracing); setSaid(at ? `Saved as ${at}` : '') }, onError)}>{tracing ? 'Stop and save' : 'Record'}</Button>{said && <small role="status">{said}</small>}
   </>
 }

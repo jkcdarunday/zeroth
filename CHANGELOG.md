@@ -59,6 +59,7 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 - Web search can use the company Exa, which needs no setup. It is off unless you choose it, as your searches go there.
 - "Turn other programs down" works on Windows, macOS and in the quick chat too, and the volume comes back if Zeroth closes meanwhile.
 - The list of changed files no longer shows a wrong folder for files at the top.
+- Recordings of what is slow open in ui.perfetto.dev, as the help now says.
 
 ## 0.0.4 (2026-12-31)
 

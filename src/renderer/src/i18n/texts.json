@@ -963,7 +963,7 @@
  "I will give you a text. Improve its wording without changing what it says, and tell me what you changed.",
  "Icon",
  "Ideas made from the state of the project",
- "If Zeroth is slow, record while you do what is slow. The file can hold titles and addresses of pages that were open, so look at whom you give it to.",
+ "If Zeroth is slow, record while you do what is slow. ui.perfetto.dev shows such files. The file can hold titles and addresses of pages that were open, so look at whom you give it to.",
  "If you do, instructions, skills and agents that come with it guide the agent. Say no for the work of strangers: the agent can still read and change files, but they do not speak for you.",
  "If you make it known elsewhere",
  "Ignore changes of spaces",
