@@ -24,7 +24,7 @@ export type GitAction =
   | { type: 'branch'; name: string }
   | { type: 'pull-request'; title: string; body: string }
   | { type: 'push'; force?: boolean }
-  | { type: 'apply-to-project' | 'undo-revert' }
+  | { type: 'apply-to-project' | 'undo-revert' | 'init' }
 
 /** Every call the UI can make. Main implements this; the preload forwards it by name. */
 export interface Api {

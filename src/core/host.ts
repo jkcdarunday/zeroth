@@ -639,10 +639,9 @@ export async function createHost(data: string, ui: HostUi): Promise<Host> {
     },
     getChanges: async (id, scope, base, folder, opts) => {
       const { t, workspace } = await place(id, folder)
-      if (folder && scope === 'turn') return { diff: '' }
       const repo = await git.repoState(workspace).catch(() => undefined)
       if (!repo) return { diff: '' }
-      const diff = await git.diff(workspace, { scope, turnTree: t.turnTree, base: base ?? (scope === 'branch' && !repo.branch && !folder ? t.worktree?.base : undefined), commit: opts?.commit && (await git.isCommit(workspace, opts.commit)) ? opts.commit : undefined, space: opts?.space })
+      const diff = await git.diff(workspace, { scope, turnTree: folder ? t.turnTrees?.[folder] : t.turnTree, base: base ?? (scope === 'branch' && !repo.branch && !folder ? t.worktree?.base : undefined), commit: opts?.commit && (await git.isCommit(workspace, opts.commit)) ? opts.commit : undefined, space: opts?.space })
       return { repo, diff: diff.slice(0, 2_000_000) }
     },
     pictureAt: async (id, file, blob, folder) => {
@@ -655,7 +654,7 @@ export async function createHost(data: string, ui: HostUi): Promise<Host> {
       const undoKey = `${id}\n${cwd}`
       switch (action.type) {
         case 'stage': case 'unstage': case 'revert': {
-          const patch = action.patch ?? (await git.diff(cwd, { scope: action.scope, turnTree: t.turnTree, base: folder ? undefined : t.worktree?.base, file: action.file, binary: true }))
+          const patch = action.patch ?? (await git.diff(cwd, { scope: action.scope, turnTree: folder ? t.turnTrees?.[folder] : t.turnTree, base: folder ? undefined : t.worktree?.base, file: action.file, binary: true }))
           await git.applyPatch(cwd, patch, action.type).catch(() => { throw new Error('The files changed in the meantime. Refresh and try again.') })
           if (action.type === 'revert') reverted.set(undoKey, patch)
           return
@@ -666,6 +665,11 @@ export async function createHost(data: string, ui: HostUi): Promise<Host> {
           await git.applyPatch(cwd, patch, 'apply').catch(() => { throw new Error('The files changed since the revert, so it cannot be undone automatically.') })
           reverted.delete(undoKey)
           return
+        }
+        case 'init': {
+          if (await git.repoRoot(cwd)) return 'This is a repository already.'
+          await git.git(cwd, ['init', '-q'])
+          return 'Git keeps track of this folder now. Your first commit takes in what is there.'
         }
         case 'commit': return `Committed ${await git.commit(cwd, action.message, action)}.`
         case 'switch': await git.switchBranch(cwd, action.name); return `Now on ${action.name}.`

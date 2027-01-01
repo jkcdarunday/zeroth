@@ -1252,6 +1252,8 @@ export class Engine {
         if (m && !m.tree) { m.tree = turnTree; this.emit({ type: 'message', threadId: t.id, message: { ...m } }) }
       }, (e) => console.error('snapshot failed', e))
     }
+    const further = await Promise.all(this.folders(t).map(async (f) => { try { return (await repoRoot(f)) ? [[f, await snapshot(f)]] : [] } catch { return [] } })).then((x) => x.flat())
+    if (further.length || t.turnTrees) this.patch(t, { turnTrees: further.length ? Object.fromEntries(further) : undefined })
     let emptyReplies = 0
     for (; run.step < MAX_STEPS; run.step++) {
       run.abort.signal.throwIfAborted()

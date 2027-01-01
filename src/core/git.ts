@@ -92,7 +92,7 @@ async function pathspec(root: string, cwd: string, file?: string): Promise<strin
   return rel ? ['--', `:(top,literal)${rel}`] : []
 }
 
-export interface DiffRequest { scope: ReviewScope | 'all'; turnTree?: string; base?: string; /** Only this commit. */ commit?: string; file?: string; binary?: boolean; /** Changes of spaces alone do not count. */ space?: boolean }
+export interface DiffRequest { scope: ReviewScope; turnTree?: string; base?: string; /** Only this commit. */ commit?: string; file?: string; binary?: boolean; /** Changes of spaces alone do not count. */ space?: boolean }
 
 export async function diff(cwd: string, req: DiffRequest): Promise<string> {
   const root = await repoRoot(cwd)

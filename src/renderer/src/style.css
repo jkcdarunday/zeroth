@@ -144,6 +144,10 @@ details summary { cursor: pointer; color: var(--dim); font-size: 13px; }
 .queued span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .queued button, .notice button:last-child, .comment > button { background: none; border: 0; color: var(--dim); }
 
 .changes { flex: 1; overflow: auto; }
+.diff-row { flex: 1; min-height: 0; display: flex; } .diff-row > .changes { min-width: 0; }
+.diff-files { flex: none; width: clamp(130px, 28%, 260px); overflow: auto; padding: 6px; border-right: 1px solid var(--line); }
+.diff-files button { display: flex; gap: 8px; width: 100%; padding: 4px 8px; text-align: left; background: none; border: 0; border-radius: 6px; } .diff-files button:hover { background: var(--raised); }
+.diff-files button > span:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .diff-files small { display: block; overflow: hidden; text-overflow: ellipsis; color: var(--dim); }
 .counts { color: var(--dim); font-size: 12.5px; white-space: nowrap; } .counts i { font-style: normal; } .plus { color: var(--good); } .minus { color: var(--bad); }
 .notice { display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: var(--raised); border-bottom: 1px solid var(--line); } .notice span { flex: 1; overflow-wrap: anywhere; }
 .file > header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 8px; padding: 7px 8px 7px 12px; background: var(--bg); } .file + .file { border-top: 1px solid var(--line); margin-top: 6px; }

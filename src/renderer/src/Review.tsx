@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Columns2, Ellipsis, GitBranch, Search, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Columns2, Ellipsis, GitBranch, ListTree, Search, X } from 'lucide-react'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Changes, GitAction } from '../../shared/api'
 import { type FileDiff, hunkPatch, parseDiff } from '../../shared/diff'
@@ -18,7 +18,8 @@ const keep = (key: string, on: boolean) => { localStorage.setItem(key, on ? 'on'
 
 export interface ReviewComment { id: string; file: string; line: number; code: string; text: string; /** Where in a document: a cell, a slide, a page, a spot. */ place?: string; /** What it looks like. */ image?: ImageData }
 const ALL = '*'
-const SCOPES: Record<ReviewScope, string> = { unstaged: 'Not staged', staged: 'Staged', turn: 'Last turn', branch: 'Whole branch' }
+const isTest = (file: string) => /(^|\/)(tests?|__tests__|specs?|e2e)\/|[._-](test|spec)s?\.\w+$|(^|\/)test_[^/]+\.py$/i.test(file)
+const SCOPES: Record<ReviewScope, string> = { unstaged: 'Not staged', all: 'Uncommitted', staged: 'Staged', turn: 'Last turn', branch: 'Whole branch' }
 
 /** What the agent receives in front of the user's message. */
 export const commentsToText = (comments: ReviewComment[], title = 'Review comments:\n') =>
@@ -33,7 +34,8 @@ export function Review({ git, onOpenThread, thread, running, comments, onComment
   useEffect(() => { api.threadFolders(thread.id).then(setFolders, onError) }, [thread.id, onError])
   const [scope, setScope] = useState<ReviewScope>('unstaged'), [commit, setCommit] = useState<string>(), [base, setBase] = useState<string>()
   const [split, setSplit] = useState(() => kept('diff-split')), [space, setSpace] = useState(() => kept('diff-space')), [wrap, setWrap] = useState(() => !kept('diff-long'))
-  const [folded, setFolded] = useState<{ all: boolean; n: number }>(), [query, setQuery] = useState<string>(), [found, setFound] = useState<[number, number]>([0, 0])
+  const [listed, setListed] = useState(() => localStorage.getItem('diff-list') !== 'off'), [testsOpen, setTestsOpen] = useState(() => kept('diff-tests-open'))
+  const [folded, setFolded] = useState<{ all?: boolean; n: number }>(), [query, setQuery] = useState<string>(), [found, setFound] = useState<[number, number]>([0, 0])
   const [amend, setAmend] = useState(false), [all, setAll] = useState(false)
   const body = useRef<HTMLDivElement>(null)
   const [changes, setChanges] = useState<Changes>(), [parts, setParts] = useState<Record<string, string>>({})
@@ -44,7 +46,7 @@ export function Review({ git, onOpenThread, thread, running, comments, onComment
   const load = useCallback(() => {
     const mine = ++request.current
     // Everything at once: the changes of each folder, with its name in front of the files.
-    if (folder === ALL) return void Promise.all([undefined, ...folders].map((f) => api.getChanges(thread.id, scope === 'turn' ? 'unstaged' : scope, undefined, f, { space }).then((c) => ({ f, c }), () => undefined))).then((all) => { if (mine === request.current) { setParts(Object.fromEntries(all.flatMap((x) => (x?.c.repo ? [[x.f ?? '', x.c.diff]] : [])))); setChanges({ diff: '', repo: all.find((x) => x?.c.repo)?.c.repo }) } })
+    if (folder === ALL) return void Promise.all([undefined, ...folders].map((f) => api.getChanges(thread.id, scope, undefined, f, { space }).then((c) => ({ f, c }), () => undefined))).then((all) => { if (mine === request.current) { setParts(Object.fromEntries(all.flatMap((x) => (x?.c.repo ? [[x.f ?? '', x.c.diff]] : [])))); setChanges({ diff: '', repo: all.find((x) => x?.c.repo)?.c.repo }) } })
     api.getChanges(thread.id, scope, scope === 'branch' ? base : undefined, folder, { commit, space }).then((c) => { if (mine === request.current) setChanges(c) }, onError)
   }, [thread.id, scope, folder, commit, base, space, folders, onError])
   const results = thread.messages.filter((m) => m.role === 'tool').length
@@ -105,14 +107,16 @@ export function Review({ git, onOpenThread, thread, running, comments, onComment
     }
     return [...by]
   }, [changes, repo, thread.messages])
+  const paths = folder === ALL ? groups.flatMap((g) => g.files.map((f) => ({ f, at: g.folder ? `${g.folder}/${f.path}` : f.path }))) : files.map((f) => ({ f, at: full(f.path) }))
+  const foldOf = (f: FileDiff) => folded?.all ?? (!testsOpen && isTest(f.path) ? true : undefined)
   const adds = files.reduce((n, f) => n + f.adds, 0), dels = files.reduce((n, f) => n + f.dels, 0)
 
   return (
     <>
       <div className="bar wrap">
-        {folders.length > 0 && <select aria-label="Folder" value={folder ?? ''} onChange={(e) => { setChanges(undefined); setFolder(e.target.value || undefined); if (scope === 'turn') setScope('unstaged') }}><option value={ALL}>All folders</option><option value="">{folderName(thread.project)}</option>{folders.map((f) => <option key={f} value={f}>{folderName(f)}</option>)}</select>}
+        {folders.length > 0 && <select aria-label="Folder" value={folder ?? ''} onChange={(e) => { setChanges(undefined); setFolder(e.target.value || undefined) }}><option value={ALL}>All folders</option><option value="">{folderName(thread.project)}</option>{folders.map((f) => <option key={f} value={f}>{folderName(f)}</option>)}</select>}
         <select aria-label="What to show" value={commit ? `commit ${commit}` : scope} onChange={(e) => { const [s, c] = e.target.value.split(' '); pick(s === 'commit' ? 'unstaged' : s as ReviewScope, c) }}>
-          {Object.entries(SCOPES).filter(([k]) => k !== 'turn' || !folder).map(([k, v]) => <option key={k} value={k}>{v}{k === 'staged' && repo?.staged ? ` (${repo.staged})` : ''}</option>)}
+          {Object.entries(SCOPES).map(([k, v]) => <option key={k} value={k}>{v}{k === 'staged' && repo?.staged ? ` (${repo.staged})` : ''}</option>)}
           {!!repo?.log?.length && <optgroup label="One commit">{repo.log.map((c) => <option key={c.id} value={`commit ${c.id}`}>{c.title.slice(0, 70)}</option>)}</optgroup>}
         </select>
         {scope === 'branch' && !commit && !!repo?.branches.length && <select aria-label="Compared with" value={base ?? ''} onChange={(e) => setBase(e.target.value || undefined)}><option value="">since {repo.defaultBranch ?? 'the start'}</option>{repo.branches.filter((b) => b !== repo.branch).map((b) => <option key={b} value={b}>since {b}</option>)}</select>}
@@ -128,10 +132,11 @@ export function Review({ git, onOpenThread, thread, running, comments, onComment
           { label: 'With wishes of your own…', run: () => window.dispatchEvent(new CustomEvent('insert-text', { detail: '/review ' })) },
         ]}>Review</MenuButton>
         {!thread.worktree && !folder && <Button disabled={running} title="The same in a thread of its own, so that this one stays as it is" onClick={() => api.createThread(thread.project).then(async (t) => { await api.updateThread(t.id, { title: 'Review' }); onOpenThread(t.id); await api.send(t.id, scope === 'branch' ? '/review branch' : '/review') }).catch(onError)}>In a new thread</Button>}
+        {paths.length > 1 && <button className={`icon ${listed ? 'pressed' : ''}`} aria-label="List of files" aria-pressed={listed} title="The changed files beside the changes" onClick={() => setListed(keep('diff-list', !listed))}><ListTree /></button>}
         <button className={`icon ${split ? 'pressed' : ''}`} aria-label="Side by side" aria-pressed={split} title="Before and after side by side" onClick={() => setSplit(keep('diff-split', !split))}><Columns2 /></button>
         <MenuButton icon={<Ellipsis />} className="icon" label="More for the changes" title="More" items={() => [
           { label: 'Find in the changes', icon: <Search />, run: () => { setFound([0, 0]); setQuery('') } },
-          { label: 'Fold all files', run: () => setFolded({ all: true, n: Date.now() }) }, { label: 'Unfold all files', run: () => setFolded({ all: false, n: Date.now() }) }, '-',
+          { label: 'Fold all files', run: () => setFolded({ all: true, n: Date.now() }) }, { label: 'Unfold all files', run: () => setFolded({ all: false, n: Date.now() }) }, { label: 'Keep tests folded', on: !testsOpen, run: () => { setTestsOpen(keep('diff-tests-open', !testsOpen)); setFolded({ n: Date.now() }) } }, '-',
           { label: 'Ignore changes of spaces', on: space, run: () => setSpace(keep('diff-space', !space)) }, { label: 'Wrap long lines', on: wrap, run: () => { setWrap(!wrap); keep('diff-long', wrap) } }, '-',
           { label: 'Copy as a patch', off: !changes?.diff, run: () => void navigator.clipboard.writeText(changes!.diff) },
           { label: 'Undo all of this', bad: true, off: !files.length || fixed || space || scope !== 'unstaged' || running, run: () => { if (confirm(`Take back what is not staged in ${files.length} file${files.length > 1 ? 's' : ''}?`)) void act({ type: 'revert', scope }, 'revert') } },
@@ -143,16 +148,20 @@ export function Review({ git, onOpenThread, thread, running, comments, onComment
         <small>{query && (found[1] ? `${found[0] + 1} of ${found[1]}` : 'Nothing found')}</small>
         <button type="button" className="icon" aria-label="Previous" title="Previous" onClick={() => find(-1)}><ArrowUp /></button><button className="icon" aria-label="Next" title="Next"><ArrowDown /></button><button type="button" className="icon" aria-label="Close search" title="Close search" onClick={() => setQuery(undefined)}><X /></button>
       </form>}
+      <div className="diff-row">
+      {listed && paths.length > 1 && <nav className="diff-files" aria-label="Changed files">{paths.map(({ f, at }) => { const cut = f.path.lastIndexOf('/') + 1; return (
+        <button key={at} title={at} onClick={() => body.current?.querySelector(`[data-file="${CSS.escape(at)}"]`)?.scrollIntoView({ block: 'start' })}><span translate="no">{f.path.slice(cut)}<small>{f.path.slice(0, cut - 1)}</small></span><span className="counts">{f.status === 'added' ? 'new' : f.status === 'deleted' ? 'gone' : <><i className="plus">+{f.adds}</i> <i className="minus">-{f.dels}</i></>}</span></button>) })}</nav>}
       <div className={`changes ${wrap ? '' : 'long'}`} ref={body}>
         {elsewhere.map((f) => <FindingView key={f.id} f={f} actions={actions} where />)}
-        {!changes ? null : !repo ? <><p className="hint">{own.length ? 'This folder is not a git repository. These are the edits made in this thread, in their order.' : 'This folder is not a git repository, so there is nothing to compare against.'}</p>{own.map(([f, parts]) => <section className="file" key={f}><header><Button className="name" onClick={() => onFile(f)}>{f}</Button></header>{parts.map((p, i) => <pre className="own" key={i}><Diff text={p} lang={langOf(f)} /></pre>)}</section>)}</>
+        {!changes ? null : !repo ? <><p className="hint">{own.length ? 'This folder is not a git repository. These are the edits made in this thread, in their order.' : 'This folder is not a git repository, so there is nothing to compare against.'} <Button disabled={!!busy || running} onClick={() => act({ type: 'init' }, 'init')}>Make it one</Button></p>{own.map(([f, parts]) => <section className="file" key={f}><header><Button className="name" onClick={() => onFile(f)}>{f}</Button></header>{parts.map((p, i) => <pre className="own" key={i}><Diff text={p} lang={langOf(f)} /></pre>)}</section>)}</>
           : folder === ALL ? (groups.length ? groups.map((g) => <div key={g.folder} className="folder-group"><h3 translate="no">{folderName(g.folder || thread.project)}</h3>{g.files.map((f) => { const at = g.folder || undefined, whole = at ? `${at}/${f.path}` : f.path; return (
-            <FileView key={whole} threadId={thread.id} folder={at} full={whole} folded={folded?.all} fixed={space} split={split} file={f} scope={scope} busy={!!busy} comments={comments} onComments={onComments} act={(a, l) => act(a, l, at)} findings={at ? [] : findings.filter((x) => x.file === f.path)} actions={actions}
+            <FileView key={`${whole} ${folded?.n ?? ''}`} threadId={thread.id} folder={at} full={whole} folded={foldOf(f)} fixed={space} split={split} file={f} scope={scope} busy={!!busy} comments={comments} onComments={onComments} act={(a, l) => act(a, l, at)} findings={at ? [] : findings.filter((x) => x.file === f.path)} actions={actions}
               tools={{ open: () => onFile(whole), editor: (_f, line) => void api.openInEditor(thread.id, f.path, line, at).catch(onError), save: async (_f, line, before, text) => { await api.editLine(thread.id, f.path, line, before, text, at).catch(onError); load() } }} />) })}</div>) : <p className="hint">Nothing here in any of the folders.</p>)
-          : !files.length ? <p className="hint">{fixed ? 'This commit changed no files.' : { unstaged: 'Nothing here. All changes are staged or committed.', staged: 'Nothing is staged.', turn: 'The last turn changed no files.', branch: 'No changes compared with the starting branch.' }[scope]}</p>
+          : !files.length ? <p className="hint">{fixed ? 'This commit changed no files.' : { all: 'Nothing here. All changes are committed.', unstaged: 'Nothing here. All changes are staged or committed.', staged: 'Nothing is staged.', turn: 'The last turn changed no files.', branch: 'No changes compared with the starting branch.' }[scope]}</p>
           : files.map((f) => (
-            <FileView key={`${f.path} ${folded?.n ?? ''}`} threadId={thread.id} folder={folder} full={full(f.path)} folded={folded?.all} fixed={fixed || space} split={split} file={f} tools={tools} scope={scope} busy={!!busy} comments={comments} onComments={onComments} act={act} findings={findings.filter((x) => x.file === f.path)} actions={actions} />
+            <FileView key={`${f.path} ${folded?.n ?? ''}`} threadId={thread.id} folder={folder} full={full(f.path)} folded={foldOf(f)} fixed={fixed || space} split={split} file={f} tools={tools} scope={scope} busy={!!busy} comments={comments} onComments={onComments} act={act} findings={findings.filter((x) => x.file === f.path)} actions={actions} />
           ))}
+      </div>
       </div>
       {repo && folder !== ALL && (
         <div className="commit">
@@ -221,7 +230,7 @@ const FileView = memo(({ threadId, folder, full, folded, fixed, split, file, too
     </span>
   )
   return (
-    <section className="file">
+    <section className="file" data-file={full}>
       <header>
         <button className="name" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? <ChevronDown /> : <ChevronRight />}{file.path}</button>
         {file.status !== 'modified' && <small>{file.status}</small>}

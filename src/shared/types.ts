@@ -258,7 +258,7 @@ export interface ScheduledTask {
 
 export interface TerminalInfo { id: string; threadId: string; name: string; command?: string; agent: boolean; sandboxed: boolean; /** In the container of the project. */ inside?: boolean; exitCode?: number }
 
-export type ReviewScope = 'unstaged' | 'staged' | 'branch' | 'turn'
+export type ReviewScope = 'all' | 'unstaged' | 'staged' | 'branch' | 'turn'
 
 export interface Worktree {
   /** Checkout folder of this thread. */
@@ -311,6 +311,8 @@ export interface Thread {
   unread?: boolean
   /** Files as they were when the last user message was sent. */
   turnTree?: string
+  /** The same for the further folders of the project that are repositories of their own. */
+  turnTrees?: Record<string, string>
   /** Notes from earlier threads are neither used nor made here. */
   /** Neither, or only one of using and making notes. */
   memories?: 'off' | 'use' | 'make'
