@@ -36,6 +36,9 @@ The module's default export is a `ProviderExtension`:
   `sizes`, `download` and `log` are optional, and the page shows a button only for what is there. Leave out whatever would change
   a server that belongs to the user. `list` is asked every few seconds while the page is open, so it must be cheap and must not
   start anything heavy. What `find` offers can say what it is good for (`about`), carry `tags` to filter by, and be `suggested`. `remove` and `download` may return options to save, such as a new list of models.
+- `agent(turn, hear, signal)` (optional) is for a program that is an agent itself. It gets what is new in the thread, works with its own tools, and
+  tells through `hear` what it says and does; `turn.ask` puts its questions to the user. `src/extensions/agent` does this for the Agent Client Protocol.
+- `host.reach(url)` gives the address to use for requests that an extension makes by itself: the server can be on another computer, reached over SSH.
 - An option can be of type `choice`, carry a `note`, and be shown only `when` another option has a certain value.
 - For runtimes that start programs or fetch files: `host.which`, `host.run` (ended when Zeroth ends, also after a crash),
   `host.fetchFile` (goes on where it stopped, checks the hash and the free space), `host.hub` (GGUF files on Hugging Face),

@@ -126,3 +126,22 @@ it('asks for what a recipe needs, answers about selected text, and shows parts o
     await browser.close(); await expect.poll(async () => (await where()).filter(Boolean).length).toBe(1); await page.getByText('These pages are in a window of their own').waitFor({ state: 'hidden' })
   } finally { pages.close() }
 })
+
+it('lets another agent do the work of a thread', async () => {
+  const command = `node ${path.resolve('tests/fixtures-acp.mjs')}`, s = model.settings()
+  a = await launch({ ...s, providers: [...s.providers, { id: 'other', name: 'Testling', kind: 'agent', options: { command } }], defaultApprovalMode: 'auto' }, {}, undefined, [], (dir) => { process.env.ACP_STORE = path.join(dir, 'acp.json') })
+  const { page } = a, pick = async (name: string) => { await page.locator('.composer').getByRole('button', { name: 'Model', exact: true }).click(); await page.getByRole('menu').getByText(name, { exact: true }).last().click() }
+  page.setDefaultTimeout(7000)
+  await newThread(page); model.script = ['A heron.']; await send(page, 'Which bird?'); await waitIdle(page)
+  await pick('Testling'); await send(page, 'Please write it')
+  await page.getByRole('heading', { name: 'Testling: Write egg.txt' }).waitFor(); snap('other-agent-asks')
+  await page.getByRole('button', { name: 'Always allow edits' }).click(); await page.getByText('Answer: yy.').waitFor(); await waitIdle(page); await page.screenshot({ path: '.artifacts/tour/agent.png' })
+  // The earlier talk went along, and the session goes on.
+  await send(page, 'and now?'); await page.getByText('small heard: and now?').waitFor(); await waitIdle(page)
+  await pick('Big one'); await send(page, 'you there?'); await page.getByText('big heard: you there?').waitFor(); await waitIdle(page)
+  await send(page, 'wait'); await page.getByText('Waiting.').waitFor(); await send(page, 'sorry, go on'); await page.getByText('big heard: sorry, go on').waitFor(); await waitIdle(page)
+  // Back with a model, which gets everything.
+  await pick('fake-model'); model.script = ['An egg.']; await send(page, 'What was it?'); await page.getByText('An egg.').waitFor()
+  const sent = JSON.stringify(model.requests.at(-1).messages); for (const w of ['ls -a', 'egg.txt', 'Answer: yy.']) expect(sent).toContain(w)
+  await openSettings(page, 'Model providers'); await page.getByRole('button', { name: 'Settings of Testling' }).click(); await page.waitForTimeout(400); await page.screenshot({ path: '.artifacts/tour/agent-settings.png' })
+})

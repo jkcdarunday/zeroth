@@ -2,7 +2,7 @@
  * The public contract for provider extensions. Built-in and external extensions use exactly this,
  * and get their helpers through `host` rather than by importing Zeroth code.
  */
-import type { Message, ModelInfo, ReasoningEffort, Sampling, ToolCall } from '../shared/types'
+import type { ImageData, Message, ModelInfo, PlanStep, ReasoningEffort, Sampling, ToolCall } from '../shared/types'
 
 export type { Message, ModelInfo, ReasoningEffort, Sampling, ToolCall }
 
@@ -50,9 +50,27 @@ export interface ModelProvider {
   concurrency?: number
   /** Called when the configuration changes or the app quits; free loaded models here. */
   dispose?(): void | Promise<void>
+  /** For a program that is an agent itself: it does the whole turn with its own tools, and `chat` is not used for threads. */
+  agent?(turn: AgentTurn, hear: (e: AgentEvent) => void, signal: AbortSignal): Promise<{ session: string; reason: string }>
   /** For servers whose models can be looked after from Zeroth. */
   manage?: ModelManager
 }
+
+export interface AgentTurn {
+  cwd: string; model: string
+  /** As `agent` returned it the last time. */ session?: string
+  /** What is new since then, and everything so far for an agent that has to begin again. */ text: string; whole: string
+  images: ImageData[]
+  /** Asks the user before a step. `always` is offered as well when given, in those words. */
+  ask(step: { tool: string; title: string; kind?: string; args: Record<string, unknown>; files: string[]; always?: string }): Promise<boolean | 'always'>
+}
+export type AgentEvent =
+  | { type: 'text' | 'reasoning'; delta: string }
+  /** A step, and again with the same id when more is known about it. */
+  | { type: 'call'; id: string; name: string; args: Record<string, unknown> }
+  | { type: 'result'; id: string; text: string; isError: boolean }
+  | { type: 'plan'; steps: PlanStep[] }
+  | { type: 'usage'; used: number; size: number }
 
 export interface StoredModel {
   id: string; name?: string
@@ -131,8 +149,8 @@ export interface ProviderHost {
   drafts?(): Record<string, string>
   /** Finds a program on the path, or among those that Zeroth fetched. */
   which(program: string): string | undefined
-  /** Starts a program that ends together with Zeroth, also after a crash. */
-  run(file: string, args: string[], env?: Record<string, string>): Program
+  /** Starts a program that ends together with Zeroth, also after a crash. With `onLine` it can be spoken to, and gives what it prints line by line; its log is then only what it complains about. */
+  run(file: string, args: string[], env?: Record<string, string>, onLine?: (line: string) => void): Program
   /** Fetches a file, going on where an earlier try stopped, and checks it. */
   fetchFile(url: string, to: string, opts: { bytes?: number; sha256?: string; step?: Step; signal?: AbortSignal }): Promise<void>
   /** Models in the GGUF format on Hugging Face. */
@@ -141,7 +159,7 @@ export interface ProviderHost {
 }
 
 export interface HubFile { path: string; url: string; bytes: number; sha256?: string }
-export interface Program { readonly running: boolean; log(): string; stop(): Promise<void>; /** Settles when it ends. */ ended: Promise<void> }
+export interface Program { readonly running: boolean; log(): string; /** Writes a line to it. */ write?(line: string): void; stop(): Promise<void>; /** Settles when it ends. */ ended: Promise<void> }
 
 export interface ProviderExtension {
   apiVersion: number

@@ -390,7 +390,9 @@ export interface Thread {
   pull?: number
   /** Failed checks and new comments there are passed on to the agent: what it knows of already, and how often in a row it was told. */
   follow?: { told: string[]; rounds: number; at?: number }
-  usage?: { promptTokens: number; outputTokens: number; /** Part of the prompt that the server still knew. */ cached?: number; /** Tokens written per second. */ speed?: number }
+  /** The session of an agent of others that works here, and the last message it knows. */
+  agent?: { provider: string; session: string; at: string }
+  usage?: { promptTokens: number; outputTokens: number; /** How much fits, as told by an agent of others. */ window?: number; /** Part of the prompt that the server still knew. */ cached?: number; /** Tokens written per second. */ speed?: number }
   /** Milliseconds of the last run. */
   took?: number
   /** Where things stand, written once it was quiet. Holds while the message `after` is the last one. */

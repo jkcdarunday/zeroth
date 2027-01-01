@@ -52,6 +52,7 @@ export function createHost(timeoutMs: number, extras?: Extras, around: Around = 
   return {
     timeoutMs,
     streamLines: lines,
+    reach: way,
     getJson: async (url, init = {}, ms) => getJson(await way(url), await dress(init, extras), ms),
     openaiChat: (options, req, signal) => openaiChat(options, req, signal, lines),
     parseArgs,
@@ -59,7 +60,7 @@ export function createHost(timeoutMs: number, extras?: Extras, around: Around = 
     models: around.models,
     contexts: () => around.contexts(id), drafts: () => around.drafts?.(id) ?? {},
     which: findProgram,
-    run: (file, args, env) => runProgram(around.notes, file, args, env),
+    run: (file, args, env, onLine) => runProgram(around.notes, file, args, env, undefined, onLine),
     fetchFile, hub,
     thinkSplitter: () => new ThinkSplitter(),
   }

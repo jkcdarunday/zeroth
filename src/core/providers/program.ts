@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { readFile, readdir, rm } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import path from 'node:path'
+import { createInterface } from 'node:readline'
 import type { Program } from '../../extension-api'
 import { TOOLS } from '../helpers'
 
@@ -24,11 +25,18 @@ const alive = (pid: number) => { try { process.kill(pid, 0); return true } catch
 const end = (pid: number, hard: boolean) => { try { if (win) execFileSync('taskkill', ['/PID', String(pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' }); else process.kill(pid, hard ? 'SIGKILL' : 'SIGTERM') } catch { /* it is gone already */ } }
 
 /** Runs a program for as long as Zeroth runs. A note about it lets the next start end what a crash left behind. */
-export function runProgram(notes: string, file: string, args: string[], env: Record<string, string> = {}, /** How long it may take to end. */ patience = 4000): Program & { kill(): void } {
-  const child = spawn(file, args, { env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
+export function runProgram(notes: string, file: string, args: string[], env: Record<string, string> = {}, /** How long it may take to end. */ patience = 4000, onLine?: (line: string) => void): Program & { kill(): void } {
+  // Scripts such as npx are started by the command prompt on Windows.
+  const script = win && !!onLine && !/\.exe$/i.test(file), options = { env: { ...process.env, ...env }, stdio: [onLine ? 'pipe' : 'ignore', 'pipe', 'pipe'] as ['pipe', 'pipe', 'pipe'], windowsHide: true }
+  const child = script ? spawn('cmd.exe', ['/d', '/s', '/c', `"${[file, ...args].map((a) => `"${a}"`).join(' ')}"`], { ...options, windowsVerbatimArguments: true }) : spawn(file, args, options)
   let text = '', running = true
   const note = path.join(notes, `program-${child.pid}.json`), hear = (b: Buffer) => { text = (text + b.toString()).slice(-60_000) }
-  child.stdout.on('data', hear); child.stderr.on('data', hear)
+  if (onLine) {
+    createInterface({ input: child.stdout }).on('line', onLine)
+    // Its end is told below.
+    child.stdin.on('error', () => {})
+  } else child.stdout.on('data', hear)
+  child.stderr.on('data', hear)
   if (child.pid) try { mkdirSync(notes, { recursive: true }); writeFileSync(note, JSON.stringify({ pid: child.pid, owner: process.pid, file })) } catch { /* only matters after a crash */ }
   const leave = () => { if (child.pid && running) end(child.pid, true); rmSync(note, { force: true }) }
   process.once('exit', leave)
@@ -39,6 +47,7 @@ export function runProgram(notes: string, file: string, args: string[], env: Rec
   return {
     get running() { return running },
     log: () => text, ended,
+    ...(onLine && { write: (line: string) => { if (running) child.stdin.write(`${line}\n`) } }),
     /** At once, for one that has nothing left to do. */
     kill() { if (running && child.pid) end(child.pid, true) },
     async stop() {

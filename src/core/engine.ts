@@ -7,6 +7,7 @@ import { contextOf } from '../shared/context'
 import type { ContainerSpec, Containers, Inside } from './containers'
 import { readFile, readdir, rm } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
+import { isDeepStrictEqual } from 'node:util'
 import path from 'node:path'
 import type { Answer, Preset, Decision, Judged, ContextUse, CoordinateSpace, AgentQuestion, ApprovalDecision, ApprovalRequest, EngineEvent, Finding, Goal, Grant, Hook, HookEvent, ImageData, McpServer, PackInfo, Message, ModelInfo, ModelRef, ModelSettings, RunStatus, Settings, TextFile, Thread, ThreadMeta, ThreadStart, ToolCall, SiteAction, SiteRule } from '../shared/types'
 import { type AgentRole, REVIEWER, loadRoles, roleAllows } from './agents'
@@ -36,7 +37,8 @@ import { ruleOn } from './rules'
 import { type HelperRequest, manageHelpers, manageTasks, manageThreads } from './manage'
 import { buildSystemPrompt, globalInstructions } from './prompt'
 import { REVIEW_SYSTEM, type Risk, canReview, parseReview, reviewPrompt } from './reviewer'
-import type { ChatRequest, StreamEvent, ToolSpec } from '../extension-api'
+import type { AgentEvent, AgentTurn, ChatRequest, ModelProvider, StreamEvent, ToolSpec } from '../extension-api'
+import { toldTo } from './told'
 import { extractTextToolCalls } from '../extension-api/toolText'
 import { acquireSlot } from './providers/queue'
 import type { ProviderRegistry } from './providers/registry'
@@ -1299,6 +1301,8 @@ export class Engine {
     }
     const further = await Promise.all(this.folders(t).map(async (f) => { try { return (await repoRoot(f)) ? [[f, await snapshot(f)]] : [] } catch { return [] } })).then((x) => x.flat())
     if (further.length || t.turnTrees) this.patch(t, { turnTrees: further.length ? Object.fromEntries(further) : undefined })
+    const ref = this.modelFor(t), others = ref && this.provider(ref).api.agent
+    if (others) return this.handOver(t, run, ref, others)
     let emptyReplies = 0
     for (; run.step < MAX_STEPS; run.step++) {
       run.abort.signal.throwIfAborted()
@@ -1388,6 +1392,65 @@ export class Engine {
       return
     }
     throw new Error(`Stopped after ${MAX_STEPS} steps. Send a message to continue.`)
+  }
+
+  /** An agent of others does the work, and what it says and does is written into the thread as if it were ours. */
+  private async handOver(t: Thread, run: Run, ref: ModelRef, agent: NonNullable<ModelProvider['agent']>) {
+    const name = this.settings.providers.find((p) => p.id === ref.providerId)?.name ?? 'The agent'
+    if (t.webOnly || this.modeOf(t) === 'read-only') throw new Error(`${name} works with its own tools and rights, so Zeroth cannot keep it to ${t.webOnly ? 'the web' : 'reading'}. Choose ${t.webOnly ? 'a model' : 'another mode or a model'} for this.`)
+    if (t.goal?.status === 'active') throw new Error(`Goals need a model. ${name} would not know when one is met.`)
+    for (;;) {
+      run.abort.signal.throwIfAborted()
+      this.takeIn(t, run)
+      const before = t.agent?.provider === ref.providerId ? t.messages.findIndex((m) => m.id === t.agent!.at) : -1, fresh = t.messages.slice(before + 1)
+      let message: Message | undefined, thinking = 0, held = ''
+      const open = new Set<string>(), results = new Map<string, { text: string; isError: boolean }>(), signal = AbortSignal.any([run.abort.signal, run.steer.signal])
+      const tell = (m: Message) => this.emit({ type: 'message', threadId: t.id, message: { ...m } })
+      const thought = () => { if (thinking && message) { message.thought = (message.thought ?? 0) + Date.now() - thinking; tell(message) } thinking = 0 }
+      const say = (kind: 'text' | 'reasoning', delta: string) => {
+        message ??= this.append(t, { role: 'assistant', text: '' })
+        if (kind === 'reasoning') thinking ||= Date.now(); else thought()
+        message[kind] = (message[kind] ?? '') + delta
+        this.emit({ type: 'delta', threadId: t.id, messageId: message.id, kind, delta })
+      }
+      // Results follow right after the message with their calls. What is said in the meantime comes after them.
+      const close = () => {
+        for (const c of message?.toolCalls ?? []) { const r = results.get(c.id) ?? { text: 'It did not say how this went.', isError: false }; this.append(t, { role: 'tool', toolCallId: c.id, toolName: c.name, ...r }) }
+        open.clear(); message = undefined
+        if (held) { const h = held; held = ''; say('text', h) }
+      }
+      const hear = (e: AgentEvent) => {
+        if (e.type === 'text' || e.type === 'reasoning') { if (open.size) { if (e.type === 'text') held += e.delta } else { this.status(t, 'thinking'); say(e.type, e.delta) } }
+        else if (e.type === 'call') {
+          const there = message?.toolCalls?.find((c) => c.id === e.id)
+          if (there) { if (isDeepStrictEqual([there.name, there.args], [e.name, e.args])) return; there.name = e.name; there.args = e.args; return tell(message!) }
+          thought()
+          message ??= this.append(t, { role: 'assistant', text: '' })
+          ;(message.toolCalls ??= []).push({ id: e.id, name: e.name, args: e.args }); open.add(e.id); run.step++
+          this.status(t, 'tool', e.name); tell(message)
+        } else if (e.type === 'result') { results.set(e.id, { text: e.text, isError: e.isError }); open.delete(e.id); if (!open.size) close() }
+        else if (e.type === 'plan') this.patch(t, { plan: e.steps })
+        else if (e.type === 'usage') { this.patch(t, { usage: { promptTokens: e.used, outputTokens: 0, window: e.size } }); this.models.delete(ref.providerId) }
+      }
+      const ask: AgentTurn['ask'] = async (s) => {
+        const mode = this.asksAs(t)
+        if (mode === 'full') return true
+        if (mode === 'never' || run.unattended) return false
+        const detail = s.tool === 'shell' ? `$ ${s.args.command}` : [...new Set(s.files)].join('\n') || JSON.stringify(s.args.input ?? {}, null, 2)
+        const { decision } = await this.request(t, signal, { tool: 'agent', title: `${name}: ${s.title}`, detail, ...(s.always && { session: s.always }) })
+        ;(run.decisions ??= []).push({ what: s.title, about: detail.slice(0, 300), by: 'user', ok: decision !== 'deny' })
+        return decision === 'session' ? 'always' : decision !== 'deny' && decision !== 'block' && decision !== 'late'
+      }
+      try {
+        const r = await agent({ cwd: t.workspace, model: ref.model, session: before >= 0 ? t.agent!.session : undefined, text: toldTo(fresh), whole: toldTo(t.messages), images: fresh.flatMap((m) => (m.role === 'user' ? m.images ?? [] : [])), ask }, hear, signal)
+        thought(); if (message?.toolCalls || held) close()
+        this.patch(t, { agent: { provider: ref.providerId, session: r.session, at: t.messages.at(-1)!.id } })
+        if (r.reason === 'refusal') throw new Error(`${name} did not want to go on with this.`)
+        if (r.reason === 'max_tokens' || r.reason === 'max_turn_requests') throw new Error(`${name} stopped at a limit of its own. Send a message to go on.`)
+      } catch (e) { thought(); if (message?.toolCalls || held) close(); if (!run.steer.signal.aborted || run.abort.signal.aborted) throw e }
+      this.save(t)
+      if (!run.queue.length) return
+    }
   }
 
   private stopCircling(t: Thread, why: string): never {

@@ -242,7 +242,7 @@ export function Composer({ thread, editor, run, models, voice, talk, comments, h
   const [editing, setEditing] = useState<string>()
   const [sketching, setSketching] = useState(false)
   const known = thread.model && models[thread.model.providerId]?.models.find((m) => m.id === thread.model!.model)
-  const room = thread.model && known && contextOf(thread.model, known, limits)
+  const room = (thread.agent?.provider === thread.model?.providerId && thread.usage?.window) || (thread.model && known && contextOf(thread.model, known, limits))
 
   return (
     <div className="composer" data-empty={nothing}>

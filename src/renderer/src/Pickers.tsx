@@ -37,7 +37,7 @@ export function ModelPicker({ thread, models, onPick }: { thread: Thread; models
   const entry = (server?: boolean) => (m: (typeof all)[number]): MenuEntry => {
     const size = m.info.usualContext ?? m.info.contextWindow
     return {
-      label: m.info.name ?? short(m.model), own: true, on: key(m) === now,
+      label: m.info.name ?? (m.model === 'default' ? nameOf(m.providerId) : short(m.model)), own: true, on: key(m) === now,
       note: [size && shortCount(size), m.info.vision && 'sees pictures', m.info.tools === false && 'no tools', server && nameOf(m.providerId)].filter(Boolean).join(' · '),
       run: () => { localStorage.setItem('recent-models', JSON.stringify([key(m), ...recent().filter((k) => k !== key(m))].slice(0, 4))); onPick({ providerId: m.providerId, model: m.model }) },
     }
@@ -54,7 +54,7 @@ export function ModelPicker({ thread, models, onPick }: { thread: Thread; models
       ...(isRemote || inEditor ? [] : ['-' as const, ...(all.length && !servers.some((s) => s.kind === 'qvac') ? [{ label: 'Run models with QVAC', note: 'Inside Zeroth, without a server', icon: <Box />, run: () => manageModels() }] : []), { label: 'Manage models', icon: <Box />, run: () => manageModels() }]),
     ]
   }
-  return <MenuButton arrow className="flat model" label="Model" onOpen={() => window.dispatchEvent(new Event(LOOK_AGAIN))} title={thread.model?.model ?? 'Pick a model'} search={all.length > 6 ? 'Find a model' : undefined} items={items}><span translate="no">{thread.model ? chosen?.info.name ?? short(thread.model.model) : 'Pick a model'}</span></MenuButton>
+  return <MenuButton arrow className="flat model" label="Model" onOpen={() => window.dispatchEvent(new Event(LOOK_AGAIN))} title={thread.model?.model ?? 'Pick a model'} search={all.length > 6 ? 'Find a model' : undefined} items={items}><span translate="no">{thread.model ? chosen?.info.name ?? (thread.model.model === 'default' ? nameOf(thread.model.providerId) : short(thread.model.model)) : 'Pick a model'}</span></MenuButton>
 }
 
 /** What to offer for a model: as the user has it for this one, as the server tells, or the general list. */
@@ -68,8 +68,11 @@ export function EffortPicker({ thread, efforts, onPick }: { thread: Thread; effo
 
 export const WEB_ONLY = 'It searches and reads the web in a browser without your sign-ins. It has no commands, none of your files, and does not reach this computer or its network.'
 export function ModePicker({ thread, onStart, onPick }: { thread: Thread; /** Begins another chat instead, for what holds from the start. */ onStart?(webOnly: boolean): void; onPick(m: ApprovalMode, profile?: string): void }) {
-  const { fullAccess, modesOff, profiles, lockdown, contained } = useContext(LookContext), own = profiles.find((p) => p.id === thread.profile), full = thread.approvalMode === 'full'
+  const { fullAccess, modesOff, profiles, lockdown, contained, servers } = useContext(LookContext), own = profiles.find((p) => p.id === thread.profile), full = thread.approvalMode === 'full'
   if (lockdown) return <span className="flat permission locked" title="Lockdown is on in the settings: the agent only reads"><Lock />Lockdown</span>
+  const agent = servers.find((s) => s.id === thread.model?.providerId && s.kind === 'agent')
+  if (agent && !thread.webOnly) return <MenuButton icon={<LockOpen />} arrow className={`flat permission ${full ? 'danger' : ''}`} label="Permissions" title="It works with its own tools and rights. Zeroth's sandbox and rules do not hold for it." items={() => [
+    { label: 'Pass its questions on to me', note: 'What it does without asking is up to its own settings', on: !full, run: () => onPick('ask') }, fullAccess && { label: 'Allow whatever it asks for', on: full, run: () => onPick('full') }]}>{full ? 'Allows everything' : 'Its own rights'}</MenuButton>
   if (thread.webOnly) return onStart
     ? <MenuButton icon={<Globe />} arrow className="flat permission" label="Permissions" title={WEB_ONLY} items={() => [{ label: 'Web only', note: 'Nothing of this computer', on: true }, { label: 'Ordinary chat', note: 'With commands and files', run: () => onStart(false) }]}>Web only</MenuButton>
     : <span className="flat permission locked" title={WEB_ONLY}><Globe />Web only</span>

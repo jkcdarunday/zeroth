@@ -462,6 +462,7 @@ export function summarize(c: ToolCall): string {
     case 'screen_click': return `Clicked the desktop at ${a.x}, ${a.y}`
     case 'screen_scroll': return `Scrolled ${a.direction} on the desktop`
     case 'screen_type': return a.text ? `Typed "${a.text}" on the desktop` : `Pressed ${a.key} on the desktop`
+    case 'agent_step': return String(a.title)
     default: return c.name
   }
 }
