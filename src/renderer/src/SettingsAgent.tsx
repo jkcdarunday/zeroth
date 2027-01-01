@@ -109,7 +109,7 @@ export function Configuration({ draft, set, state, models }: PageProps & { state
       {!state.sandbox && <div className="warning"><TriangleAlert /><p>There is no sandbox on this system, so every command asks for approval first. On Linux it needs the program bubblewrap.</p></div>}
       <Section title="Where these hold">
         <Row label="Holds for"><Pick value={scope} options={[['', 'All projects'], ...known.map((k): [string, string] => [k, k.split(/[\\/]/).pop()!])]} onChange={(v) => setScope(v)} /></Row>
-        <Row label="Settings file" note={`${state.dataDir}/settings.json. Changes made there are read at the next start.`}><Button type="button" onClick={() => void api.showData('settings').catch((e: Error) => setSaid(e.message))}>Open</Button></Row>
+        <Row label="Settings file" note={`${state.dataDir}/settings.json. Changes made there hold as soon as the file is saved.`}><Button type="button" onClick={() => void api.showData('settings').catch((e: Error) => setSaid(e.message))}>Open</Button></Row>
       </Section>
       <Section title="New threads">
         <Row label="Permissions" note="When the agent asks, and what its commands can reach">

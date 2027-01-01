@@ -25,39 +25,71 @@ export class Store {
   }
 
   private write(file: string, value: unknown): Promise<void> {
-    const job = this.writes.then(async () => {
-      await mkdir(path.dirname(file), { recursive: true })
-      await writeFile(`${file}.tmp`, JSON.stringify(value), { mode: 0o600 })
-      await rename(`${file}.tmp`, file)
-    })
+    return this.queue(() => this.put(file, JSON.stringify(value)))
+  }
+  private queue<T>(work: () => Promise<T>): Promise<T> {
+    const job = this.writes.then(work)
     this.writes = job.catch((e) => console.error('store write failed', e))
     return job
   }
+  private async put(file: string, text: string) {
+    await mkdir(path.dirname(file), { recursive: true })
+    await writeFile(`${file}.tmp`, text, { mode: 0o600 })
+    await rename(`${file}.tmp`, file)
+  }
+
+  private get settingsFile() { return path.join(this.dir, 'settings.json') }
+  /** The settings file as it was last read or written here. Anything else in it was written by the user. */
+  private seen?: string
+  /** What the user changed in the file since then, unless it cannot be read at the moment. */
+  editedSettings(defaults: Settings): Promise<Partial<Settings> | undefined> {
+    return this.queue(async () => {
+      const text = await readFile(this.settingsFile, 'utf8').catch(() => undefined)
+      if (text === undefined || this.seen === undefined || text === this.seen) return undefined
+      try {
+        const now = JSON.parse(text) as Record<string, unknown>, before = JSON.parse(this.seen) as Record<string, unknown>, all = this.parsed(text, defaults)
+        this.seen = text
+        const keys = [...new Set([...Object.keys(now), ...Object.keys(before)])].filter((k) => k in all && JSON.stringify(now[k]) !== JSON.stringify(before[k]))
+        return Object.fromEntries(keys.map((k) => [k, all[k as keyof Settings]])) as Partial<Settings>
+      } catch { return undefined }
+    })
+  }
 
   async loadSettings(defaults: Settings): Promise<Settings> {
-    const file = path.join(this.dir, 'settings.json')
-    const text = await readFile(file, 'utf8').catch((e: NodeJS.ErrnoException) => { if (e.code === 'ENOENT') return undefined; throw e })
+    const text = await readFile(this.settingsFile, 'utf8').catch((e: NodeJS.ErrnoException) => { if (e.code === 'ENOENT') return undefined; throw e })
+    this.seen = text ?? '{}'
     if (text === undefined) return defaults
-    try {
-      // `background` was off unless somebody found it, and every file has it. `keepRunning` starts anew.
-      const { sites, background: _, maxContext, ...kept } = JSON.parse(text) as Partial<Settings> & { background?: boolean; maxContext?: number; sites?: { allow: string[]; block: string[] } }
-      const settings = unsealed(withDefaults(kept, defaults), this.vault)
-      this.unknown = unknownSettings(kept)
-      // Until 0.0.3 every file had a limit of 131,072 tokens, whether somebody wanted one or not.
-      if (maxContext && maxContext !== 131_072 && kept.contextLimit === undefined) settings.contextLimit = maxContext
-      // Until December 2026 there was one list of allowed and one of blocked sites.
-      if (sites && !kept.siteRules) settings.siteRules = { ...defaults.siteRules, sites: [...sites.block.map((host) => ({ host, browse: 'block' as const })), ...sites.allow.map((host) => ({ host, browse: 'allow' as const }))] }
-      return settings
-    } catch (e) {
-      // Kept aside, because the next change would write over it.
-      const aside = `${file}.broken-${Date.now()}`
-      await rename(file, aside)
-      this.problem = `The settings could not be read (${(e as Error).message}), so the usual ones are used. The old file is kept as ${aside}.`
+    try { return this.parsed(text, defaults) } catch (e) {
+      this.problem = `The settings could not be read (${(e as Error).message}), so the usual ones are used. The old file is kept as ${await this.aside()}.`
       return defaults
     }
   }
+  /** Kept aside, because the next change would write over it. */
+  private async aside() {
+    const to = `${this.settingsFile}.broken-${Date.now()}`
+    await rename(this.settingsFile, to)
+    return to
+  }
+  private parsed(text: string, defaults: Settings): Settings {
+    // `background` was off unless somebody found it, and every file has it. `keepRunning` starts anew.
+    const { sites, background: _, maxContext, ...kept } = JSON.parse(text) as Partial<Settings> & { background?: boolean; maxContext?: number; sites?: { allow: string[]; block: string[] } }
+    const settings = unsealed(withDefaults(kept, defaults), this.vault)
+    this.unknown = unknownSettings(kept)
+    // Until 0.0.3 every file had a limit of 131,072 tokens, whether somebody wanted one or not.
+    if (maxContext && maxContext !== 131_072 && kept.contextLimit === undefined) settings.contextLimit = maxContext
+    // Until December 2026 there was one list of allowed and one of blocked sites.
+    if (sites && !kept.siteRules) settings.siteRules = { ...defaults.siteRules, sites: [...sites.block.map((host) => ({ host, browse: 'block' as const })), ...sites.allow.map((host) => ({ host, browse: 'allow' as const }))] }
+    return settings
+  }
   saveSettings(settings: Settings) {
-    return this.write(path.join(this.dir, 'settings.json'), sealed(settings, this.vault))
+    // In lines, since people read and change this file.
+    const text = JSON.stringify(sealed(settings, this.vault), null, 2)
+    return this.queue(async () => {
+      const there = await readFile(this.settingsFile, 'utf8').catch(() => undefined)
+      if (there !== undefined && there !== this.seen) try { JSON.parse(there) } catch { await this.aside() }
+      await this.put(this.settingsFile, text)
+      this.seen = text
+    })
   }
 
   async loadStats(): Promise<Statistics> {

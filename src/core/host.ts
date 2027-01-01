@@ -1,7 +1,7 @@
 import { ownFolder } from './folder'
 import { createHash, randomUUID } from 'node:crypto'
 import { spawn } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { existsSync, watch } from 'node:fs'
 import { mkdir, readFile, readdir, rm, rmdir, stat, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import path from 'node:path'
@@ -94,6 +94,8 @@ export interface HostUi {
   /** Folder of the extensions that come with Zeroth. */
   shipped?: string
   extensions?: ProviderExtension[]
+  /** The user changed the settings in their file. Saves them in place of the host, for whatever else hangs on them. */
+  settingsEdited?(next: Settings): Promise<unknown>
   /** Keeps keys and tokens in the system's own keyring. */
   vault?: Vault
   /** Settings of an administrator; read from the computer when left out. */
@@ -166,8 +168,21 @@ export async function createHost(data: string, ui: HostUi): Promise<Host> {
     busy: (folder) => engine.listThreads().some((m) => { const t = engine.getThread(m.id); return t.workspace === folder && (engine.isRunning(t.id) || terminals.list(t.id).some((x) => x.exitCode === undefined)) }),
   })
   const searx = new Searx(path.join(data, 'search'), createHash('sha256').update(data).digest('hex').slice(0, 8), (server) => emit({ type: 'search-server', server }))
+  // Changes by hand hold at once, and are never written over by what Zeroth had in mind.
+  const readEdits = async () => {
+    const edits = await store.editedSettings(DEFAULTS)
+    if (!edits) return false
+    const next = { ...engine.settings, ...edits }
+    await (ui.settingsEdited ?? api.saveSettings)(next)
+    emit({ type: 'settings', settings: engine.settings })
+    return true
+  }
+  const saveOwn = async () => { if (!(await readEdits())) await store.saveSettings(engine.settings) }
+  let soon: ReturnType<typeof setTimeout> | undefined
+  const watching = (() => { try { return watch(data, { persistent: false }, (_e, name) => { if (name === 'settings.json') { clearTimeout(soon); soon = setTimeout(() => void readEdits().catch((e) => console.error('reading the settings failed', e)), 300) } }) } catch { return undefined } })()
+  watching?.on('error', () => watching.close())
   const settingsChanged = () => {
-    void store.saveSettings(engine.settings)
+    void saveOwn()
     emit({ type: 'settings', settings: engine.settings })
   }
   const engine: Engine = new Engine({
@@ -274,7 +289,7 @@ export async function createHost(data: string, ui: HostUi): Promise<Host> {
       }
       if (!path.isAbsolute(workspace) || !(await stat(workspace).catch(() => undefined))?.isDirectory()) throw new Error(`Not a folder: ${workspace}`)
       engine.settings.recentWorkspaces = [workspace, ...engine.settings.recentWorkspaces.filter((w) => w !== workspace)].slice(0, 10)
-      await store.saveSettings(engine.settings)
+      await saveOwn()
       if (opts?.webOnly) throw new Error('A chat that only has the web cannot work in a project.')
       return engine.createThread(workspace, opts)
     },
@@ -290,7 +305,7 @@ export async function createHost(data: string, ui: HostUi): Promise<Host> {
       // The next new thread starts with the model picked last.
       if (patch.model) {
         engine.settings.defaultModel = patch.model
-        await store.saveSettings(engine.settings)
+        await saveOwn()
       }
     },
     deleteThread: async (id) => {
@@ -607,6 +622,8 @@ export async function createHost(data: string, ui: HostUi): Promise<Host> {
     stop: async (id) => engine.stop(id), hurry: async (id) => engine.hurry(id),
     resolveApproval: async (id, decision, note) => engine.resolveApproval(id, decision, note),
     saveSettings: async (next) => {
+      const edits = Object.entries(await store.editedSettings(DEFAULTS) ?? {}).filter(([k]) => JSON.stringify(next[k as keyof Settings]) === JSON.stringify(engine.settings[k as keyof Settings]))
+      if (edits.length) { next = { ...next, ...Object.fromEntries(edits) }; setTimeout(() => emit({ type: 'settings', settings: engine.settings })) }
       next = withManaged(next, managed)
       engine.setSettings(next)
       await applySettings(next)
@@ -721,6 +738,7 @@ export async function createHost(data: string, ui: HostUi): Promise<Host> {
   const host: Host = {
     api, engine, data, place, scheduler, terminals,
     close: async () => {
+      watching?.close(); clearTimeout(soon)
       for (const t of engine.listThreads()) engine.stop(t.id)
       scheduler.stop()
       dots.stop()

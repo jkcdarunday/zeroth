@@ -296,7 +296,7 @@ async function main() {
   const ring = safeStorage.isEncryptionAvailable() && !(process.platform === 'linux' && ['basic_text', 'unknown'].includes(safeStorage.getSelectedStorageBackend()))
   const host = await createHost(data, {
     vault: ring ? { seal: (s) => safeStorage.encryptString(s).toString('base64'), open: (s) => safeStorage.decryptString(Buffer.from(s, 'base64')) } : undefined,
-    emit: (e) => remotes.fromLocal(e), openUrl, pdf: printPage, shipped: path.join(app.getAppPath(), 'extensions'),
+    emit: (e) => remotes.fromLocal(e), openUrl, settingsEdited: (next) => run('saveSettings', [next]), pdf: printPage, shipped: path.join(app.getAppPath(), 'extensions'),
     extraTools: (id) => {
       let desktop = desktops.get(id)
       if (engine.settings.computerUse && !stopKey) void listenForStop?.()

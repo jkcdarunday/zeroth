@@ -17,6 +17,7 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 - Fixed: a removed project was back after a restart when its last thread was blank. Blank threads now go with their project, and Back does not lead to removed threads.
 - Fixed: closing a page that was still loading showed "Object has been destroyed".
 - Fixed: in the built-in browser, the first page of a site could be laid out for the wrong width, mostly on slower computers.
+- Changes you make in the settings file hold as soon as it is saved. Before, they were read at the next start, and often written over until then. The file is laid out in lines now.
 
 ## 0.0.4 (2026-12-31)
 
