@@ -2,7 +2,7 @@
   <id>io.github.jkcdarunday.zeroth.jetbrains</id>
   <name>Zeroth</name>
   <vendor>Zeroth</vendor>
-  <version>0.0.4</version>
+  <version>0.0.5</version>
   <description>Your Zeroth threads in the editor, and what you look at in the editor for the agent. Needs the Zeroth app on the same computer.</description>
   <idea-version since-build="243"/>
   <depends>com.intellij.modules.platform</depends>
