@@ -105,6 +105,7 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 - Pages of the computer are much quicker on a phone: pictures are pushed instead of asked for one by one, and the page moves with the finger at once.
 - On phones, the thread and the side panel come along with the finger in both directions, text is larger everywhere, tabs keep their names, and search has a way back.
 - While the agent browses, pages no longer jump when it takes a picture of them, and what you type stays in the message instead of going into the page.
+- Pages of the computer can be zoomed with two fingers on a phone.
 
 ## 0.0.4 (2026-12-31)
 

@@ -4,7 +4,7 @@ import type { BrowserState, Thread } from '../../shared/types'
 import { addressOf } from './address'
 import { api } from './api'
 import { Button } from './Button'
-import { type Point, useFinger } from './farFinger'
+import { type Look, type Point, useFinger } from './farFinger'
 import { type Frame, watchPage } from './webBridge'
 
 /** The page on the computer as a picture, with taps and keys passed on. */
@@ -13,11 +13,13 @@ export function FarBrowser({ thread, state, search, onError }: { thread: Thread;
   const empty = !url || url === 'about:blank', id = thread.id, canvas = useRef<HTMLCanvasElement>(null)
   /** The finger is ahead of the picture by as much as the computer has not shown yet. The picture is moved by that, so that it follows at once. */
   const way = useRef<{ as: string; n: number; to: Point; done: Point; /** Requests on their way. */ open: number; sent?: Point }>({ as: '', n: 0, to: { x: 0, y: 0 }, done: { x: 0, y: 0 }, open: 0 })
+  const look = useRef<Look>({ by: 1, x: 0, y: 0 })
   const place = () => {
     const c = canvas.current, { to, done } = way.current
     if (!c?.width) return
     const by = Math.min(c.clientWidth / c.width, c.clientHeight / c.height), ahead = (a: number, b: number) => Math.max(-1, Math.min(1, b - a))
-    c.style.transform = to.x === done.x && to.y === done.y ? '' : `translate(${ahead(to.x, done.x) * c.width * by}px, ${ahead(to.y, done.y) * c.height * by}px)`
+    const l = look.current, x = l.x + ahead(to.x, done.x) * c.width * by * l.by, y = l.y + ahead(to.y, done.y) * c.height * by * l.by
+    c.style.transform = l.by === 1 && !x && !y ? '' : `translate(${x}px, ${y}px) scale(${l.by})`
   }
   useEffect(() => {
     let next: Frame | undefined, drawing = false, seen = 0, told = 0, telling = 0, over = false
@@ -41,6 +43,7 @@ export function FarBrowser({ thread, state, search, onError }: { thread: Thread;
     const stop = watchPage(id, () => { seen = told = 0; next = undefined; way.current = { as: crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join(''), n: 0, to: { x: 0, y: 0 }, done: { x: 0, y: 0 }, open: 0 }; return way.current.as }, innerWidth * devicePixelRatio, (f) => { next = f; void draw() })
     return () => { over = true; stop() }
   }, [id])
+  useEffect(() => { look.current = { by: 1, x: 0, y: 0 }; place() }, [url, state?.active])
   useEffect(() => setAddress(url === 'about:blank' ? '' : url), [url])
   const touch = (what: Parameters<typeof api.browserTouch>[1]) => { setChosen(''); void api.browserTouch(id, what).catch(onError) }
   const go = (a: Parameters<typeof api.browserNavigate>[1]) => { setChosen(''); void api.browserNavigate(id, a).catch(onError) }
@@ -60,7 +63,7 @@ export function FarBrowser({ thread, state, search, onError }: { thread: Thread;
     m.on = true
     try { while (m.next) { const { done, ...select } = m.next; m.next = undefined; const said = await api.browserTouch(id, { select, done }); if (done) setChosen(said ?? '') } } catch (e) { m.next = undefined; onError(e) } finally { m.on = false }
   }
-  const finger = useFinger({ tap: (click) => touch({ click }), scroll: (by, at) => { const w = way.current; w.to = { x: w.to.x + by.x, y: w.to.y + by.y }; place(); drag(at) }, select: (from, to, done) => void select(from, to, done) })
+  const finger = useFinger(look, { look: place, tap: (click) => touch({ click }), scroll: (by, at) => { const w = way.current; w.to = { x: w.to.x + by.x, y: w.to.y + by.y }; place(); drag(at) }, select: (from, to, done) => void select(from, to, done) })
   return <div className="far">
     <form className="bar" onSubmit={(e) => { e.preventDefault(); if (address.trim()) go({ url: addressOf(address.trim(), search) }) }}>
       <button type="button" className="icon" aria-label="Back" title="Back" onClick={() => go('back')}><ArrowLeft /></button><button type="button" className="icon" aria-label="Forward" title="Forward" onClick={() => go('forward')}><ArrowRight /></button><button type="button" className="icon" aria-label="Reload" title="Reload" onClick={() => go('reload')}><RotateCw /></button>

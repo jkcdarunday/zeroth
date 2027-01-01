@@ -84,6 +84,16 @@ it('taps and scrolls a page of the computer where the finger is', async () => {
     let held = 0
     await swipe(r.x + r.width / 2, r.y + 260, 0, -200, async () => { await p.waitForTimeout(400); held = await inside('scrollY') as number }); expect(held).toBeGreaterThan(150)
     await swipe(r.x + r.width / 2, r.y + 260, 0, -200); await p.waitForTimeout(1500); expect(await inside('scrollY') as number - held).toBeGreaterThan(held * 1.3)
+    // Two fingers look closer, a tap then still meets what is under it, and one finger moves about before it scrolls the page.
+    await inside('scrollTo(0, 0); document.title = "fresh"'); await p.waitForTimeout(500)
+    const pinch = async (from: number, to: number) => { const c = await p.context().newCDPSession(p), mid = { x: r.x + (r.width - n.w * by) / 2 + at[0] * n.w * by - 30, y: r.y + at[1] * n.h * by + 40 }, t = (d: number) => [{ x: mid.x - d, y: mid.y, id: 0 }, { x: mid.x + d, y: mid.y, id: 1 }]
+      await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: t(from) }); for (let i = 1; i <= 8; i++) { await c.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: t(from + (to - from) * i / 8) }); await p.waitForTimeout(16) } await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await p.waitForTimeout(300) }
+    const scale = () => img.evaluate((e) => new DOMMatrix(getComputedStyle(e).transform).a)
+    await pinch(30, 75); expect(await scale()).toBeCloseTo(2.5, 1); await p.screenshot({ path: '.artifacts/mob/close.png' })
+    const spotOf = () => img.evaluate((e: HTMLCanvasElement, [x, y]) => { const m = new DOMMatrix(getComputedStyle(e).transform), b = e.parentElement!.getBoundingClientRect(), fit = Math.min(b.width / e.width, b.height / e.height); return { x: b.left + m.e + ((b.width - e.width * fit) / 2 + x * e.width * fit) * m.a, y: b.top + m.f + y * e.height * fit * m.a } }, at)
+    const where = await spotOf(); await p.touchscreen.tap(where.x, where.y); await expect.poll(() => inside('document.title'), { timeout: 8000 }).toBe('tapped')
+    await swipe(200, r.y + 250, 0, -60, () => p.waitForTimeout(200)); expect(await inside('scrollY')).toBe(0); expect((await spotOf()).y).toBeLessThan(where.y - 40)
+    await pinch(75, 20); expect(await scale()).toBe(1)
     await swipe(r.x + r.width / 2, r.y + 200, 0, -150); await expect.poll(() => inside('scrollY'), { timeout: 8000 }).toBeGreaterThan(100)
     // The same while the computer shows something else.
     await a.page.getByRole('button', { name: 'Hide the side panel' }).click(); await p.waitForTimeout(2000)
