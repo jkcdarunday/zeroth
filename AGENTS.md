@@ -82,6 +82,7 @@ same address inside the container.
 - `src/renderer/src/RunHere.tsx` leads from no server to a first model, QVAC first; `ModelParts.tsx` what it shares with the Models page
 - `src/renderer/src/Button.tsx` every button with a text (`kind`, `icon`, `end`); `MenuButton` in `Menu.tsx` opens a menu and is built on it. Do not write `<button>` for these. A box takes its colour from `--fill`, which lights up under the pointer; what has no box needs a `:hover` of its own
 - `src/renderer/src/focus.ts` gives the keyboard back: whatever opens over the rest calls `useGiveBack()`. Dialogs are an `Overlay` (in the settings a `Sheet`), which does that, closes with Escape and keeps Tab inside. `Empty.tsx` is what a place shows while there is nothing in it
+- `src/renderer/src/fastScroll.ts` Shift with the wheel: sideways where something can, else five times faster
 - `src/renderer/src/Sketch.tsx` draws into a message; `actionIcons.tsx` icons of project actions; `src/main/hush.ts` turns other programs down
 - `src/renderer/src/NewProject.tsx` the window that makes a project; a project is still its main folder, `folderFor` in `places.ts` names a new one
 - `src/core/mergeLater.ts` merges pull requests once all checks have passed; never leave that to GitHub or GitLab, which merge at once where no checks are demanded

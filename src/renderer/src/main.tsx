@@ -4,6 +4,7 @@ import { App } from './App'
 import { api, bridge, isRemote } from './api'
 import { Boundary } from './Boundary'
 import { Button } from './Button'
+import { scrollFaster } from './fastScroll'
 import { loadLanguage } from './i18n'
 import { tr } from './i18n/words'
 import { QuickChat, ThreadWindow } from './Small'
@@ -50,6 +51,7 @@ function Remote() {
     </main>
   )
 }
+scrollFaster()
 const ask = window.confirm.bind(window)
 window.confirm = (text) => ask(text && tr(text))
 const alone = !isRemote && /^#thread=([\w-]+)$/.exec(location.hash)?.[1], quick = !isRemote && location.hash === '#quick', pane = !isRemote && /^#pane=(.+)$/.exec(location.hash)?.[1], part = pane ? JSON.parse(decodeURIComponent(pane)) as [string, PaneKind, string | undefined | null] : undefined

@@ -6,7 +6,7 @@ import path from 'node:path'
 import { type ElectronApplication, type Page, _electron, chromium } from 'playwright-core'
 
 /** Own hidden display, so tests never touch the desktop a person may be using. */
-const DISPLAY = process.env.E2E_DISPLAY ?? ':98'
+export const DISPLAY = process.env.E2E_DISPLAY ?? ':98'
 let xvfb: ChildProcess | undefined
 export async function startDisplay() {
   xvfb = spawn('Xvfb', [DISPLAY, '-screen', '0', `${process.env.E2E_SIZE ?? '1600x1000'}x24`, '-nolisten', 'tcp'], { stdio: 'ignore' })

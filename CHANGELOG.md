@@ -65,6 +65,7 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 - A key of your choice takes the text selected in any program into the quick chat, to translate, explain, shorten or improve it (Settings, Quick chat and pets).
 - Every tab of the side panel can move into a window of its own, pages of the browser as well.
 - OpenCode, Qwen Code, Goose, Gemini CLI and others that speak the Agent Client Protocol can work on a thread: add "Another agent" under Settings, Model providers, and choose it like a model. They work with their own tools and rights, and what they ask for is asked here.
+- Shift with the mouse wheel scrolls five times faster, also in the terminal. Over wide code and other things that scroll sideways, it still does that.
 
 ## 0.0.4 (2026-12-31)
 

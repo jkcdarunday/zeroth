@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { TerminalInfo } from '../../shared/types'
 import { api, bridge } from './api'
 import { Button } from './Button'
+import { FASTER, wheelWay } from './fastScroll'
 
 /** One terminal, of the user or of the agent. */
 export function TerminalPane({ info, onQuote, onError }: { info: TerminalInfo; onQuote?(name: string, text: string): void; onError(e: unknown): void }) {
@@ -39,6 +40,14 @@ function Screen({ info, onQuote, onError }: { info: TerminalInfo; onQuote?(name:
       return true
     })
     term.open(box.current!)
+    // Programs that fill the screen or follow the mouse get the wheel themselves.
+    const wheel = (e: WheelEvent) => {
+      if (!e.shiftKey || term.buffer.active.type === 'alternate' || term.modes.mouseTrackingMode !== 'none') return
+      e.preventDefault(); e.stopPropagation()
+      term.scrollLines(Math.sign(wheelWay(e)) * 3 * FASTER)
+    }
+    const frame = box.current!
+    frame.addEventListener('wheel', wheel, { capture: true, passive: false })
     const resize = () => { fit.fit(); void api.terminalResize(info.id, term.cols, term.rows).catch(() => {}) }
     shown.current = { term, search, fit: resize }
     resize()
@@ -60,7 +69,7 @@ function Screen({ info, onQuote, onError }: { info: TerminalInfo; onQuote?(name:
       term.focus()
     }, onError)
     const typed = term.onData((d) => void api.terminalWrite(info.id, d).catch(onError))
-    return () => { off(); typed.dispose(); watch.disconnect(); look.disconnect(); term.dispose() }
+    return () => { frame.removeEventListener('wheel', wheel, true); off(); typed.dispose(); watch.disconnect(); look.disconnect(); term.dispose() }
   }, [info.id])
   const scale = (by: number) => { const next = Math.min(24, Math.max(8, size + by)); setSize(next); localStorage.setItem('terminal-size', String(next)); if (shown.current) { shown.current.term.options.fontSize = next; shown.current.fit() } }
   const look = { decorations: { matchOverviewRuler: '#888', activeMatchColorOverviewRuler: '#f90', matchBackground: '#66551e', activeMatchBackground: '#b8720a' } }

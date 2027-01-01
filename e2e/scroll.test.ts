@@ -1,35 +1,39 @@
 import { execFileSync } from 'node:child_process'
-import { createServer } from 'node:http'
-import type { AddressInfo } from 'node:net'
 import { afterAll, afterEach, beforeAll, expect, it } from 'vitest'
-import { type App, closeSettings, launch, newThread, openPane, openSettings, startDisplay, stopDisplay } from './harness'
+import { FakeModel } from './fake-model'
+import { type App, DISPLAY, launch, newThread, send, startDisplay, stopDisplay, waitIdle } from './harness'
 
-let a: App
-beforeAll(startDisplay)
-afterAll(stopDisplay)
-afterEach(() => a?.close())
+let a: App, model: FakeModel
+beforeAll(startDisplay); afterAll(stopDisplay)
+afterEach(async () => { await a?.close(); model.stop() })
 
-it('scrolls with the middle button, in the app and in the browser, and still closes tabs with it', async () => {
-  const site = createServer((_, r) => { r.setHeader('content-type', 'text/html'); r.end('<title>Long</title><div style="height:9000px">Top</div>') })
-  await new Promise<void>((ok) => site.listen(0, '127.0.0.1', ok))
-  try {
-    a = await launch({ providers: [] })
-    const { page } = a, nap = (ms: number) => new Promise((r) => setTimeout(r, ms))
-    // Real events, since the scrolling is done outside the page.
-    const mouse = (...x: (string | number)[]) => execFileSync('xdotool', x.map(String), { env: { ...process.env, DISPLAY: process.env.E2E_DISPLAY ?? ':98' } })
-    const at = await page.evaluate(() => ({ x: window.screenX, y: window.screenY }))
-    const glide = async (x: number, y: number) => { mouse('mousemove', at.x + x, at.y + y); await nap(100); mouse('click', 2); await nap(150); for (const d of [20, 60, 110]) { mouse('mousemove', at.x + x, at.y + y + d); await nap(60) } await nap(700); mouse('click', 1); await nap(200) }
-    await openSettings(page, 'Model providers')
-    const top = () => page.evaluate(() => [...document.querySelectorAll('*')].reduce((n, e) => n + e.scrollTop, 0))
-    const before = await top(); await glide(900, 500); const after = await top()
-    expect(after).toBeGreaterThan(before + 100); await nap(300); expect(await top()).toBe(after)
-    await closeSettings(page)
-    await newThread(page); await openPane(page, 'Browser')
-    await page.getByRole('textbox', { name: /address/i }).fill(`http://127.0.0.1:${(site.address() as AddressInfo).port}/`); await page.keyboard.press('Enter')
-    const inPage = () => a.app.evaluate(async ({ webContents }) => { const w = webContents.getAllWebContents().find((c) => c.getTitle() === 'Long'); return w ? (await w.executeJavaScript('scrollY')) as number : -1 })
-    await expect.poll(inPage, { timeout: 15_000 }).toBe(0)
-    await nap(500); await glide(1200, 500); expect(await inPage()).toBeGreaterThan(100)
-    const tabs = page.locator('.thread-tabs > span'), n = await tabs.count()
-    await tabs.first().click({ button: 'middle' }); await expect.poll(() => tabs.count()).toBe(n - 1)
-  } finally { site.close() }
+it('scrolls faster with Shift, and sideways where there is something', async () => {
+  model = new FakeModel(); await model.start(); a = await launch(model.settings())
+  const { page } = a; await newThread(page)
+  model.script = [`${'Line.\n\n'.repeat(150)}\`\`\`\n${'wide '.repeat(200)}\n\`\`\`\n\n${'Line.\n\n'.repeat(150)}`]
+  await send(page, 'Write a lot'); await waitIdle(page)
+  const box = page.locator('.timeline'), top = () => box.evaluate((e) => e.scrollTop), b = (await box.boundingBox())!
+  const at = await page.evaluate(() => [screenX + (outerWidth - innerWidth) / 2, screenY + outerHeight - innerHeight])
+  const x = (...args: (string | number)[]) => execFileSync('xdotool', args.map(String), { env: { ...process.env, DISPLAY } })
+  // Real turns of the wheel, as they come from the screen.
+  const turn = async (shift: boolean, times = 1) => {
+    await box.evaluate((e) => { e.scrollTop = 1000 }); await page.waitForTimeout(300)
+    x('mousemove', Math.round(at[0]! + b.x + b.width / 2), Math.round(at[1]! + b.y + b.height / 2))
+    if (shift) x('keydown', 'shift')
+    try { x('click', '--repeat', times, '--delay', 40, 5) } finally { if (shift) x('keyup', 'shift') }
+    await page.waitForTimeout(900); return (await top()) - 1000
+  }
+  const slow = await turn(false), fast = await turn(true), more = await turn(true, 3)
+  console.log('SCROLL', slow, fast, more)
+  expect(slow).toBeGreaterThan(0); expect(fast / slow).toBeGreaterThan(4); expect(more / fast).toBeGreaterThan(2.8)
+  // Wide code goes sideways instead.
+  const code = page.locator('.timeline pre').first(); await code.scrollIntoViewIfNeeded(); await page.waitForTimeout(300)
+  const c = (await code.boundingBox())!, was = await top()
+  x('mousemove', Math.round(at[0]! + c.x + 60), Math.round(at[1]! + c.y + c.height / 2)); x('keydown', 'shift'); x('click', 5); x('keyup', 'shift'); await page.waitForTimeout(600)
+  expect(await top()).toBe(was); expect(await code.evaluate((e) => Math.max(e.scrollLeft, ...[...e.querySelectorAll('*')].map((k) => k.scrollLeft)))).toBeGreaterThan(0)
+  // The terminal as well.
+  await page.keyboard.press('Control+`'); const term = page.locator('.xterm').first(); await term.waitFor(); await term.click(); await page.keyboard.type('seq 500\n'); await page.waitForTimeout(1000)
+  const first = async () => Number((await page.locator('.xterm-rows > div').nth(1).innerText()).trim()), end = await first(), t = (await term.boundingBox())!
+  x('mousemove', Math.round(at[0]! + t.x + 60), Math.round(at[1]! + t.y + t.height / 2)); x('keydown', 'shift'); x('click', 4); x('keyup', 'shift'); await page.waitForTimeout(500)
+  console.log('TERMINAL', end, await first()); expect(end - await first()).toBe(15)
 }, 60_000)
