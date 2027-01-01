@@ -113,6 +113,7 @@ same address inside the container.
 - **MCP views** (`McpApp.tsx`) are pages of strangers: whatever they ask for needs an approval or the user's own click.
 - **The commands `0th` and `zeroth`** are the launchers in `build/cli`, shipped in `resources/bin`. Write `0th` in docs. Linux packages link them (`scripts/linux-links.mjs`), the Windows installer adds the folder to the PATH.
 - **Saving settings:** through `api.saveSettings`, or `saveOwn` in `host.ts`, never straight through the store: the user may have changed the file in the meantime.
+- **Leaving a page:** navigate through `driver.load`, `go` and `closeKindly`, so that a page with something unsaved can be asked for first and the way taken again (`leaving`).
 - **Updates while the app runs:** the running copy holds its old `app.asar` open, so Electron's `fs` never shows the new one; `original-fs` does. Start programs by `PROGRAM`, not by a path looked up later. The scripts of the packages are made by `scripts/linux-links.mjs`:
   rpm runs the removal script of the old version after the new one is installed. `ZEROTH_APP=<unpacked build> ZEROTH_NEXT=<another>` with `e2e/update.test.ts` tries a real one.
   The Windows installer asks a running app to quit (`--quit`) before it ends it by force, see `build/installer.nsh`. `update` of `scripts/windows.sh` and `scripts/mac.sh` tries it there.

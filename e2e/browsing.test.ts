@@ -13,6 +13,7 @@ beforeAll(async () => {
   site = createServer((req, res) => {
     res.setHeader('content-type', 'text/html')
     res.end(req.url === '/mail' ? '<title>Mail</title><h1>Mail</h1><button onclick="this.textContent=\'Opened\'">Open message</button><button onclick="this.after(\'GONE\')" aria-label="Delete message">x</button><form method=post action="/sent"><input placeholder="Comment"><button>Post comment</button></form>' : req.url === '/shop' ? '<title>Shop</title><h1>Shop</h1><form method=post action="/done"><input name=name autocomplete=name placeholder="Your name"><input autocomplete="postal-code" placeholder="Postcode"><button>Place your order</button></form><button onclick="document.body.append(confirm(\'Really?\')?\' SURE\':\' UNSURE\')">Ask me</button>'
+      : req.url === '/form' ? '<title>Form</title><input><a href="/linked">away</a><script>onbeforeunload = (e) => { if (document.querySelector("input").value) e.preventDefault() }</script>'
       : `<title>Start</title><h1>Start ${req.url}</h1><p>Some <b>words</b> to read &amp; <a href="/shop">a link</a>.</p><p style="color:#ccc">faint</p>`)
   })
   await new Promise<void>((r) => site.listen(0, r))
@@ -28,6 +29,40 @@ const ref = (body: any, text: string) => Number(/^\[(\d+)\]/.exec((body.messages
 const on = (tool: string, text: string, more: object = {}): Reply => (body) => [{ tool, args: { ref: ref(body, text), ...more } }]
 const results = () => model.requests.at(-1).messages.filter((m: any) => m.role === 'tool').map((m: any) => m.content as string)
 
+it('asks before a page is left that has something unsaved in it', async () => {
+  a = await launch(model.settings()); const { page } = a
+  await newThread(page); await openPane(page, 'Browser')
+  const address = page.getByRole('textbox', { name: 'Address' }), asked = page.getByText('Leave this page?'), urls = () => a.app.evaluate(({ webContents }) => webContents.getAllWebContents().map((w) => w.getURL())), at = (what: string) => expect.poll(async () => (await urls()).some((u) => u.endsWith(what)), { timeout: 8000 }).toBe(true)
+  const write = async () => {
+    await address.fill(`${base}/form`); await address.press('Enter'); await at('/form')
+    // Chromium only lets pages ask that somebody has used.
+    await expect.poll(() => a.app.evaluate(async ({ webContents }) => {
+      const wc = webContents.getAllWebContents().find((w) => w.getURL().endsWith('/form'))
+      if (!wc || wc.isLoading()) return false
+      await wc.executeJavaScript('document.querySelector("input").focus()', true)
+      wc.sendInputEvent({ type: 'keyDown', keyCode: 'a' }); wc.sendInputEvent({ type: 'char', keyCode: 'a' }); wc.sendInputEvent({ type: 'keyUp', keyCode: 'a' })
+      await new Promise((r) => setTimeout(r, 200))
+      return wc.executeJavaScript('document.querySelector("input").value !== ""')
+    })).toBe(true)
+  }
+  await write()
+  await address.fill(`${base}/next`); await address.press('Enter')
+  await asked.waitFor(); snap('leave-the-page'); await button('Stay').click()
+  await at('/form'); await asked.waitFor({ state: 'hidden' })
+  // A link of the page.
+  await a.app.evaluate(({ webContents }) => webContents.getAllWebContents().find((w) => w.getURL().endsWith('/form'))!.executeJavaScript('document.querySelector("a").click()', true))
+  await asked.waitFor(); await button('Leave').click(); await at('/linked')
+  // Closing the tab asks too.
+  await write()
+  const close = () => page.evaluate(async () => {
+    const call = (m: string, ...args: unknown[]) => (window as any).zeroth.invoke(m, args).then((r: any) => r.value)
+    const id = (await call('getState')).threads[0].id
+    for (let n = 1; n < 30; n++) await call('browserTabs', id, { close: n }).catch(() => {})
+  })
+  await close(); await asked.waitFor(); await button('Stay').click(); await at('/form')
+  await close(); await asked.waitFor(); await button('Leave').click()
+  await expect.poll(async () => (await urls()).some((u) => u.startsWith(base)), { timeout: 8000 }).toBe(false)
+})
 it('checks a site once for the thread, and what matters there by itself', async () => {
   a = await launch({ ...model.settings(), defaultApprovalMode: 'review' }); const { page } = a
   await newThread(page)

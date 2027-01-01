@@ -220,11 +220,11 @@ function ViewPanel({ now, onView, onClose }: { now: PageView; onView(v: PageView
 
 /** What a page asks in a dialog of its own. */
 function Asked({ host, dialog, onAnswer }: { host: string; dialog: PageDialog; onAnswer(ok: boolean, text?: string): void }) {
-  const [text, setText] = useState(dialog.value), asks = dialog.type === 'prompt'
+  const [text, setText] = useState(dialog.value), asks = dialog.type === 'prompt', leaves = dialog.type === 'beforeunload'
   return <form className="page-asks" onSubmit={(e) => { e.preventDefault(); onAnswer(true, asks ? text : undefined) }}>
-    <strong translate="no">{host}</strong><p translate="no">{dialog.message}</p>
+    <strong translate="no">{host}</strong>{leaves ? <p>Leave this page? What you entered there may be lost.</p> : <p translate="no">{dialog.message}</p>}
     {asks && <input autoFocus aria-label="Answer" value={text} onChange={(e) => setText(e.target.value)} />}
-    <div className="row"><span className="grow" />{dialog.type !== 'alert' && <Button type="button" onClick={() => onAnswer(false)}>Cancel</Button>}<Button autoFocus={!asks} kind="primary">OK</Button></div>
+    <div className="row"><span className="grow" />{dialog.type !== 'alert' && <Button type="button" onClick={() => onAnswer(false)}>{leaves ? 'Stay' : 'Cancel'}</Button>}<Button autoFocus={!asks} kind="primary">{leaves ? 'Leave' : 'OK'}</Button></div>
   </form>
 }
 

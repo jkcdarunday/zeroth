@@ -23,6 +23,8 @@ export interface PageEvents {
   opened(what: string | ((events: PageEvents) => PageDriver), asked?: boolean): void
   /** Whether the page may lead there. */
   mayGo?(url: string): boolean
+  /** The page would like to be asked before it is left. True leaves it at once; otherwise it stays, and `again` does what was wanted once more. */
+  leaving?(again: () => void): boolean
 }
 
 /** What the agent's browser needs from one page, whether embedded here or in the user's own Chrome. */
@@ -47,7 +49,9 @@ export interface PageDriver {
   zoom?(steps?: number, to?: number): number
   /** Fits the page into the panel again, after a setting changed. */
   refit?(): void
-  go(where: 'back' | 'forward' | 'reload'): Promise<void>
+  go(where: 'back' | 'forward' | 'reload' | 'reloadAll'): Promise<void>
+  /** Closes the page unless it wants to be asked first, see `leaving`. Calls back once it is closed. */
+  closeKindly?(closed: () => void): void
   place(rect?: Rect): void
   /** Reports console messages that were not passed on as they came. */
   readConsole?(): Promise<void>
@@ -103,7 +107,8 @@ export function embeddedPage(window: BrowserWindow, session: Session, /** Shows 
     wc.on('audio-state-changed', () => events.changed())
     wc.on('will-navigate', guard)
     wc.on('will-redirect', guard)
-    wc.on('will-prevent-unload', (e) => e.preventDefault())
+    // Electron takes only an answer given right here, so the page stays and the way is taken again after a yes.
+    wc.on('will-prevent-unload', (e) => { if (events.leaving?.(() => want?.()) !== false) e.preventDefault() })
     for (const event of ['did-start-loading', 'did-stop-loading', 'did-navigate', 'did-navigate-in-page', 'page-title-updated'] as const) wc.on(event as 'did-stop-loading', () => events.changed())
     wc.on('did-navigate', () => { refit(); events.navigated() })
     wc.on('dom-ready', () => events.ready())
@@ -118,7 +123,14 @@ export function embeddedPage(window: BrowserWindow, session: Session, /** Shows 
     // Electron would show its own box as well; the question goes to the user or the agent over the protocol.
     wc.removeAllListeners('-run-dialog' as 'destroyed')
     wc.debugger.attach('1.3')
-    wc.debugger.on('message', (_e, method, params, session) => events.message(method, params, session || undefined))
+    let want: (() => void) | undefined, top: string | undefined
+    const wish = (run: () => void) => { want = run; run() }
+    void wc.debugger.sendCommand('Page.getFrameTree').then((r: { frameTree: { frame: { id: string } } }) => { top = r.frameTree.frame.id }, () => {})
+    wc.debugger.on('message', (_e, method, params, session) => {
+      // Links and scripts of the page. What a form sends cannot be sent again from here; the user presses its button once more.
+      if (method === 'Page.frameRequestedNavigation') want = params.frameId === top && params.disposition === 'currentTab' && params.reason !== 'formSubmissionPost' && isWeb(params.url) ? () => void wc.loadURL(params.url).catch(() => {}) : undefined
+      events.message(method, params, session || undefined)
+    })
     const nav = wc.navigationHistory
     const refit = () => { if (!wc.isDestroyed()) place(rect) }
     const hostNow = () => hostOf(wc.getURL())
@@ -138,14 +150,15 @@ export function embeddedPage(window: BrowserWindow, session: Session, /** Shows 
       get gone() { return wc.isDestroyed() },
       cdp: (method, params = {}, sessionId) => { if (/^Input\.dispatch(Mouse|Key)/.test(method)) acted = Date.now(); return wc.debugger.sendCommand(method, params, sessionId) },
       run: (code) => wc.executeJavaScriptInIsolatedWorld(WORLD, [{ code }]),
-      load: (url) => wc.loadURL(url).catch((e: Error & { code?: string }) => {
+      load: (url) => (want = () => void wc.loadURL(url).catch(() => {}), wc.loadURL(url)).catch((e: Error & { code?: string }) => {
         // ERR_ABORTED is what a redirect or a download looks like.
         if (e.code !== 'ERR_ABORTED') throw new Error(`Could not open ${url}: ${e.code ?? e.message}`)
       }),
       info: () => ({ url: wc.getURL(), title: wc.getTitle(), loading: wc.isLoadingMainFrame(), canGoBack: nav.canGoBack(), canGoForward: nav.canGoForward(), error, muted: wc.isAudioMuted(), audible: wc.isCurrentlyAudible() }),
       trust: async () => { if (!error || !fault) return; trusted.set(fault.host, fault.print); await wc.loadURL(error.url).catch(() => {}) },
       size: (view) => { limit = view; place(rect) },
-      go: async (where) => { if (where === 'back') nav.goBack(); else if (where === 'forward') nav.goForward(); else wc.reload() },
+      go: async (where) => wish(() => { if (where === 'back') nav.goBack(); else if (where === 'forward') nav.goForward(); else if (where === 'reloadAll') wc.reloadIgnoringCache(); else wc.reload() }),
+      closeKindly: (closed) => { wc.once('destroyed', closed); wish(() => wc.close({ waitForBeforeUnload: true })) },
       place: (r) => { rect = r; place(r) },
       refit: () => refit(),
       zoom: (steps, to) => {

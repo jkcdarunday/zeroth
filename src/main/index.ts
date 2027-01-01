@@ -525,7 +525,7 @@ async function main() {
       else if (action === 'take') b.take()
       else if (action === 'release') b.release()
       else if ('select' in action) b.select(action.select)
-      else b.close(action.close)
+      else b.closeKindly(action.close)
     },
     computerHistory: async () => ({ entries: history.all(), paused: history.paused, problem: typeof desk === 'string' ? desk : undefined, days: history.days }),
     historyPicture: (id) => history.picture(id),
@@ -558,7 +558,7 @@ async function main() {
       if (action === 'copyUrl') return clipboard.writeText(tab.url)
       if (action === 'outside') return openUrl(tab.url)
       if (!wc) throw new Error('That is not possible in your own Chrome.')
-      if (action === 'hardReload') wc.reloadIgnoringCache()
+      if (action === 'hardReload') await tab.driver.go('reloadAll')
       else if (action === 'print') wc.print({}, () => {})
       else if (typeof action === 'object') tabs.find(action.find, action.back)
       else tab.driver.zoom?.(action === 'zoomReset' ? 0 : action === 'zoomIn' ? 1 : -1)

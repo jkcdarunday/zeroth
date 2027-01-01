@@ -128,10 +128,17 @@ export class BrowserTabs implements TabHost {
     this.place(this.rect)
     this.changed()
   }
-  close(id: number) {
+  /** The user closes it: a page with something unsaved in it is asked for first. */
+  closeKindly(id: number) {
+    const tab = this.tabs.find((t) => t.id === id)
+    if (!tab?.driver.closeKindly) return this.close(id)
+    const was = tab.state()
+    tab.driver.closeKindly(() => { if (this.tabs.includes(tab)) this.close(id, was) })
+  }
+  close(id: number, was?: { url: string; title: string }) {
     const at = this.tabs.findIndex((t) => t.id === id)
     if (at < 0) throw new Error(`There is no tab ${id}.`)
-    const [tab] = this.tabs.splice(at, 1), { url, title } = tab!.state()
+    const [tab] = this.tabs.splice(at, 1), { url, title } = was ?? tab!.state()
     if (!tab!.external && isWebPage(url)) this.closed = [...this.closed, { url, title, at }].slice(-20)
     if (tab === this.agent) this.agent = undefined
     tab!.destroy()

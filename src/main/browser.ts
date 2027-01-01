@@ -171,8 +171,9 @@ export class AgentBrowser {
   constructor(make: (events: PageEvents) => PageDriver, readonly host: TabHost) {
     this.driver = make({
       changed: () => { if (!this.external && this.driver && !this.driver.gone) host.visited(this.url, this.driver.info().title); host.changed() },
-      navigated: () => { this.messages = []; this.unseenErrors = 0; this.siteTools = []; for (const l of [...this.leaving]) l(); if (!this.external) host.visited(this.url, this.driver.info().title); this.dialog = undefined; this.driver.contents?.setAudioMuted(this.quiet || deps?.right(this.url, 'sound') === 'block'); host.changed() },
+      navigated: () => { this.messages = []; this.unseenErrors = 0; this.siteTools = []; for (const l of [...this.leaving]) l(); if (!this.external) host.visited(this.url, this.driver.info().title); this.dialog = undefined; this.stays = undefined; this.leaves = 0; this.driver.contents?.setAudioMuted(this.quiet || deps?.right(this.url, 'sound') === 'block'); host.changed() },
       mayGo: (url) => host.mayGo(this, url),
+      leaving: (again) => this.mayLeave(again),
       key: (name) => host.key(name),
       step: (text) => { const t = host.taught; if (t && text.startsWith(t.mark) && t.steps.length < 300) { t.steps.push(text.slice(t.mark.length, t.mark.length + 800)); host.changed() } },
       ready: () => { this.watchLogin(); if (host.taught) this.teach(); if (this.cursorOn) void this.page(`cursor(${this.pos.x},${this.pos.y},0)`).catch(() => {}) },
@@ -212,14 +213,28 @@ export class AgentBrowser {
       void this.cdp('Page.screencastFrameAck', { sessionId: params.sessionId }).catch(() => {})
     } else if (method === 'Page.javascriptDialogOpening') {
       // The agent only needs to know of a plain message. Questions wait for it or for the user.
-      if (params.type === 'beforeunload' || (params.type === 'alert' && this.host.mine(this))) {
+      // Pages of our own come through `leaving`.
+      if (params.type === 'beforeunload' && !this.external) return
+      if (this.host.mine(this) && /^(alert|beforeunload)$/.test(params.type)) {
         if (params.type === 'alert') this.dialogs.push(params.message)
         return void this.cdp('Page.handleJavaScriptDialog', { accept: true }).catch(() => {})
       }
       this.dialog = { type: params.type, message: String(params.message).slice(0, 2000), value: String(params.defaultPrompt ?? '') }
       for (const f of [...this.dialogCame]) f()
       this.host.changed()
-    } else if (method === 'Page.javascriptDialogClosed' && this.dialog) { this.dialog = undefined; this.host.changed() }
+    } else if (method === 'Page.javascriptDialogClosed' && this.dialog && !this.stays) { this.dialog = undefined; this.host.changed() }
+  }
+
+  /** Set while the user is asked whether to leave the page: does what they wanted once more. */
+  private stays?: () => void
+  /** Until when it is left without a question, after a yes. */
+  private leaves = 0
+  private mayLeave(again: () => void) {
+    if (this.host.mine(this) || Date.now() < this.leaves) return true
+    this.stays = again
+    this.dialog = { type: 'beforeunload', message: '', value: '' }
+    this.host.changed()
+    return false
   }
 
   quiet = false
@@ -227,6 +242,12 @@ export class AgentBrowser {
   async answer(accept: boolean, text?: string) {
     if (!this.dialog) throw new Error('The page asks nothing.')
     this.dialog = undefined
+    const go = this.stays
+    if (go) {
+      this.stays = undefined
+      if (accept) { this.leaves = Date.now() + 10_000; go() }
+      return this.host.changed()
+    }
     await this.cdp('Page.handleJavaScriptDialog', { accept, ...(text !== undefined && { promptText: text }) })
     this.host.changed()
   }

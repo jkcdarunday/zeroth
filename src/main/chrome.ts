@@ -127,7 +127,7 @@ export class Chrome {
       },
       info: () => ({ ...at, loading, canGoBack: history.back !== undefined, canGoForward: history.forward !== undefined }),
       go: async (where) => {
-        if (where === 'reload') return void (await send('Page.reload'))
+        if (where === 'reload' || where === 'reloadAll') return void (await send('Page.reload', { ignoreCache: where === 'reloadAll' }))
         const entryId = (await this.history(sessionId))[where]
         if (entryId !== undefined) await send('Page.navigateToHistoryEntry', { entryId })
       },

@@ -19,6 +19,7 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 - Fixed: in the built-in browser, the first page of a site could be laid out for the wrong width, mostly on slower computers.
 - Changes you make in the settings file hold as soon as it is saved. Before, they were read at the next start, and often written over until then. The file is laid out in lines now.
 - Fixed: with full access switched off, projects set to it still started threads with it. Threads and projects that have it now go back to the default permissions.
+- The built-in browser asks before it leaves or closes a page that has something unsaved in it, such as a half-filled form.
 
 ## 0.0.4 (2026-12-31)
 
