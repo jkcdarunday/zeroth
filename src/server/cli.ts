@@ -7,6 +7,7 @@ import { parseArgs } from 'node:util'
 import { type CoreApi, type Host, createHost } from '../core/host'
 import { Store } from '../core/store'
 import { Wire } from '../core/wire'
+import { VERSION } from '../shared/version'
 import type { ApprovalMode, EngineEvent, ImageData, ModelRef, ReasoningEffort, Settings } from '../shared/types'
 
 const HELP = `Zeroth without a window
@@ -33,6 +34,7 @@ const HELP = `Zeroth without a window
       --json             print every event as a line of JSON
       --settings FILE    settings to use (default: those of the app)
       --timeout MINUTES  give up after this long
+  -v, --version          print the version
 
 It leaves with 0 when it finished, 1 when it failed, and 2 when it was called wrongly.`
 
@@ -59,10 +61,11 @@ export async function cli(argv: string[]): Promise<number> {
       parsed = parseArgs({ args: argv, allowPositionals: true, options: {
         cwd: { type: 'string', short: 'C' }, model: { type: 'string', short: 'm' }, server: { type: 'string' }, permissions: { type: 'string', short: 'p' }, profile: { type: 'string' }, effort: { type: 'string', short: 'e' }, agent: { type: 'string', short: 'a' },
         image: { type: 'string', short: 'i', multiple: true }, continue: { type: 'string', short: 'c' }, worktree: { type: 'boolean', short: 'w' }, goal: { type: 'boolean' }, schema: { type: 'string' }, output: { type: 'string', short: 'o' },
-        json: { type: 'boolean' }, settings: { type: 'string' }, timeout: { type: 'string' }, help: { type: 'boolean', short: 'h' },
+        json: { type: 'boolean' }, settings: { type: 'string' }, timeout: { type: 'string' }, help: { type: 'boolean', short: 'h' }, version: { type: 'boolean', short: 'v' },
       } })
     } catch (e) { throw new Misuse((e as Error).message) }
     const { values: o, positionals: [command, ...words] } = parsed
+    if (o.version) { process.stdout.write(`${VERSION}\n`); return 0 }
     if (o.help || !command || command === 'help') { process.stdout.write(`${HELP}\n`); return o.help || command ? 0 : 2 }
     if (!['run', 'review', 'threads', 'models', 'serve'].includes(command)) throw new Misuse(`There is no command "${command}".`)
     const mode = (o.permissions ?? 'auto') as ApprovalMode

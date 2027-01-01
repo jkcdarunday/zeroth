@@ -4,6 +4,8 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 
 ## Next
 
+- `0th --version` prints the version.
+
 ## 0.0.5 (2027-01-01)
 
 ### Highlights
