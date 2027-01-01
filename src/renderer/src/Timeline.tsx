@@ -19,7 +19,7 @@ import { type AppActions, McpApp } from './McpApp'
 
 type Children = Map<string, { meta: ThreadMeta; running: boolean }>
 
-/** In streamer mode keys and passwords are covered wherever a thread shows them. */
+/** In streamer mode keys, passwords and addresses are covered wherever a thread shows them. */
 export const useCover = () => (useContext(LookContext).streamer ? cover : (s: string) => s)
 /** What the agent worked on, for opening it. */
 const FILE_TOOLS = new Set(['read_file', 'write_file', 'edit_file', 'make_document', 'generate_image'])

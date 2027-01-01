@@ -119,4 +119,8 @@ it('covers secrets on the screen and leaves paths and commits readable', () => {
   const fine = 'src/renderer/src/components/deeply/nested/SomeVeryLongFileName.tsx at 0123456789abcdef0123456789abcdef01234567, token count: ok'
   expect(cover(fine.replace(', token count: ok', ''))).toBe(fine.replace(', token count: ok', ''))
   expect(redact('token: abcdefgh')).toBe('[removed]')
+  expect(cover('Ask ada.l@example.org at 192.168.1.20:80 or fe80::1a2b:3c4d')).toBe('Ask •••@••• at •.•.•.•:80 or •:•:•')
+  expect(cover('call +49 30 1234567, (555) 123-4567 or 555-123-4567')).toBe('call ••• ••••, ••• •••• or ••• ••••')
+  const plain = 'git@github.com:me/it.git icon@2x.png react@19.2.1 at 12:30:45 on 2027-01-01, 127.0.0.1:8084, build 20270101, 1.2.3, a::b, 10:20, 1,234,567'
+  expect(cover(plain)).toBe(plain)
 })

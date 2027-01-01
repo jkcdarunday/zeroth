@@ -461,7 +461,7 @@ export interface Settings {
     /** Less movement; as the system has it when empty. */ motion?: 'on' | 'off'
     /** Colours of their own for the light and the dark mode, instead of the ones above. */ separate?: boolean; light?: Colours; dark?: Colours
     /** Curly quotes and long dashes while typing. */ smart?: boolean
-    /** Hides keys and passwords that show up in threads. */ streamer?: boolean
+    /** Hides keys, passwords, addresses and phone numbers that show up in threads. */ streamer?: boolean
     /** How changed lines are marked: by colour, or with + and - as well. */ markers?: 'signs'
     /** A hand over everything that can be clicked. */ pointers?: boolean
     /** Underlines misspelled words in the message box. The word lists come from Google. */ spell?: boolean

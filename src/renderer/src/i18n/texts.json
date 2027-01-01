@@ -522,7 +522,7 @@
  "Correct mistakes",
  "Counted since this page exists, on this computer only. “Read” counts the whole context again for every step, as the model server reports it.",
  "Country",
- "Covers keys and passwords that show up in threads. The files and the agent keep them.",
+ "Covers keys, passwords, mail and network addresses and phone numbers that show up in threads. The files and the agent keep them.",
  "Create",
  "Create a branch here",
  "Create branch",
