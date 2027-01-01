@@ -209,17 +209,19 @@ function Environments({ project, own, update }: { project: string; own: ProjectS
 export function Projects({ draft, set, first }: PageProps & { first?: string }) {
   const known = [...new Set([...Object.keys(draft.projects), ...draft.recentWorkspaces])]
   const [project, setProject] = useState(first && known.includes(first) ? first : known[0])
+  const [wrong, setWrong] = useState<string>()
   const own = (project && draft.projects[project]) || { actions: [] }
   const update = (patch: Partial<typeof own>) => project && set({ projects: { ...draft.projects, [project]: { ...own, ...patch } } })
   if (!project) return <small className="nothing">Projects appear here once you have started a thread.</small>
   const folders = own.folders ?? []
   return (
     <>
+      {wrong && <div className="warning refused" role="alert"><p>{wrong}</p></div>}
       <Section title="Project" key={project}>
         <Row label={<span translate="no">{project.split(/[\\/]/).pop()}</span>} note={<span translate="no">{project}</span>}><Pick label="Project" value={project} options={known.map((k): [string, string] => [k, k])} onChange={(v) => setProject(v)} /></Row>
         <Row label="Name" note="Shown instead of the name of the folder"><Text label="Name of the project" value={own.name ?? ''} placeholder={project.split(/[\\/]/).pop()} onChange={(name) => update({ name: name.trim() || undefined })} /></Row>
         <Row label="More folders" note="The agent can read and change these as freely as the project itself, also from a thread in a separate copy"><Button type="button" onClick={() => void api.pickFolder().then((f) => { if (f && !folders.includes(f)) update({ folders: [...folders, f] }) })}>Add folder</Button></Row>
-        {folders.map((f) => <Row key={f} className="inner" label={<code translate="no">{f}</code>}><button type="button" className="icon" aria-label={`Remove ${f}`} title={`Remove ${f}`} onClick={() => update({ folders: folders.filter((x) => x !== f) })}><Trash2 /></button></Row>)}
+        {folders.map((f) => <Row key={f} className="inner" label={<code translate="no">{f}</code>}><Button type="button" title="New threads work there. Those that have begun stay where they are." onClick={() => { if (confirm(`Make ${f} the main folder of this project? New threads work there.`)) api.setMainFolder(project, f).then(() => setProject(f), (e: Error) => setWrong(e.message)) }}>Make main</Button><button type="button" className="icon" aria-label={`Remove ${f}`} title={`Remove ${f}`} onClick={() => update({ folders: folders.filter((x) => x !== f) })}><Trash2 /></button></Row>)}
         {!hostName(project) && <Row label="Own browser data" note="Cookies and sign-ins in the built-in browser stay apart from those of other projects, so it can have accounts of its own. It starts signed out. Saved passwords, bookmarks and history are shared."><Switch on={!!own.ownBrowser} onChange={(on) => update({ ownBrowser: on || undefined })} /></Row>}
         <Row below label="Setup for separate copies" note="Runs once in every new copy, before the agent starts"><Text label="Setup script" lines={3} value={own.setup ?? ''} placeholder="npm ci" onChange={(setup) => update({ setup })} /></Row>
       </Section>

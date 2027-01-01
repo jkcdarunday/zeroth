@@ -47,6 +47,9 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 - Settings, Configuration lists the language servers. Actions of a project have icons, and an AGENTS.override.md stands in for your own AGENTS.md.
 - When the agent wants to download from, upload to or use the tools of a website, the question can allow it for that site for good. Settings, Browser lists it.
 - Browser extensions with a button open from the menu of the browser, and comments on a page can go without a picture.
+- In the settings of a project, one of its further folders can become the main one. Threads that have begun stay where they are.
+- The command palette can look in one project only, also without an open thread, and knows every model by name.
+- On a Mac the menu bar has File and View.
 
 ## 0.0.4 (2026-12-31)
 

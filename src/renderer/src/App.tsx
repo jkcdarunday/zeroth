@@ -165,6 +165,7 @@ export function App() {
 
   const fail = useCallback((e: unknown) => setTrouble((e as Error).message), [])
 
+  const onDo = useRef((_: string) => {})
   const loadModels = useCallback((settings: Settings) => {
     for (const p of settings.providers) {
       api.listModels(p.id).then(
@@ -280,6 +281,7 @@ export function App() {
           break
         case 'new-thread': onStart.current(); break
         case 'walk': onWalk.current(e.by); break
+        case 'do': onDo.current(e.action); break
         case 'talk': if (composer.current) composer.current.talk(); else fail(new Error('Open a thread first, then start talking again.')); break
         case 'opened': if (current.current === e.from) void openThread(e.threadId).catch(fail); break
         case 'confetti': if (mine && document.documentElement.dataset.motion !== 'on') setParty((n) => n + 1); break
@@ -565,6 +567,7 @@ export function App() {
     ...(Object.keys(SHORTCUTS) as ShortcutId[]).filter((id) => id !== 'palette' && !/^thread\d/.test(id) && (thread || ['new', 'web', 'temporary', 'settings', 'pulls', 'scheduled', 'chat', 'folder', 'keys', 'skills', 'servers', 'importing', 'sidebar', 'undo', 'redo', 'fullscreen', 'quit', 'help', 'reopen', 'search', 'attention', 'allRead', 'larger', 'smaller', 'sameSize'].includes(id)))
       .map((id) => ({ label: id in ICONS && id !== 'new' && id !== 'side' ? `Show ${SHORTCUTS[id][0].toLowerCase()}` : SHORTCUTS[id][0], keys: keysOf(id, own) || undefined, quick: id === 'new' || id === 'folder', icon: id === 'new' ? <SquarePen /> : id === 'folder' ? <FolderOpen /> : id in ICONS && id !== 'side' ? ICONS[id as PaneKind] : undefined, run: actionOf[id] })),
     ...(thread ? [
+      ...Object.entries(models).flatMap(([providerId, v]) => v.models.map((m) => ({ label: `Model: ${m.name ?? m.id}`, hint: state?.settings.providers.find((p) => p.id === providerId)?.name, run: () => patch({ model: { providerId, model: m.id } }) }))),
       { label: 'Move this thread to another computer', run: () => setMoving(true) },
       ...(state?.editors.length ? [{ label: `Show this thread in ${state.editors[0]!.name}`, run: () => void api.showInEditor(thread.id).catch(fail) }] : []),
       { label: 'Export this thread', run: () => void api.exportThread(thread.id, false).catch(fail) },
@@ -578,6 +581,7 @@ export function App() {
     return () => window.removeEventListener('try-text', attempt)
   })
   useEffect(() => { const put = (e: Event) => composer.current?.insert((e as CustomEvent<string>).detail); window.addEventListener('insert-text', put); return () => window.removeEventListener('insert-text', put) }, [])
+  onDo.current = (action) => actionOf[action as ShortcutId]?.()
   const onKey = useRef((_: KeyboardEvent) => {})
   onKey.current = (e) => {
     // A field that records keys has taken them.
@@ -626,6 +630,13 @@ export function App() {
   }
   const quoteFrom = (name: string, text: string, source?: boolean) => composer.current?.attachText(name, text, source)
   const openFile = (file: string, line?: number) => { setJump(line ? { file, line } : undefined); show('file', file) }
+  const fileLater = useRef<[string, number?]>(undefined)
+  /** A file of a project opens beside a thread of it, a new one if need be. */
+  const openFileIn = (file: string, line?: number, project?: string) => {
+    if (!project || (thread?.project === project && !thread.main)) return openFile(file, line)
+    fileLater.current = [file, line]; void start(project)
+  }
+  useEffect(() => { const f = fileLater.current; if (thread && f) { fileLater.current = undefined; openFile(...f) } }, [thread?.id])
   /** Files that a thread names open where the user wants them. */
   const openNamed = (named: string) => {
     if (!thread) return
@@ -816,7 +827,7 @@ export function App() {
       {prompting && <NewProject host={prompting.host} hosts={state.hosts.filter((h) => h.status === 'on').map((h) => h.name)} initial={prompting.initial && pathOn(prompting.initial)} settings={state.settings} onDone={addProject} onClose={() => { prefill.current = undefined; setPrompting(undefined) }} />}
       {removing && <RemoveProject project={removing} threads={state.threads} settings={state.settings} onSave={doings.save} onGone={gone} onDone={(said) => { setRemoving(undefined); setNotice(said) }} onClose={() => setRemoving(undefined)} />}
       {palette && <Palette key={palette} first={palette} commands={commands} threads={state.threads.filter((t) => !t.parentId && !t.empty)} placeOf={(t) => (t.loose ? 'Chat' : projectName(state.settings, t.project))} threadId={isRemote ? undefined : thread?.id} recent={panel.items.concat(panel.closed.toReversed()).filter((x) => x.kind === 'file').map((x) => x.of!)}
-        onThread={(id) => void openThread(id).catch(fail)} onFile={openFile} onClose={() => setPalette(undefined)} />}
+        projects={isRemote ? [] : state.settings.recentWorkspaces.filter((p) => !hostName(p))} nameOf={(p) => projectName(state.settings, p)} onThread={(id) => void openThread(id).catch(fail)} onFile={openFileIn} onClose={() => setPalette(undefined)} />}
       {help && <Help onClose={() => setHelp(false)} onKeys={() => { setHelp(false); openSettings('shortcuts') }} onError={fail} />}
       {setup && <Welcome away={settingsOpen || place === 'models'} settings={state.settings} models={models} extensions={state.extensions} shipped={state.shipped} onSave={saveSettings} onReload={() => void api.getState().then((s) => loadModels(s.settings), fail)} onError={fail}
         onFolder={(text) => { prefill.current = text; if (text) setPrompting({}); else openFolder() }} onChat={(text) => { prefill.current = text; void start('') }} />}

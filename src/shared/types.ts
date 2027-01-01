@@ -308,6 +308,8 @@ export interface Thread {
   project: string
   /** Folder the agent works in: the project itself, or the thread's worktree. */
   workspace: string
+  /** The main folder of the project when the thread began, if that is another one now. It goes on working there. */
+  main?: string
   /** A chat without a project; it has an empty folder of its own. */
   loose?: boolean
   worktree?: Worktree
@@ -794,7 +796,7 @@ export type EngineEvent =
   | { type: 'attach'; name: string; text: string }
   | { type: 'open-thread'; threadId: string }
   | { type: 'link'; link: DeepLink }
-  | { type: 'walk'; by: number }
+  | { type: 'walk'; by: number } | { type: 'do'; /** One of the shortcuts. */ action: string }
   | ({ type: 'container'; folder: string } & ContainerInfo)
   | { type: 'search-server'; server: SearchServer }
   | { type: 'terminals'; threadId: string; terminals: TerminalInfo[] }

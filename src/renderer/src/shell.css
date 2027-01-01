@@ -63,7 +63,7 @@
 .palette .results { flex: 1; overflow-y: auto; padding: 5px; scrollbar-width: thin; } .palette h3 { font-size: .95em; font-weight: 400; color: var(--dim); margin: 7px 11px 4px; } .palette .none { color: var(--dim); padding: 6px 11px; margin: 0; }
 .palette .results button { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; border-radius: 9px; background: none; padding: 7px 11px; text-align: left; } .palette .results .on { background: var(--raised); } .palette .results .grow { min-width: 0; } .palette .results .grow > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .palette small { color: var(--dim); margin: 0; } .palette .hint-text { max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; flex: none; } .palette svg.lucide { width: 15px; height: 15px; color: var(--dim); flex: none; } .palette svg.blank { visibility: hidden; }
-.palette footer { display: flex; gap: 2px; padding: 5px; border-top: 1px solid var(--line); margin: 0; flex: none; justify-content: flex-start; } .palette footer button { border: 0; border-radius: 9px; background: none; color: var(--dim); padding: 5px 12px; } .palette footer .on { background: var(--raised); color: var(--text); }
+.palette footer { display: flex; gap: 2px; padding: 5px; border-top: 1px solid var(--line); margin: 0; flex: none; justify-content: space-between; } .palette footer > div { display: flex; gap: 2px; } .palette footer button { border: 0; border-radius: 9px; background: none; color: var(--dim); padding: 5px 12px; } .palette footer .on { background: var(--raised); color: var(--text); }
 .remote .sidebar { width: 100%; padding: 0 10px; }
 
 /* The message box. */

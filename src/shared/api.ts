@@ -113,6 +113,10 @@ export interface Api {
   /** A code that the user writes into the chat. */
   connectChannel(id: string): Promise<string>
   testChannel(id: string): Promise<void>
+  /** Makes a further folder of a project its main one. */
+  setMainFolder(from: string, to: string): Promise<void>
+  /** Finds files of a project by name, and lines in them. */
+  searchProject(project: string, words: string, text: boolean): Promise<{ files: string[]; lines: TextHit[] }>
   codeServers(): Promise<CodeServer[]>
   listDir(id: string, dir: string): Promise<{ name: string; dir: boolean }[]>
   openExternally(id: string, file: string): Promise<void>

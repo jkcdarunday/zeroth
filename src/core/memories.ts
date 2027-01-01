@@ -76,6 +76,7 @@ export class Memories {
     else if ('remove' in c) this.set(this.list.filter((m) => m.id !== c.remove))
     else this.set([])
   }
+  moved(from: string, to: string) { if (this.list.some((m) => m.project === from)) this.set(this.list.map((m) => (m.project === from ? { ...m, project: to } : m))) }
   private for = (t: Thread) => this.list.filter((m) => !m.project || m.project === t.project)
   /** What a new thread is told. It goes with the first message, so that it never changes the start of an old one. */
   context(t: Thread): string | undefined {

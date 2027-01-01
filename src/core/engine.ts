@@ -509,10 +509,10 @@ export class Engine {
       await this.dropContainer(t)
       // The copy stays in git under a private name, like that of an archived thread.
       await this.worktrees.park(id, t.worktree)
-      this.patch(t, { worktree: undefined, workspace: t.project, turnTree: undefined })
+      this.patch(t, { worktree: undefined, workspace: t.main ?? t.project, turnTree: undefined })
       note = `Now working in your project folder. ${n ? `${n} changed file${n > 1 ? 's were' : ' was'} brought along.` : ''}`.trim()
     } else {
-      this.patch(t, { ...(await this.worktrees.create(id, t.project, { withChanges: true })), turnTree: undefined })
+      this.patch(t, { ...(await this.worktrees.create(id, t.main ?? t.project, { withChanges: true })), turnTree: undefined })
       await this.settle(t)
       note = 'Now working in a separate copy. Your project folder stays as it is.'
     }
@@ -1030,7 +1030,7 @@ export class Engine {
   }
 
   /** Further folders of the thread's project. */
-  folders = (t: Thread): string[] => t.webOnly ? [] : [...new Set([...(this.settings.projects[t.project]?.folders ?? []), ...opened(this.fileRules(t), t.workspace), ...this.grants(t).filter((g) => g.kind === 'folder' && g.write).map((g) => g.value)])].filter((f) => path.isAbsolute(f))
+  folders = (t: Thread): string[] => t.webOnly ? [] : [...new Set([...(t.main ? [t.project] : []), ...(this.settings.projects[t.project]?.folders ?? []).filter((f) => f !== t.main), ...opened(this.fileRules(t), t.workspace), ...this.grants(t).filter((g) => g.kind === 'folder' && g.write).map((g) => g.value)])].filter((f) => path.isAbsolute(f))
   profileOf = (t: Thread) => this.settings.profiles.find((p) => p.id === this.topOf(t).profile)
   private ownFile = (project: string) => (this.trusts(project) && !this.isChat(project) ? projectFile(project) : { rules: [], files: [] })
   private fileRules = (t: Thread) => [...this.settings.fileRules, ...(this.profileOf(t)?.files ?? []), ...this.ownFile(t.project).files]
@@ -1827,6 +1827,25 @@ export class Engine {
     if (what === 'browse' && !ownChrome && this.judgedSite(t, origin)) return 'allow'
     // General rules are about the built-in browser. In the user's own Chrome the agent has their logins, so it always asks.
     return ownChrome ? 'ask' : rule
+  }
+
+  /** Lets a further folder of a project be its main one. Threads that have begun go on where they are. */
+  setMainFolder(from: string, to: string) {
+    const s = this.settings, own = s.projects[from]
+    if (!own?.folders?.includes(to)) throw new Error('That folder does not belong to the project.')
+    if (s.projects[to] || s.recentWorkspaces.includes(to)) throw new Error('That folder is a project of its own. Remove it from the list first.')
+    const { [from]: _, ...others } = s.projects, now = (p: string) => (p === from ? to : p)
+    // Whether to trust what lies in the other folder is a question of its own.
+    s.projects = { ...others, [to]: { ...own, name: own.name ?? path.basename(from), trust: undefined, folders: [from, ...own.folders.filter((f) => f !== to)] } }
+    s.recentWorkspaces = s.recentWorkspaces.map(now)
+    s.rules = s.rules.map((r) => (r.project ? { ...r, project: now(r.project) } : r))
+    s.tasks = s.tasks.map((t) => ({ ...t, project: now(t.project), ...(t.projects && { projects: t.projects.map(now) }) }))
+    for (const t of this.threads.values()) {
+      if (t.project !== from) continue
+      const main = t.main ?? from
+      this.patch(t, t.messages.length || t.worktree ? { project: to, main: main === to ? undefined : main } : { project: to, workspace: to, main: undefined })
+    }
+    this.deps.onSettings?.()
   }
 
   /** A yes-or-no question from another part of the app, such as the browser, on behalf of a thread. */

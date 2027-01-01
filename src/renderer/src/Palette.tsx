@@ -4,6 +4,7 @@ import type { TextHit } from '../../shared/api'
 import type { ThreadMeta } from '../../shared/types'
 import { api } from './api'
 import { Button } from './Button'
+import { MenuButton } from './Menu'
 import { Overlay } from './Overlay'
 
 export interface Command { label: string; hint?: string; keys?: string; icon?: ReactNode; /** Offered before anything is typed. */ quick?: boolean; run(): void }
@@ -24,12 +25,13 @@ export function score(text: string, query: string): number {
 }
 
 /** One field for everything: threads and what was said in them, actions, files and their text. */
-export function Palette({ commands, threads, placeOf, threadId, recent, first = 'all', onThread, onFile, onClose }: {
+export function Palette({ commands, threads: all, placeOf, threadId, recent, first = 'all', projects, nameOf, onThread, onFile, onClose }: {
   commands: Command[]; threads: ThreadMeta[]; placeOf(t: ThreadMeta): string; /** Whose files are searched. */ threadId?: string; /** Files seen lately. */ recent: string[]; first?: Filter
-  onThread(id: string): void; onFile(file: string, line?: number): void; onClose(): void
+  /** To look in one of them only. */ projects: string[]; nameOf(project: string): string; onThread(id: string): void; onFile(file: string, line?: number, project?: string): void; onClose(): void
 }) {
   const [query, setQuery] = useState(''), [filter, setFilter] = useState(first), [index, setIndex] = useState(0)
   const [said, setSaid] = useState<{ id: string; excerpt?: string }[]>([]), [files, setFiles] = useState<string[]>([]), [lines, setLines] = useState<TextHit[]>([])
+  const [project, setProject] = useState<string>(), threads = useMemo(() => (project ? all.filter((t) => t.project === project) : all), [all, project])
   const words = query.trim(), on = (f: Filter) => filter === 'all' || filter === f
   useEffect(() => {
     setSaid([]); setFiles([]); setLines([])
@@ -37,11 +39,15 @@ export function Palette({ commands, threads, placeOf, threadId, recent, first = 
     let live = true
     const quiet = () => {}, timer = setTimeout(() => {
       if (on('threads')) api.search(words).then((x) => live && setSaid(x), quiet)
+      if (project) {
+        if (filter !== 'threads' && filter !== 'actions') api.searchProject(project, words, filter === 'text' || (filter === 'all' && words.length > 2)).then((x) => { if (live) { setFiles(x.files); setLines(x.lines) } }, quiet)
+        return
+      }
       if (on('files') && threadId) api.findFiles(threadId, words).then((x) => live && setFiles(x), quiet)
       if ((filter === 'text' || (filter === 'all' && words.length > 2)) && threadId) api.searchText(threadId, words).then((x) => live && setLines(x), quiet)
     }, 120)
     return () => { live = false; clearTimeout(timer) }
-  }, [words, filter, threadId])
+  }, [words, filter, threadId, project])
   const rows = useMemo(() => {
     const few = filter === 'all' ? 5 : 60, all: Row[] = []
     if (on('actions')) {
@@ -54,10 +60,10 @@ export function Palette({ commands, threads, placeOf, threadId, recent, first = 
       const found = words ? [...said.flatMap((h) => { const t = threads.find((x) => x.id === h.id); return t ? [{ t, excerpt: h.excerpt }] : [] }), ...titled] : threads.filter((t) => !t.archived).map((t) => ({ t, excerpt: undefined }))
       all.push(...found.slice(0, few).map(({ t, excerpt }) => ({ key: t.id, group: 'Threads', label: t.title, note: excerpt, hint: `${placeOf(t)}${words && t.branch && (h => t.branch!.toLowerCase().includes(h))(words.toLowerCase()) ? `, ${t.branch}` : ''}${t.archived ? ', archived' : ''}`, own: true, icon: <MessageSquare />, run: () => onThread(t.id) })))
     }
-    if (on('files')) all.push(...(words ? files : recent).slice(0, few).map((f) => ({ key: `f${f}`, group: words ? 'Files' : 'Recent files', label: f, own: true, icon: <FileText />, run: () => onFile(f) })))
-    if (on('text')) all.push(...lines.slice(0, few).map((h) => ({ key: `t${h.file}:${h.line}`, group: 'Text in files', label: h.text, hint: `${h.file}:${h.line}`, own: true, icon: <TextSearch />, run: () => onFile(h.file, h.line) })))
+    if (on('files')) all.push(...(words ? files : project ? [] : recent).slice(0, few).map((f) => ({ key: `f${f}`, group: words ? 'Files' : 'Recent files', label: f, own: true, icon: <FileText />, run: () => onFile(f, undefined, project) })))
+    if (on('text')) all.push(...lines.slice(0, few).map((h) => ({ key: `t${h.file}:${h.line}`, group: 'Text in files', label: h.text, hint: `${h.file}:${h.line}`, own: true, icon: <TextSearch />, run: () => onFile(h.file, h.line, project) })))
     return all
-  }, [commands, threads, words, filter, said, files, lines, recent])
+  }, [commands, threads, words, filter, said, files, lines, recent, project])
   const pick = (r?: Row) => { if (r) { onClose(); r.run() } }
   useEffect(() => { document.querySelector('.palette .on[role=option]')?.scrollIntoView({ block: 'nearest' }) }, [index])
   const names = Object.keys(FILTERS) as Filter[]
@@ -79,7 +85,7 @@ export function Palette({ commands, threads, placeOf, threadId, recent, first = 
           </button></div>)}
           {!rows.length && <p className="none">{filter === 'text' && !words ? 'Type what to look for in the files.' : words ? 'Nothing found.' : 'Nothing here yet.'}</p>}
         </div>
-        <footer role="tablist" aria-label="What to search">{names.map((f) => <Button key={f} role="tab" aria-selected={f === filter} className={f === filter ? 'on' : ''} onClick={() => { setFilter(f); setIndex(0); document.querySelector<HTMLInputElement>('.palette input')?.focus() }}>{FILTERS[f]}</Button>)}</footer>
+        <footer><div role="tablist" aria-label="What to search">{names.map((f) => <Button key={f} role="tab" aria-selected={f === filter} className={f === filter ? 'on' : ''} onClick={() => { setFilter(f); setIndex(0); document.querySelector<HTMLInputElement>('.palette input')?.focus() }}>{FILTERS[f]}</Button>)}</div>{projects.length > 0 && <MenuButton icon={<Folder />} arrow above label="Where to look" title="Look in one project only" search={projects.length > 6 ? 'Find a project' : undefined} items={() => [{ label: 'Everywhere', on: !project, run: () => setProject(undefined) }, ...projects.map((p) => ({ label: nameOf(p), own: true, on: p === project, run: () => setProject(p) }))]}>{project ? <span translate="no">{nameOf(project)}</span> : 'Everywhere'}</MenuButton>}</footer>
       </div>
     </Overlay>
   )

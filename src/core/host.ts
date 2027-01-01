@@ -283,6 +283,13 @@ export async function createHost(data: string, ui: HostUi): Promise<Host> {
       ui.shown?.(id)
       return { thread: engine.getThread(id), status: engine.isRunning(id) ? statuses.get(id) ?? 'thinking' : 'idle', terminals: terminals.list(id) }
     },
+    setMainFolder: async (from, to) => { engine.setMainFolder(from, to); memories.moved(from, to); ui.emit({ type: 'settings', settings: engine.settings }) },
+    searchProject: async (project, words, text) => {
+      const own = engine.settings.projects[project]
+      if (!own && !engine.settings.recentWorkspaces.includes(project)) throw new Error('That project is unknown.')
+      const folders = own?.folders ?? []
+      return { files: await findInFolders(project, folders, words), lines: text ? await findText(project, folders, words) : [] }
+    },
     projectInfo: (project) => git.repoState(project).catch(() => undefined),
     createThread: async (workspace, opts) => {
       if (!workspace) {

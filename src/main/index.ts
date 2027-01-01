@@ -98,9 +98,14 @@ async function main() {
   place.watch(window)
   // The buttons at the side of a mouse, where the system tells of them only this way.
   window.on('app-command', (_, c) => { if (c === 'browser-backward' || c === 'browser-forward') window.webContents.send('event', { type: 'walk', by: c === 'browser-backward' ? -1 : 1 } satisfies EngineEvent) })
+  // Keys are not named here, as the user can change them.
+  const item = (label: string, does: string) => ({ label, click: () => window.webContents.send('event', { type: 'do', action: does } satisfies EngineEvent) })
   // A Mac copies and pastes through this menu. Elsewhere there is none.
   Menu.setApplicationMenu(process.platform !== 'darwin' ? null : Menu.buildFromTemplate([
-    { role: 'appMenu' }, { label: 'Edit', submenu: [{ role: 'undo' }, { role: 'redo' }, { type: 'separator' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'pasteAndMatchStyle' }, { role: 'selectAll' }] },
+    { role: 'appMenu' },
+    { label: 'File', submenu: [item('New Thread', 'new'), item('New Chat', 'chat'), item('Open Folder…', 'folder'), item('Search…', 'palette'), { type: 'separator' }, item('Scheduled Tasks', 'scheduled'), item('Pull Requests', 'pulls'), { type: 'separator' }, item('Close Tab', 'closeTab')] },
+    { label: 'Edit', submenu: [{ role: 'undo' }, { role: 'redo' }, { type: 'separator' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'pasteAndMatchStyle' }, { role: 'selectAll' }] },
+    { label: 'View', submenu: [item('Sidebar', 'sidebar'), item('Side Panel', 'panel'), item('Browser', 'browser'), item('Changes', 'changes'), item('Files', 'files'), item('Terminal', 'terminal'), { type: 'separator' }, item('Larger', 'larger'), item('Smaller', 'smaller'), { role: 'togglefullscreen' }] },
     { label: 'Window', submenu: [{ role: 'minimize' }, { role: 'zoom' }, { role: 'front' }] },
   ]))
   // The page itself may use the microphone and the clipboard; framed pages of the agent get nothing.
