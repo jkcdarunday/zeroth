@@ -24,7 +24,8 @@ it('suggests QVAC to those without a server', async () => {
   // Nothing to bring along here, so that step is left out.
   await page.getByRole('button', { name: 'Continue' }).click(); await page.getByRole('heading', { name: 'What shall we start with?' }).waitFor()
   await page.getByText('There is no model yet.').waitFor()
-  await page.getByRole('button', { name: 'Skip' }).click()
+  // It asks once more, as nothing would answer.
+  page.once('dialog', (d) => void d.accept()); await page.getByRole('button', { name: 'Skip' }).click()
   await newThread(page)
   // The first chat goes on where the setup was left.
   await page.locator('.greeting').getByRole('button', { name: 'Install' }).waitFor(); snap('chat-without-a-model')

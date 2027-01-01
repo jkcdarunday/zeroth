@@ -88,7 +88,7 @@ export function Voice({ draft, set, onPage }: PageProps & { onPage(p: 'shortcuts
       <Section title="Speaking a message">
         <Row label="Shortcut for speaking" note={`${SHORTCUTS.dictate[0]}; change it with the other shortcuts`}><Button type="button" onClick={() => onPage('shortcuts')}>{combosOf('dictate', draft.shortcuts)[0] ?? 'None'}</Button></Row>
         <Row label="Show the words while I speak" note="Asks the server again every few seconds"><Switch on={v.live} onChange={(live) => put({ live })} /></Row>
-        <Row label="Turn other programs down" note="While you speak. On Linux only."><Switch on={v.lower} onChange={(lower) => put({ lower })} /></Row>
+        <Row label="Turn other programs down" note="While you speak. On a Mac everything, and only while you dictate."><Switch on={v.lower} onChange={(lower) => put({ lower })} /></Row>
       </Section>
       <Section title="Recent recordings" note="The last 20, on this computer only" actions={<Switch label="Keep recordings" on={v.keep} onChange={(keep) => { put({ keep }); if (!keep) void api.voiceForget('all') }} />}><Recordings key={String(v.keep)} on={v.keep} /></Section>
       <Section><Row label="Dictionary" note="Names and terms that the speech server should recognise"><Button type="button" onClick={() => setWords(true)}>Manage</Button></Row></Section>

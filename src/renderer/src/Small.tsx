@@ -100,8 +100,9 @@ export function QuickChat() {
     if ((e.type === 'message' || e.type === 'status') && e.threadId === following.current) void api.getThread(e.threadId).then((r) => { const last = r.thread.messages.findLast((m) => m.role === 'assistant' && m.text.trim()); setSaid(last?.text ?? '') }, () => setFollow(undefined))
   }), [])
   const dictate = async () => {
-    if (!take) { try { setTake(await record(state!.settings.voice.microphone)) } catch (e) { setError((e as Error).message) } return }
+    if (!take) { try { setTake(await record(state!.settings.voice.microphone)); if (state!.settings.voice.lower) void api.hush(true).catch(() => {}) } catch (e) { setError((e as Error).message) } return }
     setTake(undefined)
+    void api.hush(false).catch(() => {})
     try { const wav = await take.finish(); if (wav) { const words = await api.transcribe(wav); setText((t) => `${t}${t && !t.endsWith(' ') ? ' ' : ''}${words}`) } } catch (e) { setError((e as Error).message) }
     input.current?.focus()
   }

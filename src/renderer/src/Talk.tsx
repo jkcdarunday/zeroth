@@ -68,7 +68,7 @@ export function Talk({ threadId, threads, statuses, approvals, settings, onThrea
   }
   useEffect(() => {
     const { signal } = (stop.current = new AbortController()), { voice } = now.current.settings
-    if (voice.lower) void api.hush(true).catch(() => {})
+    if (voice.lower) void api.hush(true, true).catch(() => {})
     void (async () => {
       let words: string | undefined
       while (!signal.aborted) {

@@ -3,10 +3,52 @@
 #define UNICODE
 #define _WIN32_WINNT 0x0A00
 #include <windows.h>
+#define COBJMACROS
+#define INITGUID
+#include <initguid.h>
+#include <mmdeviceapi.h>
+#include <audiopolicy.h>
 #include <dwmapi.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+/** What was turned down, and how loud it was. */
+static struct { ISimpleAudioVolume *of; float was; } quiet[64];
+static int quieter;
+static void loud(void) {
+  for (int i = 0; i < quieter; i++) { ISimpleAudioVolume_SetMasterVolume(quiet[i].of, quiet[i].was, NULL); ISimpleAudioVolume_Release(quiet[i].of); }
+  quieter = 0;
+}
+/** Turns down every program that plays something, apart from these. */
+static const char *hush(const long *own, int n) {
+  IMMDeviceEnumerator *all = NULL; IMMDevice *speaker = NULL; IAudioSessionManager2 *manager = NULL; IAudioSessionEnumerator *list = NULL;
+  int count = 0;
+  loud();
+  CoInitializeEx(NULL, COINIT_MULTITHREADED);
+  if (SUCCEEDED(CoCreateInstance(&CLSID_MMDeviceEnumerator, NULL, CLSCTX_ALL, &IID_IMMDeviceEnumerator, (void **)&all))
+      && SUCCEEDED(IMMDeviceEnumerator_GetDefaultAudioEndpoint(all, eRender, eMultimedia, &speaker))
+      && SUCCEEDED(IMMDevice_Activate(speaker, &IID_IAudioSessionManager2, CLSCTX_ALL, NULL, (void **)&manager))
+      && SUCCEEDED(IAudioSessionManager2_GetSessionEnumerator(manager, &list))) IAudioSessionEnumerator_GetCount(list, &count);
+  for (int i = 0; i < count && quieter < 64; i++) {
+    IAudioSessionControl *one = NULL; IAudioSessionControl2 *more = NULL; ISimpleAudioVolume *volume = NULL;
+    DWORD pid = 0; BOOL ours = FALSE; float now;
+    if (FAILED(IAudioSessionEnumerator_GetSession(list, i, &one))) continue;
+    if (SUCCEEDED(IAudioSessionControl_QueryInterface(one, &IID_IAudioSessionControl2, (void **)&more))) { IAudioSessionControl2_GetProcessId(more, &pid); IAudioSessionControl2_Release(more); }
+    for (int k = 0; k < n; k++) if ((DWORD)own[k] == pid) ours = TRUE;
+    if (!ours && SUCCEEDED(IAudioSessionControl_QueryInterface(one, &IID_ISimpleAudioVolume, (void **)&volume))) {
+      if (SUCCEEDED(ISimpleAudioVolume_GetMasterVolume(volume, &now)) && SUCCEEDED(ISimpleAudioVolume_SetMasterVolume(volume, now / 4, NULL))) { quiet[quieter].of = volume; quiet[quieter++].was = now; }
+      else ISimpleAudioVolume_Release(volume);
+    }
+    IAudioSessionControl_Release(one);
+  }
+  const char *why = list ? NULL : "There is no sound here.";
+  if (list) IAudioSessionEnumerator_Release(list);
+  if (manager) IAudioSessionManager2_Release(manager);
+  if (speaker) IMMDevice_Release(speaker);
+  if (all) IMMDeviceEnumerator_Release(all);
+  return why;
+}
 
 static void print(const wchar_t *s) {
   char out[2048];
@@ -177,6 +219,8 @@ static const char *run(char *line) {
     return why;
   }
   for (char *p; n < 64 && (p = strtok(NULL, " ")); n++) a[n] = strtol(p, &rest, 10);
+  if (!strcmp(word, "hush")) { const char *why = hush(a, n); printf("%d\n", quieter); return why; }
+  if (!strcmp(word, "loud")) { loud(); return NULL; }
   if (!strcmp(word, "list")) { EnumWindows(each, 0); return NULL; }
   if (!strcmp(word, "active")) { printf("%llu\n", (unsigned long long)(ULONG_PTR)GetForegroundWindow()); return NULL; }
   if (!strcmp(word, "move") && n == 2) return SetCursorPos(a[0], a[1]) ? NULL : "The mouse could not be moved.";
@@ -227,5 +271,7 @@ int main(void) {
     if (problem) printf("error %s\n", problem); else puts("ok");
     fflush(stdout);
   }
+  // Nothing stays quiet when Zeroth is gone.
+  loud();
   return 0;
 }

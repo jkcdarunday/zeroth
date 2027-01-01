@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from 'vitest'
 import { FakeModel } from './fake-model'
-import { type App, launch, newThread, send, snap, startDisplay, stopDisplay, waitIdle } from './harness'
+import { type App, launch, newThread, openSettings, send, snap, startDisplay, stopDisplay, waitIdle } from './harness'
 
 let a: App, model: FakeModel
 beforeAll(startDisplay)
@@ -65,4 +65,14 @@ it('keeps both answers, looks things up in a long attachment, and steps through 
   await page.evaluate(async (fs) => { const h = (window as any).zeroth, t = (await h.invoke('getState', [])).value.threads.find((x: any) => !x.empty); await h.invoke('updateThread', [t.id, { findings: fs }]) }, [1, 3].map((n) => ({ id: `f${n}`, ...finding(n, n === 3 ? 'high' : 'low').args })))
   await page.getByText('2 findings').waitFor(); await page.getByRole('button', { name: 'Next finding' }).click(); await page.locator('.finding.now', { hasText: 'Problem 3' }).waitFor(); snap('findings-in-turn')
   await page.getByRole('button', { name: 'Ask to fix all' }).click(); await page.getByText('2 comments will be sent').waitFor()
+})
+
+/** Asks the company Exa for real. */
+it.skipIf(!process.env.LIVE_SEARCH)('searches with Exa once the user chose it', async () => {
+  a = await launch(model.settings()); const { page } = a; page.setDefaultTimeout(5000)
+  await newThread(page); await openSettings(page, 'Configuration')
+  await page.getByRole('combobox', { name: 'Web search' }).selectOption('exa'); await page.getByText('go to the company Exa').waitFor(); snap('search-exa')
+  await page.getByRole('button', { name: 'Back to Zeroth' }).click()
+  model.script = [[{ tool: 'web_search', args: { query: 'capital of Iceland' } }], 'Done.']; await send(page, 'Search'); await waitIdle(page)
+  expect(JSON.stringify(model.requests.at(-1).messages.at(-1))).toMatch(/Reykjav/)
 })

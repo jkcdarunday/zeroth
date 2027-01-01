@@ -158,7 +158,7 @@ export function Review({ git, onOpenThread, thread, running, comments, onComment
       </form>}
       <div className="diff-row">
       {listed && paths.length > 1 && <nav className="diff-files" aria-label="Changed files">{paths.map(({ f, at }) => { const cut = f.path.lastIndexOf('/') + 1; return (
-        <button key={at} title={at} onClick={() => body.current?.querySelector(`[data-file="${CSS.escape(at)}"]`)?.scrollIntoView({ block: 'start' })}><span translate="no">{f.path.slice(cut)}<small>{f.path.slice(0, cut - 1)}</small></span><span className="counts">{f.status === 'added' ? 'new' : f.status === 'deleted' ? 'gone' : <><i className="plus">+{f.adds}</i> <i className="minus">-{f.dels}</i></>}</span></button>) })}</nav>}
+        <button key={at} title={at} onClick={() => body.current?.querySelector(`[data-file="${CSS.escape(at)}"]`)?.scrollIntoView({ block: 'start' })}><span translate="no">{f.path.slice(cut)}{cut > 0 && <small>{f.path.slice(0, cut - 1)}</small>}</span><span className="counts">{f.status === 'added' ? 'new' : f.status === 'deleted' ? 'gone' : f.binary ? 'changed' : <><i className="plus">+{f.adds}</i> <i className="minus">-{f.dels}</i></>}</span></button>) })}</nav>}
       <div className={`changes ${wrap ? '' : 'long'}`} ref={body}>
         {findings.length > 1 && <div className="find findings-bar"><strong>{findings.length} findings</strong><small>{step >= 0 && `${Math.min(step, findings.length - 1) + 1} of ${findings.length}`}</small>
           <button type="button" className="icon" aria-label="Previous finding" title="Previous" onClick={() => toFinding(-1)}><ArrowUp /></button><button type="button" className="icon" aria-label="Next finding" title="Next" onClick={() => toFinding(1)}><ArrowDown /></button>

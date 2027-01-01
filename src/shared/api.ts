@@ -381,7 +381,7 @@ export interface Api {
   voiceRetry(id: string): Promise<string>
   voiceForget(id: string): Promise<void>
   /** Turns other programs down while the user speaks. */
-  hush(quiet: boolean): Promise<void>
+  hush(quiet: boolean, /** Zeroth speaks in between. */ spoken?: boolean): Promise<void>
   browserShot(id: string): Promise<ImageData>
   recordings(id: string): Promise<Recording[]>
   recordingFrame(id: string, recording: string, n: number): Promise<string>

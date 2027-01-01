@@ -156,7 +156,7 @@ it('sets up MCP and a hook, and schedules a task', async () => {
   snap('mcp-settings')
   await page.locator('.settings > nav').getByRole('button', { name: 'Hooks' }).click()
   await button('Add hook').click()
-  await page.getByRole('textbox', { name: 'Command' }).fill(`echo '{"decision":"deny","reason":"frozen"}'`)
+  await page.getByRole('textbox', { name: 'Command', exact: true }).fill(`echo '{"decision":"deny","reason":"frozen"}'`)
   await page.getByRole('textbox', { name: 'Only for tools' }).fill('write_file')
   await button('Save').click()
   await closeSettings(page)

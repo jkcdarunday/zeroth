@@ -231,7 +231,8 @@ async function main() {
       return response === 0
     },
   })
-  const hush = new Hush((pid) => pid === process.pid || app.getAppMetrics().some((m) => m.pid === pid))
+  const hush = new Hush(() => [process.pid, ...app.getAppMetrics().map((m) => m.pid)])
+  process.once('exit', () => hush.end())
   const devices: Parameters<typeof offerDevices>[1] = {
     usable: (contents) => [...browsers.values()].some((b) => b.owns(contents.id) && !b.drives(contents.id)),
     ask: async (message, detail, choices) => {
@@ -449,7 +450,7 @@ async function main() {
       if (pages.size > 50) pages.delete(pages.keys().next().value!)
       return `${PAGE}://${id}/`
     },
-    hush: (quiet) => hush.set(quiet),
+    hush: (quiet, spoken) => hush.set(quiet, spoken),
     showData: async (which, project) => {
       if (which === 'settings' && project) {
         if (!engine.settings.recentWorkspaces.includes(project) && !engine.settings.projects[project]) throw new Error('That project is unknown.')

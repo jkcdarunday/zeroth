@@ -156,7 +156,7 @@ it('shows a changed picture before and after, next to each other and one over th
   expect(await of('wider.png').getByRole('tab').count()).toBe(0)
   await of('same.png').scrollIntoViewIfNeeded(); await page.screenshot({ path: '.artifacts/tour/picture-1.png' })
   await of('same.png').getByRole('tab', { name: 'One over the other' }).click()
-  const over = of('same.png').locator('.over'), b = (await over.boundingBox())!
+  const over = of('same.png').locator('.over'); await over.scrollIntoViewIfNeeded(); const b = (await over.boundingBox())!
   await page.mouse.move(b.x + b.width / 2, b.y + 60); await page.mouse.down(); await page.mouse.move(b.x + b.width * .25, b.y + 60, { steps: 4 }); await page.mouse.up()
   expect(Math.abs(Number(await of('same.png').getByRole('slider').inputValue()) - 25)).toBeLessThan(2)
   await page.screenshot({ path: '.artifacts/tour/picture-2.png' })
