@@ -24,6 +24,7 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 - Notifications: “Never” for finished runs no longer silences requests for approval and questions, which have switches of their own. With a sound chosen here, the system does not play its own on top.
 - Fixed: “Show the context in use” did nothing while the status line showed it, which it does from the start.
 - When the agent asks for permission, `Enter` allows it once and `Esc` denies, as long as you are not writing a message. The buttons show the keys.
+- A message you send while the agent works is read at once. It interrupts the model while it thinks or writes, and a command that is running goes on in the background, as a terminal. Settings, General can make messages wait for the end of the run, as before.
 
 ## 0.0.4 (2026-12-31)
 

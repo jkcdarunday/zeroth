@@ -224,12 +224,13 @@ const shellTool: Tool = {
     const seconds = Math.min(Math.max(optNum(args, 'timeout_seconds') ?? 120, 1), 1800)
     const box = await ctx.box(), inside = level === 'workspace-write' ? box.inside : undefined
     await inside?.start()
-    const r = await exec(sandboxArgv(level, ctx.workspace, command, ctx.folders, box), { cwd: ctx.workspace, env: commandEnv(level, box), signal: ctx.signal, timeoutMs: seconds * 1000 })
-    const status = r.timedOut ? `Timed out after ${seconds}s` : `Exit code ${r.code}`
+    const r = await exec(sandboxArgv(level, ctx.workspace, command, ctx.folders, box), { cwd: ctx.workspace, env: commandEnv(level, box), signal: ctx.signal, timeoutMs: seconds * 1000, leave: ctx.steered })
+    const moved = r.left && ctx.terminals.adopt(ctx.threadId, r.left, r.output, { command, sandboxed: level !== 'none', inside: !!inside })
+    const status = moved ? `Still running. The user wrote something, so it goes on in the background, as terminal ${moved.id}. See how it gets on with terminal_read, or end it with terminal_stop` : r.timedOut ? `Timed out after ${seconds}s` : `Exit code ${r.code}`
     // Said every time: a refused connection otherwise reads as "the server is down", even with exit code 0.
     const net = level === 'workspace-write' ? box.net : undefined, hosts = typeof net === 'object' ? net.hosts.filter((h) => !h.startsWith('!')) : []
     const where = inside ? `; in the container (${inside.image}); ${inside.net ? 'network open' : 'no network'}` : level === 'none' ? (box.inside ? '; on the user\'s computer, outside the container' : '') : onlyWrites() ? `; sandboxed: ${level === 'read-only' ? 'no writes' : 'writes only in the workspace'}` : `; sandboxed: ${net === 'all' ? 'network open' : net ? `web only${hosts.length ? `; allowed so far: ${hosts.slice(0, 20).join(', ')}` : ''}; the user is asked about other hosts or they are refused; no localhost` : 'no network or localhost'}, ${level === 'read-only' ? 'no writes' : 'other processes hidden'}`
-    return { text: `${clip(r.output) || '(no output)'}\n[${status}${where}]`, isError: r.timedOut || r.code !== 0 }
+    return { text: `${clip(r.output) || '(no output)'}\n[${status}${where}]`, isError: !moved && (r.timedOut || r.code !== 0) }
   },
 }
 

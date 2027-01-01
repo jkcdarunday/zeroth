@@ -124,6 +124,8 @@ export interface SendOptions { queue?: boolean; files?: TextFile[]; /** Nobody i
 interface Run {
   abort: AbortController
   queue: Message[]
+  /** Fires when the user writes: whatever keeps the agent from reading it ends, but no command does. New after each reading. */
+  steer: AbortController
   step: number
   done: Promise<void>
   unattended?: boolean
@@ -890,6 +892,7 @@ export class Engine {
       // Shown as waiting, since the step under way can take minutes.
       this.patch(t, { ...left, ...(!m.synthetic && { coming: [...(t.coming ?? []), { id, text: m.text, images: m.images, files: opts.files }] }) })
       if (!opts.unattended) run.unattended = false
+      if (!m.synthetic) run.steer.abort()
     } else {
       if (left) this.patch(t, left)
       // What it noted about tools may be about faults that are gone. Said with the new message, so what the server has read stays good.
@@ -904,6 +907,7 @@ export class Engine {
   /** Puts what was written meanwhile into the thread. Says whether the user wrote any of it. */
   private takeIn(t: Thread, run: Run): boolean {
     const all = run.queue.splice(0)
+    if (run.steer.signal.aborted) run.steer = new AbortController()
     if (t.coming) this.patch(t, { coming: undefined })
     for (const { id: _, createdAt: __, ...m } of all) this.append(t, m)
     return all.some((m) => !m.synthetic)
@@ -1187,7 +1191,7 @@ export class Engine {
   }
 
   private startRun(t: Thread, body: (run: Run) => Promise<void>, unattended?: boolean): Run {
-    const run: Run = { abort: new AbortController(), queue: [], step: 0, done: Promise.resolve(), unattended, hookContinues: 0, circles: new Circles() }
+    const run: Run = { abort: new AbortController(), queue: [], steer: new AbortController(), step: 0, done: Promise.resolve(), unattended, hookContinues: 0, circles: new Circles() }
     this.runs.set(t.id, run)
     let failed = false
     const since = Date.now()
@@ -1257,6 +1261,7 @@ export class Engine {
       await this.compact(t, run, false)
 
       const began = Date.now(), { message, finish } = await this.persist(t, run)
+      if (finish === 'steered') { this.worked(t, began); continue }
       if (message.toolCalls?.length) {
         emptyReplies = 0
         const images: ImageData[] = []
@@ -1266,7 +1271,7 @@ export class Engine {
         if (early) await Promise.allSettled(early)
         for (const [i, call] of message.toolCalls.entries()) {
           run.abort.signal.throwIfAborted()
-          const result = early ? await early[i]! : await this.runTool(t, run, call)
+          const result: ToolResult = early ? await early[i]! : run.steer.signal.aborted ? { text: 'Not done, because the user wrote something first. Read it, and make this call again if it still fits.' } : await this.runTool(t, run, call)
           this.append(t, { role: 'tool', toolCallId: call.id, toolName: call.name, text: result.text, isError: result.isError, review: result.review, decisions: result.decisions, app: result.app, lines: result.lines })
           images.push(...(result.images ?? []))
         }
@@ -1343,7 +1348,7 @@ export class Engine {
         if (signal.aborted || wait === undefined || !FLEETING.test(`${why} ${((e as Error).cause as Error | undefined)?.message ?? ''}`)) throw e
         // The half of an answer would only confuse the next attempt.
         if (t.messages.length > before) { t.messages.splice(before); this.emit({ type: 'truncated', threadId: t.id, length: before }) }
-        for (let s = wait; s > 0; s--) {
+        for (let s = wait; s > 0 && !run.steer.signal.aborted; s--) {
           this.status(t, 'queued', `The model server did not answer. Trying again in ${s} s`)
           await new Promise<void>((yes, no) => { const timer = setTimeout(yes, 1000); signal.addEventListener('abort', () => { clearTimeout(timer); no(signal.reason) }, { once: true }) })
         }
@@ -1444,16 +1449,18 @@ export class Engine {
     const ref = this.modelFor(t)
     if (!ref) throw new Error('Pick a model first.')
     const { config, api } = this.provider(ref)
-    const signal = run.abort.signal
+    // A message of the user is read at once, not after minutes of thinking. Summaries are finished first.
+    const steer = transient ? undefined : run.steer.signal, signal = steer ? AbortSignal.any([run.abort.signal, steer]) : run.abort.signal, steered = () => !!steer?.aborted && !run.abort.signal.aborted
     const system = await this.systemPrompt(t)
     const tools = this.toolsFor(t), known = new Set([...tools, ...this.allTools(t)].map((x) => x.name))
     const contextWindow = await this.contextWindow(t)
-    const release = await acquireSlot(api.queueKey ?? config.id, signal, () => this.status(t, 'queued', 'Waiting for the model server'), api.concurrency)
+    const release = await acquireSlot(api.queueKey ?? config.id, signal, () => this.status(t, 'queued', 'Waiting for the model server'), api.concurrency).catch((e) => { if (!steered()) throw e })
+    if (!release) return { message: { id: 'steered', role: 'assistant', text: '', createdAt: Date.now() }, finish: 'steered' }
     const enough = new AbortController()
     let message: Message | undefined
     let thinking = 0
     const thought = () => { if (thinking && message) message.thought = (message.thought ?? 0) + Date.now() - thinking; thinking = 0 }
-    let finish = 'stop', counted = (_: Record<string, number>) => {}
+    let finish = 'stop', whole = false, counted = (_: Record<string, number>) => {}
     try {
       this.status(t, transient ? 'compacting' : 'thinking')
       const info = await this.modelInfo(ref).catch(() => undefined)
@@ -1494,7 +1501,7 @@ export class Engine {
         if (e.type === 'text') message.text += e.delta
         else if (e.type === 'reasoning') message.reasoning = (message.reasoning ?? '') + e.delta
         else if (e.type === 'tool_call') (message.toolCalls ??= []).push(unwrap(e.call, (n) => known.has(n)))
-        else if (e.type === 'finish') finish = e.reason
+        else if (e.type === 'finish') { finish = e.reason; whole = true }
         else if (e.type === 'usage') {
           this.deps.onUsage?.(e.promptTokens, e.outputTokens)
           counted({ 'tokens.prompt': e.promptTokens, 'tokens.output': e.outputTokens })
@@ -1516,6 +1523,7 @@ export class Engine {
           }
         }
       }
+      if (steered() && !whole) { message.toolCalls = undefined; return { message, finish: 'steered' } }
       if (finish === 'circles') message.toolCalls = undefined
       else if (!message.toolCalls?.length) {
         const found = extractTextToolCalls(message.text, known)
@@ -1525,6 +1533,10 @@ export class Engine {
         }
       }
       return { message, finish }
+    } catch (e) {
+      if (!steered()) throw e
+      if (message) message.toolCalls = undefined
+      return { message: message ?? { id: 'steered', role: 'assistant', text: '', createdAt: Date.now() }, finish: 'steered' }
     } finally {
       enough.abort()
       release()
@@ -1533,9 +1545,9 @@ export class Engine {
       if (message && !transient) {
         // An aborted request can leave nothing behind; an empty assistant turn would confuse the model.
         const empty = !message.text && !message.reasoning && !message.toolCalls?.length
-        if (empty && signal.aborted) t.messages.splice(t.messages.indexOf(message), 1)
+        if (empty && signal.aborted) { t.messages.splice(t.messages.indexOf(message)); this.emit({ type: 'truncated', threadId: t.id, length: t.messages.length }) }
+        else this.emit({ type: 'message', threadId: t.id, message: { ...message } })
         this.save(t)
-        this.emit({ type: 'message', threadId: t.id, message: { ...message } })
       }
     }
   }
@@ -1558,6 +1570,7 @@ export class Engine {
       inside: this.modeOf(t) !== 'read-only' && !!this.containerOf(t),
       box: () => this.box(t, ctx.approve, run),
       signal,
+      steered: run.steer.signal,
       approve: async (title, detail, remember) => {
         const top = this.topOf(t), given = () => { if (remember?.grant) (run.grants ??= []).push(remember.grant) }
         if (preApproved) return given()
@@ -1612,15 +1625,17 @@ export class Engine {
         const role = roles.find((x) => x.name === name)
         if (!role) throw new Error(`There is no role "${name}". Use one of: ${roles.map((x) => x.name).join(', ')}.`)
         const { child, report } = await this.startChild(t, run, role, o.task, { name: o.name || o.task.replace(/\s+/g, ' ').slice(0, 60), callId: call.id, again })
-        const id = child.id.slice(0, 8)
-        if (o.background) {
+        const id = child.id.slice(0, 8), steered = run.steer.signal
+        const wrote = new Promise<undefined>((r) => { if (steered.aborted) r(undefined); else steered.addEventListener('abort', () => r(undefined), { once: true }) })
+        const done = o.background ? undefined : await Promise.race([report, wrote])
+        if (!done) {
           void report.then(({ text, stopped }) => {
             if (stopped || !this.threads.has(t.id) || t.archived) return
             this.submit(t, { role: 'user', synthetic: 'subagent', text: `[Report of the background subagent ${id}, "${child.title}":]\n\n${clip(text)}` }, { unattended: run.unattended })
           }).catch((e: Error) => this.emit({ type: 'error', threadId: t.id, message: e.message }))
-          return { text: `Subagent ${id} is working in the background. Its report will arrive as a message, also after you have finished your turn. Do not wait or poll for it.` }
+          return { text: `${o.background ? '' : 'The user wrote something. '}Subagent ${id} is working in the background. Its report will arrive as a message, also after you have finished your turn. Do not wait or poll for it.` }
         }
-        const { text, failed } = await report
+        const { text, failed } = done
         signal.throwIfAborted()
         return { text: `${clip(text)}\n\n[Subagent ${id}]`, isError: failed }
       },

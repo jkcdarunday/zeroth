@@ -288,6 +288,38 @@ it('shows what waits for the end of a step, takes it back, and reads it at once 
   expect(said().slice(-4)).toEqual(['long', '', 'hello?', 'here'])
 })
 
+it('reads a message at once: cuts the model off, and lets a command go on in the background', async () => {
+  const said = (t: { messages: Message[] }) => t.messages.map((m) => m.text || m.reasoning || '')
+  // It would think for ever.
+  const endless = async function* (): AsyncIterable<StreamEvent> { yield { type: 'reasoning', delta: 'Hmm' }; await new Promise((_, no) => setTimeout(() => no(new Error('cut')), 300)) }
+  script = [endless(), 'Blue, then.']
+  const { t, done } = await run('Paint it red')
+  await next((e) => e.type === 'delta')
+  await engine.send(t.id, 'No, blue')
+  await done
+  expect(said(t)).toEqual(['Paint it red', 'Hmm', 'No, blue', 'Blue, then.'])
+
+  script = [[{ tool: 'shell', args: { command: 'echo begun; sleep 2.5; echo finished' } }, { tool: 'shell', args: { command: 'touch never' } }], 'Reading you.']
+  const again = idle(); await engine.send(t.id, 'build')
+  await next((e) => e.type === 'status' && e.status === 'tool')
+  const since = Date.now(); await engine.send(t.id, 'how far?'); await again
+  expect(Date.now() - since).toBeLessThan(2200)
+  const [moved, skipped] = t.messages.filter((m) => m.role === 'tool').slice(-2)
+  expect(moved!.text).toMatch(/begun[^]*Still running.*terminal \w{8}/); expect(moved!.isError).toBeFalsy()
+  expect(skipped!.text).toContain('Not done'); expect(said(t).slice(-2)).toEqual(['how far?', 'Reading you.'])
+  const id = /terminal (\w{8})/.exec(moved!.text)![1]!
+  script = [[{ tool: 'terminal_read', args: { id, wait_seconds: 5 } }], [{ tool: 'terminal_read', args: { id } }], 'ok']
+  const last = idle(); await new Promise((r) => setTimeout(r, 1800)); await engine.send(t.id, 'and now?'); await last
+  expect(t.messages.findLast((m) => m.role === 'tool')!.text).toMatch(/begun\s+finished[^]*exit/i)
+  expect(await readdir(workspace)).not.toContain('never')
+
+  // What is nearly done is waited for.
+  script = [[{ tool: 'shell', args: { command: 'sleep 0.3; echo there' } }], 'ok']
+  const end = idle(); await engine.send(t.id, 'quick')
+  await next((e) => e.type === 'status' && e.status === 'tool'); await engine.send(t.id, 'hm'); await end
+  expect(t.messages.findLast((m) => m.role === 'tool')!.text).toMatch(/there[^]*Exit code 0/)
+}, 15000)
+
 it('remembers a command rule, honours deny rules, and passes on the reason for a denial', async () => {
   const cmd = (command: string) => [{ tool: 'shell', args: { command, unsandboxed: true } }]
   script = [cmd('echo hi there'), cmd('echo hi again'), cmd('echo hi; id'), cmd('git push'), 'ok']

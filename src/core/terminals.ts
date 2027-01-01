@@ -5,9 +5,9 @@ import type { EngineEvent, TerminalInfo } from '../shared/types'
 import { userShell } from './windows'
 import type { Box } from './access'
 import { endJob } from './containers'
-import { type SandboxLevel, commandEnv, killTree, sandboxArgv, sandboxEnv } from './tools/sandbox'
+import { type Left, type SandboxLevel, commandEnv, killTree, sandboxArgv, sandboxEnv } from './tools/sandbox'
 
-interface Entry { info: TerminalInfo; pty?: IPty; argv: [string, string[]]; buffer: string; pendingOut: string; /** Characters sent to the UI so far. */ sent: number; timer?: ReturnType<typeof setTimeout>; watchers: Set<() => void>; exited: Promise<number> }
+interface Entry { info: TerminalInfo; pty?: Pick<IPty, 'pid' | 'write' | 'resize'>; argv: [string, string[]]; buffer: string; pendingOut: string; /** Characters sent to the UI so far. */ sent: number; timer?: ReturnType<typeof setTimeout>; watchers: Set<() => void>; exited: Promise<number> }
 const MAX_BUFFER = 400_000
 
 /** Terminals of all threads. The agent's long-running commands are terminals too, so the user can watch and stop them. */
@@ -30,16 +30,34 @@ export class Terminals {
     this.all.set(info.id, entry)
     pty.onData((d) => this.output(entry, d))
     pty.onExit(({ exitCode }) => {
-      entry.pty = undefined
-      info.exitCode = exitCode
-      this.output(entry, `\r\n[ended with exit code ${exitCode}]\r\n`)
+      this.ended(entry, exitCode)
       done(exitCode)
-      this.changed(threadId)
     })
     this.changed(threadId)
     return { info, exited: entry.exited }
   }
 
+  /** Takes over a command that the agent no longer waits for, with what it has said so far. */
+  adopt(threadId: string, left: Left, said: string, opts: { command: string; sandboxed: boolean; inside?: boolean }): TerminalInfo {
+    const info: TerminalInfo = { id: randomUUID().slice(0, 8), threadId, name: opts.command.slice(0, 30), command: opts.command, agent: true, sandboxed: opts.sandboxed, ...(opts.inside && { inside: true }) }
+    const pty = { pid: left.pid!, write: () => { throw new Error('This command takes no input.') }, resize: () => {} }
+    const entry: Entry = { info, pty, argv: left.argv, buffer: '', pendingOut: '', sent: 0, watchers: new Set(), exited: left.exited }
+    this.all.set(info.id, entry)
+    // It writes into a pipe, where lines end without going back to the left.
+    const show = (text: string) => this.output(entry, text.replace(/\r?\n/g, '\r\n'))
+    if (said) show(said)
+    left.onOutput(show)
+    void left.exited.then((code) => this.ended(entry, code))
+    this.changed(threadId)
+    return info
+  }
+
+  private ended(e: Entry, code: number) {
+    e.pty = undefined
+    e.info.exitCode = code
+    this.output(e, `\r\n[ended with exit code ${code}]\r\n`)
+    this.changed(e.info.threadId)
+  }
   private output(e: Entry, data: string) {
     e.buffer += data
     if (e.buffer.length > MAX_BUFFER * 1.25) e.buffer = e.buffer.slice(-MAX_BUFFER)

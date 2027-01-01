@@ -95,7 +95,7 @@ const terminalRead: Tool = {
       return { text: all.map((t) => `${t.id} "${t.name}"${stateOf(ctx, t.id)}${t.agent ? '' : ', opened by the user'}`).join('\n') || 'No terminals are open.' }
     }
     const wait = Math.min(Math.max(optNum(args, 'wait_seconds') ?? 0, 0), 600)
-    const text = await ctx.terminals.read(id, ctx.threadId, { waitMs: wait * 1000, signal: ctx.signal })
+    const text = await ctx.terminals.read(id, ctx.threadId, { waitMs: wait * 1000, signal: AbortSignal.any([ctx.signal, ctx.steered]) })
     return { text: `Terminal ${id}${stateOf(ctx, id)}\n${text.length > 12_000 ? `[...]\n${text.slice(-12_000)}` : text || '(no output)'}` }
   },
 }

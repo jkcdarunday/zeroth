@@ -20,6 +20,8 @@ export interface ToolContext {
   folders: string[]
   mode: ApprovalMode
   signal: AbortSignal
+  /** The user wrote something, which should be read soon: stop waiting, without ending what runs. */
+  steered: AbortSignal
   /** Asks the user. Rejects with ToolDenied when refused. Always passes in full mode. */
   approve(title: string, detail: string, remember?: Remember): Promise<void>
   /** What the user's command rules say about running this outside the sandbox. */

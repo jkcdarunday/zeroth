@@ -192,11 +192,15 @@ function container(level: SandboxLevel, workspace: string, command: string, fold
   return [program, ['run', '--rm', '-i', '--init', '--cap-drop=ALL', '--security-opt', 'no-new-privileges', '--network', level === 'workspace-write' && box.net === 'all' ? 'bridge' : 'none', ...user, ...mounts, ...git, ...covers, '-w', workspace, ...Object.keys(box.vars ?? {}).flatMap((k) => ['-e', k]), box.container!, 'sh', '-c', command]]
 }
 
-export interface ExecResult { output: string; code: number | null; timedOut: boolean }
+/** A command that nobody waits for any more. Whoever takes it gets its further output, and has to stop it. */
+export interface Left { pid?: number; argv: [string, string[]]; onOutput(take: (text: string) => void): void; exited: Promise<number> }
+export interface ExecResult { output: string; code: number | null; timedOut: boolean; left?: Left }
+/** What is nearly done is still waited for when the user writes. */
+const NEARLY = 1000
 
 export function exec(
   argv: [string, string[]],
-  opts: { cwd: string; signal: AbortSignal; timeoutMs: number; maxBytes?: number; env?: NodeJS.ProcessEnv },
+  opts: { cwd: string; signal: AbortSignal; timeoutMs: number; maxBytes?: number; env?: NodeJS.ProcessEnv; /** Ends the waiting, but not the command. */ leave?: AbortSignal },
 ): Promise<ExecResult> {
   return new Promise((resolve, reject) => {
     // Own process group, so stopping also kills grandchildren.
@@ -204,16 +208,26 @@ export function exec(
     const max = opts.maxBytes ?? 200_000
     let output = ''
     let timedOut = false
-    const onData = (d: Buffer) => {
-      output += d.toString()
+    const onData = (text: string) => {
+      output += text
       if (output.length > 2 * max) output = output.slice(0, max / 2) + '\n[...]\n' + output.slice(-max / 2)
     }
-    child.stdout.on('data', onData)
-    child.stderr.on('data', onData)
+    let take = (text: string) => onData(text)
+    const hear = (d: Buffer) => take(d.toString())
+    child.stdout.on('data', hear)
+    child.stderr.on('data', hear)
     const kill = () => { killTree(child.pid); endJob(argv) }
     const timer = setTimeout(() => { timedOut = true; kill() }, opts.timeoutMs)
     opts.signal.addEventListener('abort', kill, { once: true })
-    const cleanup = () => { clearTimeout(timer); opts.signal.removeEventListener('abort', kill) }
+    let soon: ReturnType<typeof setTimeout> | undefined
+    const leave = () => { soon = setTimeout(() => {
+      if (opts.signal.aborted || timedOut) return
+      cleanup()
+      resolve({ output, code: null, timedOut: false, left: { pid: child.pid, argv, onOutput: (f) => { take = f }, exited: new Promise((done) => child.on('close', (code) => done(code ?? 1))) } })
+    }, NEARLY) }
+    const cleanup = () => { clearTimeout(timer); clearTimeout(soon); opts.signal.removeEventListener('abort', kill); opts.leave?.removeEventListener('abort', leave) }
+    if (opts.leave?.aborted) leave()
+    else opts.leave?.addEventListener('abort', leave, { once: true })
     child.on('error', (e) => { cleanup(); reject(e) })
     child.on('close', (code) => { cleanup(); resolve({ output, code, timedOut }) })
     if (opts.signal.aborted) kill()
