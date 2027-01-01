@@ -13,7 +13,7 @@ writeFileSync(path.join(work, 'src/kestrel.ts'), 'export const speed = 80\n')
 const git = (...a: string[]) => execFileSync('git', ['-c', 'user.email=t@example.com', '-c', 'user.name=T', ...a], { cwd: work }).toString()
 git('init', '-q', '-b', 'main'); git('add', '-A'); git('commit', '-qm', 'x')
 const model = new FakeModel(); await model.start()
-writeFileSync(path.join(data, 'settings.json'), JSON.stringify({ ...model.settings(), computerUse: true, trustNew: true, welcomed: true, recentWorkspaces: [work] }))
+writeFileSync(path.join(data, 'settings.json'), JSON.stringify({ ...model.settings(), computerUse: true, selectKey: 'Ctrl+Shift+Y', trustNew: true, welcomed: true, recentWorkspaces: [work] }))
 const port = await new Promise<number>((ok) => { const s = createServer().listen(0, '127.0.0.1', () => { const { port } = s.address() as { port: number }; s.close(() => ok(port)) }) })
 // The keychain of the person signed in stays out of it: every build is signed anew here, so macOS would ask them each time.
 // Through "open", so that it appears on the screen of the person signed in, and asks for permissions under its own name.
@@ -69,6 +69,17 @@ try {
       'Desktop done.']
     await say('desktop'); await allowAll('Desktop done.')
     need(readFileSync(note, 'utf8') === 'Kestrel "ü€😀"\nline two' && /belongs to the desktop/.test(last()), `${JSON.stringify(readFileSync(note, 'utf8'))} | ${got} | ${last()}`)
+  })
+  // Keys of the agent go to one program only, so somebody has to press Cmd+Shift+Y when asked. A file named "press" in the folder says that somebody is there.
+  if (existsSync(path.join(root, 'press'))) await step('asks about text selected in another program', async () => {
+    model.script = [[{ tool: 'screen_type', args: { key: 'cmd+a' } }], 'Selected done.']
+    await say('select'); await allowAll('Selected done.')
+    console.log('Press Cmd+Shift+Y now')
+    const quick = async () => page.context().pages().find((p) => p.url().endsWith('#quick'))
+    for (let i = 0; i < 20 && !(await quick()); i++) await wait(500)
+    const q = (await quick())!; need(q, 'the quick chat did not open'); await q.locator('.picked-text, .error').first().waitFor()
+    const shown = await q.locator('body').innerText(); await q.screenshot({ path: path.join(out, 'selected.png') })
+    need(shown.includes('Kestrel'), shown)
   })
   await step('uses a program behind another', async () => {
     const note = path.join(work, 'behind.txt'), id = () => /0x[0-9a-f]+(?=\] TextEdit: behind)/.exec(last())?.[0] ?? '0x0', front = () => execFileSync('sh', ['-c', 'lsappinfo info -only name $(lsappinfo front)']).toString()

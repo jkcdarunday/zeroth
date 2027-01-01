@@ -23,7 +23,7 @@ const model = new FakeModel(); await model.start()
 const site = createServer((_, res) => res.end('<title>Fixture</title><h1>Kestrel page</h1><button onclick="this.textContent=\'Clicked\'">Press</button>'))
 await new Promise<void>((r) => site.listen(0, '127.0.0.1', r))
 const url = `http://127.0.0.1:${(site.address() as { port: number }).port}/`
-writeFileSync(path.join(C, 'data/settings.json'), JSON.stringify({ ...model.settings(), computerUse: true, trustNew: true, welcomed: true, recentWorkspaces: [win('work\\app')] }))
+writeFileSync(path.join(C, 'data/settings.json'), JSON.stringify({ ...model.settings(), computerUse: true, selectKey: 'Ctrl+Shift+Y', trustNew: true, welcomed: true, recentWorkspaces: [win('work\\app')] }))
 const port = await new Promise<number>((ok) => { const s = createServer().listen(0, '127.0.0.1', () => { const { port } = s.address() as { port: number }; s.close(() => ok(port)) }) })
 const notepads = () => (real ? execFileSync('tasklist', ['/fi', 'imagename eq notepad.exe', '/fo', 'csv', '/nh']).toString().split('\n').flatMap((l) => Number(l.split('","')[1]) || []) : [])
 const before = notepads(), opened: number[] = []
@@ -122,6 +122,17 @@ try {
     const text = readFileSync(note, 'utf8').replace(/^\uFEFF/, '')
     need(text === 'Kestrel "ü€😀"\r\nline two', `${JSON.stringify(text)} | ${list} | ${near} | ${refused} | ${last().slice(-300)}`)
     need(/is a terminal/.test(refused), refused); need(last().includes('belongs to the desktop'), last().slice(-300))
+  })
+  if (real) await step('asks about text selected in another program', async () => {
+    let list = ''
+    const said = () => { const c = model.requests.at(-1).messages.findLast((m: any) => m.role === 'tool').content; return typeof c === 'string' ? c : c.map((x: any) => x.text ?? '').join('') }
+    model.script = [[{ tool: 'screen_view', args: {} }], () => { list = said(); return [{ tool: 'screen_focus', args: { window: list.split('\n').find((l) => /notepad/i.test(l))?.match(/0x[0-9a-f]+/)?.[0] ?? 'none' } }] }, [{ tool: 'screen_type', args: { key: 'ctrl+a' } }], [{ tool: 'screen_type', args: { key: 'ctrl+shift+y' } }], 'Selected done.']
+    await say('select'); await page.getByText('Selected done.').waitFor()
+    const quick = async () => page.context().pages().find((p) => p.url().endsWith('#quick'))
+    for (let i = 0; i < 20 && !(await quick()); i++) await wait(500)
+    const q = (await quick())!; need(q, `the quick chat did not open: ${JSON.stringify(model.requests.at(-1).messages.slice(-6).map((m: any) => m.content)).slice(0, 1200)}`); await q.locator('.picked-text, .error').first().waitFor()
+    const shown = await q.locator('body').innerText(); await q.screenshot({ path: path.join(out, 'selected.png') })
+    need(shown.includes('Kestrel'), shown)
   })
   if (real) await step('holds commands back from writing outside, without asking', async () => {
     const outside = path.join(C, 'outside.txt'), got: string[] = []

@@ -40,8 +40,8 @@ it('starts an Ollama of the user when told so in the settings', async () => {
   const { page } = a
   await page.getByRole('button', { name: 'Settings', exact: true }).click(); await page.getByRole('button', { name: 'Model providers' }).click()
   const open = page.getByRole('button', { name: /My Ollama/ }).first(); if (await open.isVisible()) await open.click()
-  await page.getByLabel('Address').first().waitFor(); await page.getByLabel('Server', { exact: true }).selectOption('start')
-  await page.getByLabel('Variables').waitFor(); expect(await page.getByLabel('Address').count()).toBe(0)
+  await page.getByRole('dialog', { name: 'My Ollama' }).getByLabel('Address').first().waitFor(); await page.getByLabel('Server', { exact: true }).selectOption('start')
+  await page.getByLabel('Variables').waitFor(); expect(await page.getByRole('dialog', { name: 'My Ollama' }).getByLabel('Address').count()).toBe(0)
   await page.getByLabel('Program').fill('/nowhere/ollama'); await page.getByLabel('Program').press('Enter')
   await page.getByText('/nowhere/ollama does not exist.').first().waitFor({ timeout: 10_000 })
   await page.screenshot({ path: '.artifacts/tour/manager-6.png' })
