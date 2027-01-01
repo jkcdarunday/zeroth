@@ -76,17 +76,19 @@ try {
     let front1 = ''
     model.script = [
       [{ tool: 'screen_open', args: { program: 'TextEdit', file: 'behind.txt' } }],
-      () => { execFileSync('open', ['-a', 'Finder', work]); execFileSync('sleep', ['3']); return [{ tool: 'screen_view', args: { window: id() } }] },
+      () => { execFileSync('open', ['-a', 'Calculator']); execFileSync('sleep', ['3']); return [{ tool: 'screen_view', args: { window: id() } }] },
       [{ tool: 'screen_click', args: { x: 200, y: 200 } }],
       [{ tool: 'screen_type', args: { text: 'Behind ü\nline two', key: 'cmd+s' } }],
       () => { front1 = front(); return [{ tool: 'screen_view', args: { window: id() } }] },
       'Behind done.']
     await say('behind'); await allowAll('Behind done.')
-    need(readFileSync(note, 'utf8') === 'Behind ü\nline two' && /Finder/.test(front1), `${JSON.stringify(readFileSync(note, 'utf8'))} | ${front1} | ${last()}`)
+    need(readFileSync(note, 'utf8') === 'Behind ü\nline two' && /Calculator/.test(front1), `${JSON.stringify(readFileSync(note, 'utf8'))} | ${front1} | ${last()}`)
   })
   await step('makes a project by its name, and deletes it into the trash', () => projectStep(page, (n) => page.screenshot({ path: path.join(out, `${n}.png`) })))
 } finally {
   await page!?.screenshot({ path: path.join(out, 'end.png') }).catch(() => {})
+  // It opened these itself.
+  for (const p of ['Calculator', 'TextEdit']) { try { execFileSync('pkill', ['-x', p]) } catch {} }
   try { execFileSync('pkill', ['-f', `${bundle}/Contents`.replace(/[.]/g, '[.]')]) } catch {}
   model.stop()
 }
