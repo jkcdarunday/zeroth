@@ -44,7 +44,7 @@ export const DEFAULTS: Settings = {
   goalJudge: true,
   privateFiles: ['.env', '.env.*', '!.env.example', '!.env.sample', '*.pem', '*.key', 'id_rsa*', 'id_ed25519*'],
   sshHosts: [],
-  remoteControl: { on: false, address: '127.0.0.1', port: 47800, https: false, cert: '', key: '', may: [] },
+  remoteControl: { on: false, anywhere: false, address: '127.0.0.1', port: 47800, https: false, cert: '', key: '', may: [] },
   channels: [],
   devices: [],
   notify: 'unfocused',

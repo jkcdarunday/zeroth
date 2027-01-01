@@ -687,7 +687,7 @@ export interface Settings {
   privateFiles: string[]
   /** Computers reached over SSH. Projects there are written ssh://name/folder. */
   sshHosts: string[]
-  remoteControl: { on: boolean; address: string; port: number; https: boolean; /** Files of a certificate from elsewhere. */ cert: string; key: string; /** What devices may do beyond talking to the agent. */ may: DeviceRight[] }
+  remoteControl: { on: boolean; /** The Android app finds this computer by its key, through most routers. */ anywhere: boolean; address: string; port: number; https: boolean; /** Files of a certificate from elsewhere. */ cert: string; key: string; /** What devices may do beyond talking to the agent. */ may: DeviceRight[] }
   /** Ways to reach the user away from the computer, and for them to answer. */
   channels: Channel[]
   /** Paired for remote control. */
@@ -697,7 +697,7 @@ export interface Settings {
 }
 
 /** `hash` is that of its secret, which only the device has. */
-export interface Device { id: string; name: string; hash: string; added: number }
+export interface Device { id: string; name: string; hash: string; added: number; /** The key of a phone that comes from anywhere: then it counts only together with that. */ peer?: string }
 
 /** Bytes on this computer. `kinds` add up to `total`. */
 /** Something the user said, kept for a while. */

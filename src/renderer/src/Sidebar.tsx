@@ -141,6 +141,8 @@ export function Sidebar({ threads: all, second, statuses, approvals, hosts, doin
 /** Phones show notifications only over https, and only when asked by a tap. */
 function NotifyHere({ onError }: { onError(e: unknown): void }) {
   const [on, setOn] = useState(notifies())
+  // The Android app shows this page in a web view, which has no notifications.
+  if (/; wv\)/.test(navigator.userAgent)) return null
   if (!('Notification' in window) || !navigator.serviceWorker) return <small className="hint">Notifications need https, see Settings, Connections on the computer.</small>
   return <Button icon={<Bell />} className="entry" aria-pressed={on} onClick={() => void switchNotifies(!on).then(setOn).catch(onError)}>{on ? 'Notifications are on' : 'Notify on this device'}</Button>
 }

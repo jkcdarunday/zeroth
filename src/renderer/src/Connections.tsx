@@ -16,7 +16,7 @@ export function Connections({ draft, set, saved, hosts }: PageProps & { saved: S
   const [aliases, setAliases] = useState<string[]>([])
   const [name, setName] = useState(''), [adding, setAdding] = useState(false)
   const [info, setInfo] = useState<RemoteInfo>()
-  const [link, setLink] = useState<{ url: string; until: number }>()
+  const [link, setLink] = useState<{ url: string; until: number; app?: string }>()
   const [problem, setProblem] = useState<string>()
   const rc = draft.remoteControl
   const fail = (e: Error) => setProblem(e.message)
@@ -52,9 +52,10 @@ export function Connections({ draft, set, saved, hosts }: PageProps & { saved: S
           <Row label="Encrypted (https)" note="Phones allow the microphone and notifications only then"><Switch on={rc.https} onChange={(https) => set({ remoteControl: { ...rc, https } })} /></Row>
           {rc.https && <Row label="Certificate" note={rc.cert && rc.key ? 'The files of yours are used.' : 'Made by Zeroth, so a browser warns once. Leave empty, or give files from elsewhere, such as those of "tailscale cert".'}><Text label="Certificate file" placeholder="Certificate file" value={rc.cert} onChange={(cert) => set({ remoteControl: { ...rc, cert: cert.trim() } })} /><Text label="Key file" placeholder="Key file" value={rc.key} onChange={(key) => set({ remoteControl: { ...rc, key: key.trim() } })} /></Row>}
           {rc.https && info?.running && info.ownAuthority && <Row label="Without a warning" note={<>Open <code>https://{rc.address}:{rc.port}/zeroth.crt</code> on the device and let it trust that certificate. It can vouch only for private addresses.</>} />}
+          <Row label="Reachable from anywhere" note="For the Android app. It finds this computer by a key instead of an address, through most routers, and the connection is encrypted from end to end. Only paired phones get in."><Switch on={rc.anywhere} onChange={(anywhere) => set({ remoteControl: { ...rc, anywhere } })} /></Row>
           {info?.error && <p className="bad">{info.error}</p>}
           {info?.running && (link
-            ? <div className="pair"><div className="qr" role="img" aria-label="Pairing code" dangerouslySetInnerHTML={{ __html: renderSVG(link.url) }} /><div><p>Scan this with the device, or open the link there. It works once, for five minutes.</p><code>{link.url}</code></div></div>
+            ? <div className="pair"><div className="qr" role="img" aria-label="Pairing code" dangerouslySetInnerHTML={{ __html: renderSVG(link.app ?? link.url) }} /><div><p>Scan this with the device, or open the link there. It works once, for five minutes.</p><code>{link.app ?? link.url}</code>{link.app && <><p>In a browser, open this instead:</p><code>{link.url}</code></>}</div></div>
             : <Row label="Another device" note="Shows a code to scan"><Button type="button" onClick={() => api.pairDevice().then(setLink, fail)}>Pair a device</Button></Row>)}
         </>}
       </Section>

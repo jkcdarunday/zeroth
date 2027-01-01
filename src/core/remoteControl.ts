@@ -7,6 +7,8 @@ import { networkInterfaces } from 'node:os'
 import path from 'node:path'
 import type { Api, AppState } from '../shared/api'
 import type { Device, DeviceRight, EngineEvent, ScheduledTask, Settings } from '../shared/types'
+import type { Duplex } from 'node:stream'
+import { Anywhere } from './anywhere'
 import { ownCertificate } from './certificate'
 
 /** What a paired device may ask for: follow the work, talk to the agent, answer it. Nothing that changes
@@ -54,6 +56,8 @@ export interface RemoteControlOptions {
   /** Folders a new thread may start in. */
   projects(): string[]
   setDevices(d: Device[]): Promise<void>
+  /** Meeting points for phones from anywhere, in tests. */
+  bootstrap?: unknown[]
 }
 
 /** The user interface for a phone or another computer. Off unless switched on. */
@@ -66,18 +70,28 @@ export class RemoteControl {
   private authority?: string
   private beat?: ReturnType<typeof setInterval>
   error?: string
+  /** Answers phones that come from anywhere. It listens nowhere itself; `anywhere` hands it their connections. */
+  private far?: Server
+  private peers = new WeakMap<object, string>()
+  private anywhere: Anywhere
 
-  constructor(private o: RemoteControlOptions) {}
+  constructor(private o: RemoteControlOptions) {
+    this.anywhere = new Anywhere({
+      file: path.join(o.data ?? '.', 'anywhere.key'), bootstrap: o.bootstrap, take: (s: Duplex, peer) => { this.peers.set(s, peer); this.far?.emit('connection', s) },
+      allowed: (peer) => o.settings().devices.some((d) => d.peer === peer) || (!!this.code && Date.now() < this.code.until),
+    })
+  }
   get running() { return !!this.server?.listening }
   /** A certificate of our own is unknown to devices until they are told to trust it. */
   get ownAuthority() { return !!this.authority }
 
   /** Follows the settings. */
   async apply() {
-    const { on, address, port, https, cert, key } = this.o.settings().remoteControl
-    const at = on ? `${https ? 'https' : 'http'}://${address}:${port}` : '', print = `${at} ${cert} ${key}`
+    const { on, anywhere, address, port, https, cert, key } = this.o.settings().remoteControl
+    const at = on ? `${https ? 'https' : 'http'}://${address}:${port}` : '', print = `${at} ${cert} ${key} ${on && anywhere}`
     const known = new Set(this.o.settings().devices.map((d) => d.id))
     for (const [res, id] of this.watching) if (!known.has(id)) res.destroy()
+    this.anywhere.check()
     if (print === this.print) return
     await this.stop()
     this.print = print
@@ -102,12 +116,18 @@ export class RemoteControl {
       })
       server.listen(port, address, () => { this.server = server; this.at = at; ok() })
     })
+    if (anywhere) {
+      this.far = createServer({ keepAliveTimeout: 10 * 60_000 }, answer)
+      await this.anywhere.start().catch((e: Error) => { this.error = `Phones cannot come from anywhere: ${e.message}` })
+    }
     this.beat = setInterval(() => { for (const res of this.watching.keys()) res.write(':\n\n') }, 25_000)
   }
 
   async stop() {
     clearInterval(this.beat)
     this.at = this.print = ''
+    await this.anywhere.stop()
+    this.far = undefined
     const s = this.server
     this.server = undefined
     if (!s) return
@@ -118,12 +138,13 @@ export class RemoteControl {
   }
 
   /** A link that lets one device in, once and for a few minutes. */
-  pair(): { url: string; until: number } {
+  pair(): { url: string; until: number; app?: string } {
     if (!this.server) throw new Error(this.error ?? 'Remote control is switched off.')
     const code = randomBytes(16).toString('base64url')
     this.code = { hash: hashOf(code), until: Date.now() + CODE_LIFE }
     // After the #, so that it is never part of a request or a log.
-    return { url: `${this.at}/#${code}`, until: this.code.until }
+    setTimeout(() => this.anywhere.check(), CODE_LIFE + 1000).unref()
+    return { url: `${this.at}/#${code}`, until: this.code.until, app: this.anywhere.key && `zeroth://pair/${this.anywhere.key}#${code}` }
   }
 
   emit(all: EngineEvent) {
@@ -140,8 +161,8 @@ export class RemoteControl {
   private device(req: IncomingMessage): Device | undefined {
     // A browser never sends such a key by itself, so other pages cannot use it.
     const token = /^Bearer ([\w-]+)$/.exec(req.headers.authorization ?? '')?.[1] ?? /(?:^|;\s*)zeroth=([\w-]+)/.exec(req.headers.cookie ?? '')?.[1]
-    const hash = token && hashOf(token)
-    return hash ? this.o.settings().devices.find((d) => d.hash === hash) : undefined
+    const hash = token && hashOf(token), peer = this.peers.get(req.socket)
+    return hash ? this.o.settings().devices.find((d) => d.hash === hash && d.peer === peer) : undefined
   }
 
   private async handle(req: IncomingMessage, res: ServerResponse) {
@@ -192,7 +213,8 @@ export class RemoteControl {
     if (!mine || Date.now() > mine.until || hashOf(String(code)) !== mine.hash) return json(403, { ok: false, error: 'That link was used already or is too old. Make a new one in Settings, Connections.' })
     this.code = undefined
     const token = randomBytes(32).toString('base64url'), extension = req.headers.origin?.startsWith('chrome-extension:')
-    await this.o.setDevices([...this.o.settings().devices, { id: randomUUID(), name: `${extension ? 'Extension in ' : ''}${nameOf(req.headers['user-agent'] ?? '')}`, hash: hashOf(token), added: Date.now() }])
+    const peer = this.peers.get(req.socket), name = peer ? 'Android app' : `${extension ? 'Extension in ' : ''}${nameOf(req.headers['user-agent'] ?? '')}`
+    await this.o.setDevices([...this.o.settings().devices.filter((d) => !peer || d.peer !== peer), { id: randomUUID(), name, hash: hashOf(token), added: Date.now(), ...(peer && { peer }) }])
     if (extension) return json(200, { ok: true, key: token })
     res.setHeader('set-cookie', `zeroth=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=31536000${req.headers.origin?.startsWith('https:') ? '; Secure' : ''}`)
     json(200, { ok: true })

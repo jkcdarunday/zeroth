@@ -366,7 +366,7 @@ export interface Api {
   fileVersion(id: string, file: string, at: number): Promise<{ text?: string; data: string }>
   remoteInfo(): Promise<RemoteInfo>
   /** A link that lets one more device in. */
-  pairDevice(): Promise<{ url: string; until: number }>
+  pairDevice(): Promise<{ url: string; until: number; /** For the Android app, where it may come from anywhere. */ app?: string }>
   removeDevice(id: string): Promise<void>
   /** Names from the SSH configuration. */
   sshAliases(): Promise<string[]>

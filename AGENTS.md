@@ -33,6 +33,7 @@ scripts/icons.sh                            # every size of the icon, after a ch
 node scripts/version.mjs patch              # the version everywhere, see docs/RELEASING.md; `check` compares the files
 scripts/demo.sh [agent] [phone]             # records the README's GIFs again; with LIVE_LLAMA a real model does the work, as in those there now
 scripts/android-helper.sh                   # the helper inside the Android phone; ANDROID_JAR and D8 name the tools
+scripts/android-app.sh [x86_64]             # the Android app, for phones or the emulator; ANDROID_JAR and BUILD_TOOLS name the tools. ANDROID_APP=1 tries it with e2e/phone-app.test.ts, over the public network
 scripts/wayland.sh sway | setup | kde | remove  # desktop control on Wayland, in hidden sessions
 scripts/ui.sh start | stop | log            # run the built app in the desktop
 scripts/ui.sh click X Y | type TEXT | key KEY | shot NAME | snap NAME
@@ -86,6 +87,7 @@ same address inside the container.
 - `src/renderer/src/Sketch.tsx` draws into a message; `actionIcons.tsx` icons of project actions; `src/main/hush.ts` turns other programs down
 - `src/renderer/src/NewProject.tsx` the window that makes a project; a project is still its main folder, `folderFor` in `places.ts` names a new one
 - `src/core/mergeLater.ts` merges pull requests once all checks have passed; never leave that to GitHub or GitLab, which merge at once where no checks are demanded
+- `android` the app for phones: a web view in Java that shows the interface served by `remoteControl.ts`, and `js/relay.mjs` in Bare, which fetches it over HyperDHT. `src/core/anywhere.ts` is the side of the computer: keys it does not know get no connection, except while a pairing code is open, and a cookie counts only with the key it was given to
 - `src/core/followPulls.ts` passes failed checks and comments of a pull request on to its thread, only from people who may write; archives what was merged
 - `src/core/removal.ts` what would be gone with the folder of a project, and which folders must never go; `RemoveProject.tsx` asks. A folder only ever goes to the trash of the system, never deleted for good
 - `ProviderConfig.via` names a computer for ssh on which a model server runs; `wayTo` in `core/ssh.ts` carries its requests, and its address holds there. Whatever compares addresses has to compare `via` too

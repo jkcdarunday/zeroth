@@ -3,9 +3,9 @@ copyright: Copyright © 2026 Jan Keith Darunday
 productName: zeroth
 directories: { output: release, buildResources: build }
 # Lists of a system below need out/** too: with only exclusions, everything in this folder would go in.
-files: [out/**, package.json, '!**/*.map', '!node_modules/node-pty/{src,deps,third_party,scripts}/**', '!node_modules/node-pty/prebuilds/**/*.pdb', extensions/**, '!extensions/**/node_modules/**']
+files: [out/**, package.json, '!**/*.map', '!node_modules/node-pty/{src,deps,third_party,scripts}/**', '!node_modules/node-pty/prebuilds/**/*.pdb', extensions/**, '!extensions/**/node_modules/**', '!node_modules/{sodium-native,udx-native}/prebuilds/{android,ios}-*/**', '!node_modules/sodium-native/prebuilds/**/*.bare']
 # Its native part is loaded from disk, not from inside the archive.
-asarUnpack: [node_modules/node-pty/**]
+asarUnpack: [node_modules/node-pty/**, 'node_modules/{sodium-native,udx-native}/prebuilds/**']
 # node-pty's build works with any Node or Electron version (N-API).
 npmRebuild: false
 publish: null
@@ -18,14 +18,14 @@ mac:
   target: [{ target: zip, arch: [arm64, x64] }, { target: dmg, arch: [arm64, x64] }]
   category: public.app-category.developer-tools
   icon: build/icon.png
-  files: [out/**, '!node_modules/node-pty/build/**', '!node_modules/node-pty/prebuilds/win32-*/**']
+  files: [out/**, '!node_modules/node-pty/build/**', '!node_modules/node-pty/prebuilds/win32-*/**', '!node_modules/{sodium-native,udx-native}/prebuilds/{win32,linux}-*/**']
   extendInfo: { CFBundleDisplayName: Zeroth, NSMicrophoneUsageDescription: To write down messages that you speak. }
   # Made on a Mac by scripts/mac.sh; without it only the use of the desktop is missing.
   extraResources: [{ from: build/native/desktop-mac, to: desktop-mac }, { from: build/cli/run.sh, to: bin/0th }, { from: build/cli/run.sh, to: bin/zeroth }]
 win:
   target: [{ target: zip, arch: [x64] }, { target: nsis, arch: [x64] }]
   icon: build/icon.ico
-  files: [out/**, '!node_modules/node-pty/build/**', '!node_modules/node-pty/prebuilds/{darwin-*,win32-arm64}/**']
+  files: [out/**, '!node_modules/node-pty/build/**', '!node_modules/node-pty/prebuilds/{darwin-*,win32-arm64}/**', '!node_modules/{sodium-native,udx-native}/prebuilds/{darwin-*,linux-*,win32-arm64}/**']
   extraResources: [{ from: build/native/desktop-windows.exe, to: desktop-windows.exe }, { from: build/native/zeroth-run.exe, to: zeroth-run.exe }, { from: build/cli/run.cmd, to: bin/0th.cmd }, { from: build/cli/run.cmd, to: bin/zeroth.cmd }, { from: build/cli/path.ps1, to: bin/path.ps1 }]
 nsis:
   # For the user alone, so no administrator is asked for; the folder can be chosen.
@@ -38,7 +38,7 @@ nsis:
   uninstallDisplayName: Zeroth ${version}
   artifactName: zeroth-${version}-setup.${ext}
 linux:
-  files: [out/**, '!node_modules/node-pty/prebuilds/**']
+  files: [out/**, '!node_modules/node-pty/prebuilds/**', '!node_modules/{sodium-native,udx-native}/prebuilds/{win32-*,darwin-*,*-musl}/**']
   extraResources: [{ from: build/cli/run.sh, to: bin/0th }, { from: build/cli/run.sh, to: bin/zeroth }]
   syncDesktopName: true
   target: [{ target: deb, arch: [x64, arm64] }, { target: rpm, arch: [x64, arm64] }, { target: pacman, arch: [x64, arm64] }, { target: AppImage, arch: [x64, arm64] }]

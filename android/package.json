@@ -1,0 +1,15 @@
+{
+  "private": true,
+  "name": "zeroth-android",
+  "description": "What runs inside the Android app, in Bare",
+  "license": "Apache-2.0",
+  "dependencies": {
+    "bare-tcp": "2.6.1",
+    "hyperdht": "6.37.0"
+  },
+  "devDependencies": {
+    "bare-link": "^5.0.0",
+    "bare-pack": "^3.4.0"
+  },
+  "overrides": { "bare-type": "1.4.0" }
+}
