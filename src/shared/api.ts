@@ -243,6 +243,10 @@ export interface Api {
   windowDo(what: 'fullscreen' | 'quit' | 'reload'): Promise<void>
   /** What helps to find out why something does not work, without keys, paths of the home folder or conversations. */
   diagnostics(): Promise<string>
+  /** What the parts of Zeroth take of this computer now. */
+  ownUse(): Promise<{ name: string; /** Percent of one processor core. */ cpu: number; /** Bytes. */ memory: number }[]>
+  /** Records what makes Zeroth slow, until it is called with false. That returns the file. */
+  trace(on: boolean): Promise<string | undefined>
   /** Prints a page to a PDF where the user says. */
   savePdf(html: string, name: string): Promise<void>
   licences(): Promise<string>

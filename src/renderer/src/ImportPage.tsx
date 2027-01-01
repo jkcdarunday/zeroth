@@ -2,9 +2,12 @@ import { useEffect, useState } from 'react'
 import type { ImportItem, ImportSource, Settings } from '../../shared/types'
 import { api } from './api'
 import { Button } from './Button'
+import { MenuButton } from './Menu'
 import { Row, Section, Switch } from './SettingsParts'
 
 const KINDS: Record<ImportItem['kind'], string> = { instructions: 'Instructions', skill: 'Skills', command: 'Commands', agent: 'Subagents', mcp: 'MCP servers', hook: 'Hooks', project: 'Projects', memory: 'Notes', plugin: 'Plugins', setting: 'Settings', thread: 'Threads of the last 30 days' }
+/** Those that come over without a click. */
+const CALM = ['skill', 'command', 'agent', 'memory', 'thread'] as const
 const SOURCES: ImportSource[] = ['Claude Code', 'Claude Cowork', 'Codex', 'Cursor', 'Gemini CLI', 'Antigravity']
 
 /** What other agents on this computer have, to choose from. */
@@ -31,7 +34,7 @@ export function ImportPage({ draft, set }: { draft: Settings; set(p: Partial<Set
   return (
     <>
       <Section title="Keep in step" note="New skills, commands, subagents, notes and threads come over at every start. Servers, hooks and instructions only when you choose them below.">
-        {SOURCES.map((source) => <Row key={source} label={source}><Switch label={`Take over new things of ${source} at every start`} on={draft.importFrom.includes(source)} onChange={(on) => set({ importFrom: on ? [...draft.importFrom, source] : draft.importFrom.filter((x) => x !== source) })} /></Row>)}
+        {SOURCES.map((source) => <Row key={source} label={source}>{draft.importFrom.includes(source) && <MenuButton arrow label={`What comes over from ${source}`} items={() => CALM.map((k) => { const not = draft.importNot[source] ?? [], off = not.includes(k); return { label: KINDS[k], on: !off, run: () => set({ importNot: { ...draft.importNot, [source]: off ? not.filter((x) => x !== k) : [...not, k] } }) } })}>{(draft.importNot[source] ?? []).length ? `${CALM.length - draft.importNot[source]!.length} kinds` : 'Everything'}</MenuButton>}<Switch label={`Take over new things of ${source} at every start`} on={draft.importFrom.includes(source)} onChange={(on) => set({ importFrom: on ? [...draft.importFrom, source] : draft.importFrom.filter((x) => x !== source) })} /></Row>)}
       </Section>
       <Section title="Choose what to take over" note="Copies are made; the other programs keep everything as it is. Servers can hold keys, which come along. Hooks arrive switched off, because they are given other input here."
         actions={<Button type="button" kind="primary" disabled={busy || !on.size} onClick={() => void take()}>{busy ? 'Taking over…' : `Take over ${on.size || ''}`}</Button>}>

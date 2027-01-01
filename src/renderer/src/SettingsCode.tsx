@@ -11,6 +11,7 @@ import type { AppState } from '../../shared/api'
 import type { ExtensionInfo, Hook, ModelRef, ModelSettings, ProjectEnvironment, ProjectSettings, ProviderConfig, Settings } from '../../shared/types'
 import { FOREIGN_EVENTS } from '../../core/foreignHooks'
 import { api, isRemote } from './api'
+import { folderName } from './places'
 import type { ModelsByProvider } from './App'
 import { hostName } from './places'
 import { Button } from './Button'
@@ -116,6 +117,13 @@ function Field({ field, value, onChange }: { field: OptionField; value?: OptionV
 
 export const EVENTS: Record<Hook['event'], string> = { thread_start: 'A thread starts', user_message: 'You send a message', before_tool: 'Before a tool runs', after_tool: 'After a tool ran', approval: 'Something needs approval', before_compact: 'Before earlier messages are condensed', after_compact: 'After they were condensed', subagent_start: 'A subagent starts', subagent_end: 'A subagent finishes', run_end: 'The agent finishes', thread_end: 'A thread is archived' }
 export function Hooks({ draft, set }: PageProps) {
+  const [brought, setBrought] = useState<{ name: string; on: boolean; hooks: string[] }[]>([])
+  useEffect(() => {
+    void Promise.all([
+      api.listPlugins().then((l) => l.map((p) => ({ name: p.name, on: draft.pluginsOn && p.enabled, hooks: p.contents?.hooks ?? [] }))),
+      ...draft.recentWorkspaces.map((p) => api.projectPack(p).then((x) => [{ name: folderName(p), on: !!x?.trusted, hooks: x?.hooks ?? [] }], () => [])),
+    ]).then((all) => setBrought(all.flat().filter((b) => b.hooks.length)), () => {})
+  }, [draft.pluginsOn, draft.recentWorkspaces])
   const [open, setOpen] = useState<{ at: number; hook: Hook }>(), [problem, setProblem] = useState<string>()
   const edit = (p: Partial<Hook>) => { setProblem(undefined); setOpen((o) => o && { ...o, hook: { ...o.hook, ...p } }) }
   const save = () => {
@@ -132,6 +140,7 @@ export function Hooks({ draft, set }: PageProps) {
         {!draft.hooks.length && <small className="nothing">None yet.</small>}
         {draft.hooks.map((h, i) => <Row key={i} label={`${EVENTS[h.event]}${h.tools ? `: ${h.tools}` : ''}`} note={<code translate="no">{h.command}</code>}><button type="button" className="icon" aria-label={`Settings of hook ${i + 1}`} title={`Settings of hook ${i + 1}`} onClick={() => setOpen({ at: i, hook: h })}><Settings2 /></button><Switch on={h.enabled} onChange={(enabled) => set({ hooks: draft.hooks.with(i, { ...h, enabled }) })} /></Row>)}
       </Section>
+      {brought.length > 0 && <Section title="From plugins and projects" note="They are switched on and off together with what brings them.">{brought.map((b) => b.hooks.map((h, i) => <Row key={b.name + i} label={b.name} note={<code translate="no">{h}</code>}><small>{b.on ? 'On' : 'Off'}</small></Row>))}</Section>}
       <Section title="How they work"><p className="prose">A hook receives JSON on standard input and can print JSON: <code>{'{"decision": "deny", "reason": "…"}'}</code> blocks a tool, <code>{'{"text": "…"}'}</code> tells the agent something. If the command fails, the tool does not run. Plugins and projects can bring hooks as well; those run once you trust them.</p></Section>
       {open && <Sheet title={open.at < draft.hooks.length ? 'Hook' : 'Add a hook'} onClose={() => { setOpen(undefined); setProblem(undefined) }} actions={<>{open.at < draft.hooks.length && <Button type="button" kind="danger" onClick={() => { set({ hooks: draft.hooks.filter((_, j) => j !== open.at) }); setOpen(undefined) }}>Remove</Button>}{problem && <small className="bad grow">{problem}</small>}<Button type="button" kind="primary" onClick={save}>Save</Button></>}>
         <Row label="When"><Pick value={open.hook.event} options={EVENTS} onChange={(event: Hook['event']) => edit({ event, ...(open.hook.foreign && { foreign: Object.entries(FOREIGN_EVENTS).find(([, e]) => e === event)?.[0] }) })} /></Row>

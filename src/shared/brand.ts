@@ -10,3 +10,5 @@ export const FORMER: readonly string[] = []
 export const APP_ID = 'io.github.jkcdarunday.zeroth'
 /** Where new versions are published, with a latest.json by scripts/manifests.mjs. */
 export const RELEASES = 'https://github.com/jkcdarunday/zeroth/releases/latest/download'
+/** For people who want to read more. */
+export const DOCS = 'https://github.com/jkcdarunday/zeroth#readme'

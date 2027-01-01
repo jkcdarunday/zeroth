@@ -2,14 +2,14 @@ import { existsSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { cp, mkdir, readFile, writeFile, stat } from 'node:fs/promises'
-import { homedir, release, userInfo } from 'node:os'
+import { cpus, homedir, release, userInfo } from 'node:os'
 import { randomUUID } from 'node:crypto'
 import path from 'node:path'
 import { ForArm } from '../core/android/phone'
 import { offer, systems } from '../core/android/sdk'
 import { openAndroid } from './android'
 import originalFs from 'original-fs'
-import { BrowserWindow, Menu, Notification, app, clipboard, dialog, ipcMain, nativeImage, nativeTheme, powerMonitor, powerSaveBlocker, globalShortcut, protocol, safeStorage, shell, WebContentsView } from 'electron'
+import { BrowserWindow, Menu, Notification, app, clipboard, dialog, ipcMain, nativeImage, nativeTheme, powerMonitor, powerSaveBlocker, globalShortcut, protocol, safeStorage, shell, WebContentsView, contentTracing, webContents } from 'electron'
 import { type DESKTOP_METHODS, createHost } from '../core/host'
 import { parseLink } from '../core/links'
 import icon from '../../build/icon.png?asset'
@@ -462,6 +462,16 @@ async function main() {
       if (problem) throw new Error(problem)
     },
     windowDo: async (what) => { if (what === 'quit') app.quit(); else if (what === 'reload') window.reload(); else window.setFullScreen(!window.isFullScreen()) },
+    ownUse: async () => {
+      const titles = new Map(webContents.getAllWebContents().map((w) => [w.getOSProcessId(), w === window.webContents ? 'The window' : w.getTitle() || 'A page']))
+      return app.getAppMetrics().map((m) => ({ name: titles.get(m.pid) ?? { Browser: 'The app itself', GPU: 'Drawing', Utility: m.name ?? 'Helper', Tab: 'A page' }[m.type as string] ?? m.type, cpu: m.cpu.percentCPUUsage * cpus().length, memory: m.memory.workingSetSize * 1024 })).sort((a, b) => b.memory - a.memory)
+    },
+    trace: async (on) => {
+      if (on) { await contentTracing.startRecording({ included_categories: ['devtools.timeline', 'v8.execute', 'blink.user_timing', 'toplevel', 'disabled-by-default-v8.cpu_profiler'] }); return undefined }
+      const at = await contentTracing.stopRecording(path.join(data, 'performance-trace.json'))
+      shell.showItemInFolder(at)
+      return at
+    },
     diagnostics: async () => {
       const s = engine.settings, home = homedir()
       const servers = await Promise.all(s.providers.map(async (p) => `${p.kind}: ${await host.api.listModels(p.id).then((m) => `answers, ${m.length} models (${m.slice(0, 5).map((x) => x.id).join(', ')})`, (e: Error) => `does not answer (${e.message})`)}`))

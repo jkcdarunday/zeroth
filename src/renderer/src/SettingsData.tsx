@@ -48,6 +48,8 @@ export function Storage({ state, onPage }: { state: AppState; onPage(p: Page): v
       <Section title={info ? `${size(info.total)} used by Zeroth` : 'Adding up…'} actions={<button type="button" className="icon" aria-label="Add up again" title="Add up again" onClick={load}><RefreshCw /></button>}>
         {info && <>
           <Shares of={KINDS.map(([k, name, colour]) => ({ name, colour, size: info.kinds[k], text: size(info.kinds[k]) }))} />
+          <Row label="In threads" note="What was said, with its pictures"><small>{size(info.said)}</small></Row>
+          <Row label="In files of chats" note="Made in chats without a project"><small>{size(info.files)}</small></Row>
         </>}
       </Section>
       {info && <Section title="By folder">{info.folders.map((f) => <Row key={f.path} label={f.name} note={<span translate="no">{f.path}</span>}><small>{size(f.size)}</small>{f.path === state.dataDir && <Button type="button" onClick={() => void api.showData('data').catch((e: Error) => setProblem(e.message))}>Browse</Button>}</Row>)}</Section>}

@@ -599,6 +599,8 @@ export interface Settings {
   language: string
   /** Takes over new skills, commands, roles, notes and threads of these at every start. */
   importFrom: ImportSource[]
+  /** Kinds that do not come over by themselves, by program. */
+  importNot: Partial<Record<ImportSource, ImportItem['kind'][]>>
   /** Shortcuts that work in every program; empty is none. */
   quickKey: string
   appshotKey: string
@@ -674,6 +676,8 @@ export interface VoiceTake { id: string; at: number; text?: string; error?: stri
 export interface StorageInfo {
   total: number
   kinds: { chats: number; copies: number; browser: number; recordings: number; plugins: number; /** Fetched for running models, the phone and so on. */ programs: number; other: number }
+  /** Of the chats: what was said, and the files of chats without a project. */
+  said: number; files: number
   folders: { name: string; path: string; size: number }[]
   /** Separate copies whose folder is there now. */
   copies: { threadId: string; title: string; project: string; path: string; size: number; usedAt: number; busy: boolean }[]

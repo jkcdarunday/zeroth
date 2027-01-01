@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import type { ApprovalMode, ModelRef, ScheduledTask, Settings, ThreadMeta } from '../../shared/types'
 import { Place } from './Place'
 import { api } from './api'
+import { folderName } from './places'
 import { Button } from './Button'
 import { EFFORTS, MODES } from './Composer'
 import { Empty } from './Empty'
@@ -32,6 +33,8 @@ export function Scheduled({ settings, threads, onSave, onOpen, onClose, onError 
   const [preview, setPreview] = useState<{ times?: number[]; error?: string }>({})
   const cron = edit?.cron
   useEffect(() => { if (!cron) return; let live = true; api.nextTimes(cron).then((times) => live && setPreview({ times }), (e: Error) => live && setPreview({ error: e.message })); return () => { live = false } }, [cron])
+  const [query, setQuery] = useState(''), [which, setWhich] = useState('all'), words = query.trim().toLowerCase()
+  const shown = settings.tasks.filter((t) => (!words || `${t.name} ${t.prompt}`.toLowerCase().includes(words)) && ({ all: true, on: t.enabled, off: !t.enabled, event: !!t.event }[which] ?? [t.project, ...(t.projects ?? [])].includes(which)))
   const save = async (tasks: ScheduledTask[]) => { await onSave(tasks).catch(onError) }
   const blank = (): ScheduledTask => ({ id: crypto.randomUUID(), name: '', prompt: '', cron: '0 9 * * *', enabled: true, project: settings.recentWorkspaces[0] ?? '', approvalMode: 'auto' })
   return (
@@ -76,7 +79,10 @@ export function Scheduled({ settings, threads, onSave, onOpen, onClose, onError 
         </> : (
           <>
             {!settings.tasks.length && <Empty icon={<CalendarCheck />} title="Schedule a task">Tasks run on their own while Zeroth is open. You can also type /schedule every 10m … in a thread.</Empty>}
-            {settings.tasks.map((t) => (
+            {settings.tasks.length > 3 && <div className="row"><input type="search" className="grow" aria-label="Find a task" placeholder="Find a task" value={query} onChange={(e) => setQuery(e.target.value)} />
+              <select aria-label="Which tasks" value={which} onChange={(e) => setWhich(e.target.value as typeof which)}><option value="all">All</option><option value="on">Active</option><option value="off">Paused</option><option value="event">Waiting for an event</option>{[...new Set(settings.tasks.map((t) => t.project).filter(Boolean))].map((p) => <option key={p} value={p}>{folderName(p)}</option>)}</select></div>}
+            {settings.tasks.length > 0 && !shown.length && <p className="hint">Nothing matches.</p>}
+            {shown.map((t) => (
               <fieldset key={t.id}>
                 <div className="row middle"><strong className="grow">{t.name}</strong>
                   <Button onClick={() => api.runTask(t.id).then((id) => { onClose(); onOpen(id) }, (e: Error) => setProblem(e.message))}>Run now</Button>

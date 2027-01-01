@@ -36,6 +36,9 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 - Enter can send single lines while several lines need `Ctrl+Enter`; the box for editing a message follows the same rule. While the agent works, `Ctrl+Enter` sends the other way than usual.
 - The sizes of the interface and of code reach more places and go in half pixels. Light and dark can have their own fonts.
 - Three more pets, and `/pet` brings back the one you had. Smart punctuation knows arrows and signs. Spoken languages are chosen from a list.
+- Help shows what the parts of Zeroth take of the processor and memory, records why it is slow, and leads to the documentation.
+- Scheduled tasks can be searched and filtered. Settings, Hooks lists those of plugins and projects. Import lets you choose which kinds stay in step, and the storage page tells threads and files apart.
+- The welcome page knows more kinds of work, and takes a first task in your own words.
 
 ## 0.0.4 (2026-12-31)
 
