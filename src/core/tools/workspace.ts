@@ -11,6 +11,7 @@ import { closest, find } from './match'
 import { locate } from './paths'
 import { commandEnv, agentShell, exec, onlyWrites, sandboxArgv, sandboxAvailable, type SandboxLevel } from './sandbox'
 import { isPrivate } from '../privateFiles'
+import { onlyLooks } from '../looks'
 import { suggestRule } from '../rules'
 import { type Tool, type ToolContext, clip, optNum, str } from './types'
 import { askForAdb, goesAround, noOtherPhone } from '../android/around'
@@ -197,7 +198,7 @@ export async function authorizeCommand(ctx: ToolContext, command: string, outsid
   const leaving = !!ctx.inside && level === 'none'
   if (leaving || (ruling !== 'allow' && (level === 'none' || ctx.mode === 'ask' || ruling === 'ask'))) {
     const why = `${typeof reason === 'string' ? `\n\nReason given: ${reason}` : ''}${told ? `\n\nYour rule says: ${told}` : ''}`
-    await ctx.approve(ctx.inside ? (leaving ? 'Run command on this computer, outside the container' : 'Run command in the container') : level === 'none' ? 'Run command without a sandbox' : 'Run command (sandboxed)', command + why, { rule: leaving || ruling === 'ask' ? undefined : suggestRule(command), always: leaving || ruling === 'ask', session: { key: `run ${level} ${command}`, label: 'Allow this command in this thread' } })
+    await ctx.approve(ctx.inside ? (leaving ? 'Run command on this computer, outside the container' : 'Run command in the container') : level === 'none' ? 'Run command without a sandbox' : 'Run command (sandboxed)', command + why, { rule: leaving || ruling === 'ask' ? undefined : suggestRule(command), always: leaving || ruling === 'ask', looks: ruling === 'open' && !leaving && onlyLooks(command, ctx.workspace), session: { key: `run ${level} ${command}`, label: 'Allow this command in this thread' } })
   }
   return level
 }

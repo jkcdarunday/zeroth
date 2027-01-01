@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { snapshot } from '../src/core/git'
 import { McpHub } from '../src/core/mcp'
 import { isPrivate, setPrivateFiles } from '../src/core/privateFiles'
@@ -16,6 +16,7 @@ import { webSearch } from '../src/core/tools/web'
 import type { ToolContext } from '../src/core/tools/types'
 import { AuthStore } from '../src/core/mcpAuth'
 import { locate } from '../src/core/tools/paths'
+import { onlyLooks } from '../src/core/looks'
 import { canReview, parseReview, reviewPrompt } from '../src/core/reviewer'
 import { exec, hideFromSandbox, sandboxArgv, sandboxEnv, seatbelt } from '../src/core/tools/sandbox'
 import { toMarkdown } from '../src/core/transcript'
@@ -84,6 +85,15 @@ it('gives further project folders the same rights, except for their .git', async
   expect(await locate(ws, '../lib/a', [lib])).toMatchObject({ inside: true, git: false, rel: path.join(lib, 'a') })
   expect(await locate(ws, `${lib}/.git/config`, [lib])).toMatchObject({ inside: true, git: true })
   expect(await locate(ws, '../other/a', [lib])).toMatchObject({ inside: false })
+})
+
+it('knows commands that only look', () => {
+  const ok = ['ps aux', 'ps aux | grep -i node | head -n 5', 'ps -ef --sort=-%mem', 'ss -tlnp', 'sleep 3; ss -tln', 'df -h && free -m', 'ls -la ~/Projects', 'docker ps -a', 'systemctl --user status foo.service', 'lsof -nP -iTCP:3000 -sTCP:LISTEN', 'date +%F', 'uptime || echo no', "cut -d' ' -f1"]
+  const no = ['ps auxe', 'ps -E', 'ps -o environ', 'ss -K dst 1.2.3.4', 'ss -D out', 'git status', 'cat notes.txt', 'grep x notes.txt', 'grep -r x', 'grep x*', 'head -n 5 notes.txt', 'tail -f log', 'sort -o a', 'sort a', 'hostname evil', 'date -s now', 'docker rm x', 'docker ps --config /x', 'systemctl stop x', 'systemctl status x -H host', 'ls > a', 'ls $(rm x)', 'ls & rm x', 'ps aux | sh', './ls', 'PATH=. ls', 'echo `id`', 'nvidia-smi -f out', 'constructor', 'env', '']
+  for (const c of ok) expect(onlyLooks(c, '/work'), c).toBe(true)
+  for (const c of no) expect(onlyLooks(c, '/work'), c).toBe(false)
+  vi.stubEnv('PATH', '/work/node_modules/.bin:/usr/bin'); expect(onlyLooks('ls', '/work')).toBe(false)
+  vi.stubEnv('PATH', '.:/usr/bin'); expect(onlyLooks('ls', '/work')).toBe(false); vi.unstubAllEnvs()
 })
 
 it('takes only a clear yes from the reviewer, and never asks it about some things', () => {

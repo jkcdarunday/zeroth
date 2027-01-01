@@ -1046,6 +1046,8 @@ export class Engine {
   private isChat = (project: string) => [...this.threads.values()].some((x) => x.project === project && x.loose)
   /** Who answers what a thread has to ask. A helper that only reads is held to that by `modeOf`; its questions are answered as in the main thread. */
   private asksAs = (t: Thread) => { const top = this.topOf(t); return t !== top && t.approvalMode === 'read-only' && !top.planning ? top.approvalMode : t.approvalMode }
+  /** The model decides what would be asked. */
+  private judging = (t: Thread) => this.asksAs(t) === 'review' && !t.planning
   private modeOf = (t: Thread) => (t.planning || this.settings.lockdown ? 'read-only' as const : t.webOnly && t.approvalMode === 'full' ? 'auto' as const : t.approvalMode)
 
   private async box(t: Thread, approve: ToolContext['approve'], run?: Run): Promise<Box> {
@@ -1550,8 +1552,9 @@ export class Engine {
         const top = this.topOf(t), given = () => { if (remember?.grant) (run.grants ??= []).push(remember.grant) }
         if (preApproved) return given()
         if (remember?.session && top.allowedOrigins.includes(remember.session.key)) return
-        const { limit, risk } = this.settings.reviewer
-        if (this.asksAs(t) === 'review' && !t.planning && !remember?.always && (run.refused ?? 0) < limit) {
+        const { limit, risk } = this.settings.reviewer, judged = this.judging(t) && !remember?.always
+        if (judged && remember?.looks && canReview(call.name, title, detail)) return given()
+        if (judged && (run.refused ?? 0) < limit) {
           // The same app for the same purpose needs no second look, until the user says something new.
           const same = remember?.origin ? JSON.stringify([title, detail, top.messages.filter((m) => m.role === 'user').length]) : ''
           if (same && run.passed?.has(same)) return given()
