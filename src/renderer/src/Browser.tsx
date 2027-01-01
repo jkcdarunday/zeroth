@@ -1,10 +1,10 @@
 import { ArrowLeft, ArrowRight, Ellipsis, Globe, KeyRound, Lock, LockOpen, Pencil, RotateCw, Star, TriangleAlert, Volume2, VolumeX, X } from 'lucide-react'
 import { type KeyboardEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import type { Bookmark, BrowserDownload, BrowserState, BrowserVisit, ChromeTab, Contact, ImageData, PageAction, PageDialog, PageInfo, PageView, Settings, SiteRight, SiteRule, Thread } from '../../shared/types'
+import type { Bookmark, BrowserDownload, BrowserExtension, BrowserState, BrowserVisit, ChromeTab, Contact, ImageData, PageAction, PageDialog, PageInfo, PageView, Settings, SiteRight, SiteRule, Thread } from '../../shared/types'
 import { addressOf } from './address'
 import { OverPage } from './OverPage'
-import { api, bridge } from './api'
+import { api, bridge, isRemote } from './api'
 import { paneKey } from './panel'
 import { Button } from './Button'
 import { CommentForm } from './PlanPane'
@@ -65,6 +65,8 @@ export function Browser({ thread, hidden, running, state, settings, onSettings, 
   useEffect(look, [thread.id, state?.active, url, tab?.tools, state?.save])
   const show = (p: Panel) => { setPanel((x) => (x === p ? undefined : p)); if (p === 'site' || p === 'menu') look(); if (p === 'find') setTimeout(() => finder.current?.select(), 0) }
 
+  const [addons, setAddons] = useState<BrowserExtension[]>([])
+  useEffect(() => { if (panel === 'menu' && settings.browser.extensions.length && !isRemote) api.browserExtensions().then((l) => setAddons(l.filter((x) => x.on && x.popup)), () => {}) }, [panel, settings.browser.extensions])
   const starred = marks.some((m) => m.url === url)
   const star = () => { if (url) api.changeBookmarks({ toggle: url, title: tab?.title ?? '' }).then(setMarks, onError) }
   const pick = async (again = false) => {
@@ -147,6 +149,7 @@ export function Browser({ thread, hidden, running, state, settings, onSettings, 
           <Item disabled={!url} title="Contrast, labels, pictures, sideways scrolling and the like" onClick={() => api.browserCheck(thread.id).then((f) => { setFaults(f); setPanel('check') }, onError)}>Check this page</Item>
           <Item disabled={!url} onClick={() => api.browserContacts().then((c) => { setContacts(c); if (c.length === 1) void page({ contact: c[0]!.id }); else setPanel('contacts') }, onError)}>Fill in my contact details</Item>
           <Item disabled={!state?.closed} keys="Ctrl+Shift+T" onClick={() => tabs('reopen')}>Bring back the closed tab</Item>
+          {addons.map((x) => <Item key={x.path} title="Opens the window of this extension in a tab" onClick={() => void tabs('new').then(() => nav({ url: x.popup! }))}>{x.name}</Item>)}
           <Item onClick={() => setView('bookmarks')}>Bookmarks</Item>
           <Item onClick={() => setView('history')}>History</Item>
           <Item onClick={() => setView('downloads')}>Downloads</Item>
@@ -192,7 +195,7 @@ export function Browser({ thread, hidden, running, state, settings, onSettings, 
       {state?.held && <div className="notice"><span>{state.signIn ? `The agent needs you to sign in to ${state.signIn}. It does not see what you type.` : 'You have the browser. The agent waits.'}</span><Button kind="primary" onClick={() => tabs('release')}>Hand back</Button></div>}
       {picking && <div className="notice"><span>Click something in the page, or draw a box. Esc ends it.</span></div>}
       {picked && <PickedForm key={picked.path + picked.text} id={thread.id} picked={picked} onError={onError} onDone={(text, changes) => {
-        if (text || changes) onComment({ id: crypto.randomUUID(), image: picked.image, file: picked.url, line: 0, code: `${picked.path}${picked.text ? ` "${picked.text}"` : ''}`, text: [text, changes && `I tried these changes in the page; make them in the source: ${changes}`].filter(Boolean).join('\n') })
+        if (text || changes) onComment({ id: crypto.randomUUID(), image: settings.browser.commentPictures ? picked.image : undefined, file: picked.url, line: 0, code: `${picked.path}${picked.text ? ` "${picked.text}"` : ''}`, text: [text, changes && `I tried these changes in the page; make them in the source: ${changes}`].filter(Boolean).join('\n') })
         setPicked(undefined)
         // Comments seldom come alone.
         if (text && !picked.marked) void pick(true)

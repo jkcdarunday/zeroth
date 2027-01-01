@@ -172,7 +172,7 @@ async function main() {
     // A thread on another computer has no files here, and its agent no hand in this browser.
     const threadOf = () => (remotes.hostOf(id) ? ({ ...remotes.meta(id)!, workspace: path.join(data, 'downloads') } as unknown as Thread) : engine.getThread(id))
     if (!b) browsers.set(id, (b = new BrowserTabs(id, window, {
-      emit, workspace: () => threadOf().workspace, webOnly: () => !!threadOf().webOnly, profile: () => profileOf(id), tempDir: path.join(data, 'downloads'), recordings: () => (engine.settings.recordBrowser && !remotes.hostOf(id) ? filmsOf(id) : undefined), confirm: (title, detail) => engine.confirm(id, title, detail),
+      emit, workspace: () => threadOf().workspace, webOnly: () => !!threadOf().webOnly, profile: () => profileOf(id), tempDir: path.join(data, 'downloads'), recordings: () => (engine.settings.recordBrowser && !remotes.hostOf(id) ? filmsOf(id) : undefined), confirm: (title, detail, right) => engine.confirm(id, title, detail, right),
       data: browserData, settings: () => engine.settings.browser, working: () => busy.has(id), downloadRule: (url) => engine.siteAccess(threadOf(), url, false, 'download'), openOutside: openUrl,
       browseRule: (url) => engine.siteAccess(threadOf(), url, false, 'browse'), right: rightOf,
     })))

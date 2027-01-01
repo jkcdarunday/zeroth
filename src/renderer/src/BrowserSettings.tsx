@@ -8,7 +8,7 @@ import { FolderPick, type PageProps, Pick, Row, Section, Sheet, Switch, Text } f
 import type { Page } from './settingsIndex'
 
 const ENGINES = { 'https://duckduckgo.com/?q=%s': 'DuckDuckGo', 'https://www.google.com/search?q=%s': 'Google', 'https://www.bing.com/search?q=%s': 'Bing', 'https://search.brave.com/search?q=%s': 'Brave Search', 'https://www.startpage.com/do/search?q=%s': 'Startpage' }
-const ACTIONS: Record<SiteAction, string> = { browse: 'Use', download: 'Download', upload: 'Upload' }
+const ACTIONS: Record<SiteAction, string> = { browse: 'Use', download: 'Download', upload: 'Upload', tools: 'Its tools' }
 const HOUR = 3_600_000
 const SINCE: [number, string][] = [[HOUR, 'The last hour'], [24 * HOUR, 'The last day'], [7 * 24 * HOUR, 'The last week'], [0, 'All time']]
 const PLACES = { inside: 'In the side panel', outside: 'In your own browser' }
@@ -77,7 +77,7 @@ export function BrowserSettingsPage({ draft, set, onPage, onVisit }: PageProps &
           setAdding(false)
         }}><input name="host" autoFocus className="grow" aria-label="Site to add" placeholder="docs.python.org" /><Button kind="primary">Add site</Button></form>}
         <table className="site-rules"><thead><tr><th>Site</th>{Object.values(ACTIONS).map((a) => <th key={a}>{a}</th>)}<th /></tr></thead><tbody>
-          <tr><td>All others</td>{(Object.keys(ACTIONS) as SiteAction[]).map((a) => <td key={a}><Rule label={`${ACTIONS[a]}, all others`} value={defaults[a]} onChange={(r) => rules({ defaults: { ...defaults, [a]: r! } })} /></td>)}<td /></tr>
+          <tr><td>All others</td>{(Object.keys(ACTIONS) as SiteAction[]).map((a) => <td key={a}><Rule label={`${ACTIONS[a]}, all others`} value={defaults[a] ?? 'ask'} onChange={(r) => rules({ defaults: { ...defaults, [a]: r! } })} /></td>)}<td /></tr>
           {sites.map((s, i) => <tr key={s.host}><td><code>{s.host}</code></td>{(Object.keys(ACTIONS) as SiteAction[]).map((a) => <td key={a}><Rule inherit label={`${ACTIONS[a]}, ${s.host}`} value={s[a]} onChange={(r) => rules({ sites: sites.with(i, { ...s, [a]: r }) })} /></td>)}<td><button type="button" className="icon" aria-label={`Remove ${s.host}`} title={`Remove ${s.host}`} onClick={() => rules({ sites: sites.filter((_, j) => j !== i) })}><Trash2 /></button></td></tr>)}
         </tbody></table>
         <Row label="Ask me before it" note="Whatever the site. Payments ask even with full access."><Pick value={b.confirm} options={{ pay: 'orders or pays', send: 'orders, pays or sends a form', never: 'Do not ask' }} onChange={(confirm: typeof b.confirm) => put({ confirm })} /></Row>
@@ -85,7 +85,8 @@ export function BrowserSettingsPage({ draft, set, onPage, onVisit }: PageProps &
         <Row label="Work in a tab of its own" note="So that the page you are reading stays"><Switch on={b.ownTab} onChange={(ownTab) => put({ ownTab })} /></Row>
         <Row label="Read public pages without opening them" note="Quicker, and without your sign-ins. The same rules apply."><Switch on={b.fetch} onChange={(fetch) => put({ fetch })} /></Row>
         <Row label="Look into my browsing history" note="So that you can ask for a page you saw last week"><Pick value={b.historyAccess} options={RULES} onChange={(historyAccess: SiteRule) => put({ historyAccess })} /></Row>
-        <Row label="Tools that a page offers" note="Some websites offer their functions to agents (WebMCP). Each use asks first."><Switch on={b.siteTools} onChange={(siteTools) => put({ siteTools })} /></Row>
+        <Row label="Pictures in comments" note="When you point at something in a page, the agent also gets a picture of it"><Switch on={b.commentPictures} onChange={(commentPictures) => put({ commentPictures })} /></Row>
+        <Row label="Tools that a page offers" note="Some websites offer their functions to agents (WebMCP). Each use asks first, unless the list above says otherwise."><Switch on={b.siteTools} onChange={(siteTools) => put({ siteTools })} /></Row>
       </Section>
       <Section title="In your own browser"><Row label="Extension for Chrome, Edge and their relatives" note="Threads in the side panel, and “Ask Zeroth” in the menu of pages, selections and videos. In the browser, open chrome://extensions, switch on developer mode, and load the folder that opens here. Then pair it as in Settings, Connections."><Button type="button" onClick={() => void api.showData('extension').catch(failed)}>Open the folder</Button></Row></Section>
       <Section title="For developers">
@@ -123,7 +124,7 @@ function Addons({ draft, set, onVisit, onError }: PageProps & { onVisit?(url: st
   useEffect(() => { const look = () => void api.browserExtensions().then(setList, onError), timer = setTimeout(look, 900); look(); return () => clearTimeout(timer) }, [key])
   const put = (extensions: typeof wanted) => set({ browser: { ...draft.browser, extensions } })
   const add = (from: 'folder' | 'file') => api.pickExtension(from).then((path) => { if (path) put([...wanted.filter((e) => e.path !== path), { path, on: true }]) }, onError)
-  return <Section title="Extensions" note="Those made for Chrome that work on pages, such as blockers and dark modes. They see every page you open here. Those that need a button in the toolbar do not work." actions={<><Button type="button" onClick={() => add('file')}>From a file</Button><Button type="button" onClick={() => add('folder')}>From a folder</Button></>}>
+  return <Section title="Extensions" note="Those made for Chrome that work on pages, such as blockers and dark modes. They see every page you open here. Their buttons are in the menu of the browser and open as a tab, where those that act on the page in front may not work." actions={<><Button type="button" onClick={() => add('file')}>From a file</Button><Button type="button" onClick={() => add('folder')}>From a folder</Button></>}>
     {!wanted.length && <small className="nothing">None yet.</small>}
     {wanted.map((w) => { const e = list.find((x) => x.path === w.path); return <Row key={w.path} label={<span translate="no">{e?.name ?? w.path}</span>} note={e?.problem ?? e?.version} bad={!!e?.problem}>{e?.options && onVisit && <Button type="button" onClick={() => onVisit(e.options!)}>Open</Button>}<Switch label={`Use ${e?.name ?? w.path}`} on={w.on} onChange={(on) => put(wanted.map((x) => (x === w ? { ...x, on } : x)))} /><button type="button" className="icon" aria-label={`Remove ${e?.name ?? w.path}`} title={`Remove ${e?.name ?? w.path}`} onClick={() => put(wanted.filter((x) => x !== w))}><Trash2 /></button></Row> })}
   </Section>

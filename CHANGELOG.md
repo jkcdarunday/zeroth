@@ -45,6 +45,8 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 - A new thread lets you choose the environment of the project, and its suggestions come from the files of the project.
 - Hooks also run before and after each request to the model and when you stop the work. They can ask an MCP server, run beside the work, and have another command on Windows.
 - Settings, Configuration lists the language servers. Actions of a project have icons, and an AGENTS.override.md stands in for your own AGENTS.md.
+- When the agent wants to download from, upload to or use the tools of a website, the question can allow it for that site for good. Settings, Browser lists it.
+- Browser extensions with a button open from the menu of the browser, and comments on a page can go without a picture.
 
 ## 0.0.4 (2026-12-31)
 

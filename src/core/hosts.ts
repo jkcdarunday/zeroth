@@ -24,5 +24,5 @@ export const siteName = (url: string) => { const { protocol, origin, hostname, p
 /** The strictest rule that names the site, otherwise the general one. */
 export function siteRule(rules: Settings['siteRules'], url: string, what: SiteAction): SiteRule {
   const own = rules.sites.filter((r) => r[what] && siteMatches(r.host, url)).map((r) => r[what]!)
-  return own.includes('block') ? 'block' : own.includes('ask') ? 'ask' : own.includes('allow') ? 'allow' : rules.defaults[what]
+  return own.includes('block') ? 'block' : own.includes('ask') ? 'ask' : own.includes('allow') ? 'allow' : rules.defaults[what] ?? 'ask'
 }

@@ -3,7 +3,8 @@ import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { type BrowserWindow, type ContextMenuParams, type DownloadItem, Menu, type MenuItemConstructorOptions, app, clipboard } from 'electron'
-import type { BrowserSettings, EngineEvent, Rect, SiteRight, SiteRule } from '../shared/types'
+import type { BrowserSettings, EngineEvent, Rect, SiteAction, SiteRight, SiteRule } from '../shared/types'
+import { siteName } from '../core/hosts'
 import type { BrowserData } from './browserData'
 import { resolveReal } from '../core/tools/paths'
 import { AgentBrowser, type Profile, type TabHost, browserSession, partitionOf } from './browser'
@@ -20,7 +21,7 @@ export interface TabsDeps {
   tempDir: string
   /** Where recordings go, or nothing when they are switched off. */
   recordings(): string | undefined
-  confirm(title: string, detail: string): Promise<boolean>
+  confirm(title: string, detail: string, right?: { host: string; what: SiteAction }): Promise<boolean>
   data: BrowserData
   settings(): BrowserSettings
   /** Whether the agent of this thread is at work, so that what happens in the browser is its doing. */
@@ -313,11 +314,11 @@ export class BrowserTabs implements TabHost {
     const temp = path.join(this.deps.tempDir, randomUUID())
     item.setSavePath(temp)
     item.pause()
-    const name = fileName(item), rule = this.deps.downloadRule(isWebPage(from.url) ? from.url : item.getURL()), entry = this.deps.data.started(name, item.getURL(), item.getTotalBytes())
+    const name = fileName(item), site = isWebPage(from.url) ? from.url : item.getURL(), rule = this.deps.downloadRule(site), entry = this.deps.data.started(name, item.getURL(), item.getTotalBytes())
     const finished = new Promise<boolean>((resolve) => item.once('done', (_e, state) => resolve(state === 'completed')))
     const job = (async () => {
       const size = item.getTotalBytes()
-      const ok = rule === 'allow' || (rule !== 'block' && await this.deps.confirm(`Download ${name}`, `${item.getURL().slice(0, 500)}\n${size ? `${Math.ceil(size / 1024)} KB` : 'Unknown size'}, saved to downloads/ in the workspace`).catch(() => false))
+      const ok = rule === 'allow' || (rule !== 'block' && await this.deps.confirm(`Download ${name}`, `${item.getURL().slice(0, 500)}\n${size ? `${Math.ceil(size / 1024)} KB` : 'Unknown size'}, saved to downloads/ in the workspace`, isWebPage(site) ? { host: siteName(site), what: 'download' } : undefined).catch(() => false))
       if (!ok) {
         item.cancel()
         this.deps.data.ended(entry, 'failed')

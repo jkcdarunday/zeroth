@@ -719,6 +719,8 @@ export interface ApprovalRequest {
   origin?: string
   /** The site that "site" allows for good, and "block" blocks. */
   site?: string
+  /** What "site" would allow on a site for good, other than using it. */
+  right?: { host: string; what: SiteAction }
   /** Command prefix that "always" would allow in this project. */
   rule?: string[]
   /** "server/tool" that "always" would allow. */
@@ -805,7 +807,7 @@ export interface Bookmark { url: string; title: string; at: number }
 export interface Contact { id: string; name: string; email?: string; phone?: string; company?: string; street?: string; city?: string; postcode?: string; region?: string; country?: string }
 /** How a page is shown for trying things out. */
 export interface PageView { width?: number; height?: number; mobile?: boolean; dark?: boolean; network?: 'slow' | 'medium' | 'offline' }
-export interface BrowserExtension { path: string; name: string; version: string; on: boolean; id?: string; options?: string; problem?: string }
+export interface BrowserExtension { path: string; name: string; version: string; on: boolean; id?: string; options?: string; /** The page behind its button. */ popup?: string; problem?: string }
 /** A password manager of others, used through its command. */
 export interface PasswordTool { id: 'op' | 'bw' | 'pass'; name: string; found: boolean; locked: boolean; problem?: string }
 export interface PageDialog { type: string; message: string; value: string }
@@ -834,7 +836,7 @@ export interface BrowserState {
   /** What searching in the page found. */
   found?: { at: number; of: number }
 }
-export type SiteAction = 'browse' | 'download' | 'upload'
+export type SiteAction = 'browse' | 'download' | 'upload' | 'tools'
 export type SiteRule = 'ask' | 'allow' | 'block'
 export interface SiteRules extends Partial<Record<SiteAction, SiteRule>> { host: string }
 export interface BrowserSettings {
@@ -848,6 +850,8 @@ export interface BrowserSettings {
   passwords: boolean
   /** In a narrow panel, pages are shown smaller and not as on a phone. */
   desktopWidth: boolean
+  /** Comments on a page carry a picture of what they are about. */
+  commentPictures: boolean
   /** Lets the agent use tools that a page offers (WebMCP). */
   siteTools: boolean
   /** Lets the agent use the whole DevTools protocol, after asking for each site. */

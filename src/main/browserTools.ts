@@ -6,7 +6,7 @@ import { SAVE, toSave } from '../core/tools/savePicture'
 import { askSite } from '../core/tools/web'
 import type { BrowserData } from './browserData'
 import { type Tool, type ToolContext, type ToolResult, optNum, str } from '../core/tools/types'
-import { siteKey } from '../core/hosts'
+import { siteKey, siteName } from '../core/hosts'
 import { locate } from '../core/tools/paths'
 import type { AgentBrowser, Risk } from './browser'
 import type { BrowserTabs } from './browserTabs'
@@ -254,7 +254,7 @@ export function browserTools(getTabs: () => BrowserTabs, sight: () => Sight, dat
         const p = await point(b, args)
         const rule = ctx.siteAccess(b.url, b.external, 'upload')
         if (rule === 'block') throw new Error(`The user does not allow uploads to ${new URL(b.url).hostname}.`)
-        if (rule === 'ask') await ctx.approve(`Upload ${rel} to ${new URL(b.url).host}`, abs)
+        if (rule === 'ask') await ctx.approve(`Upload ${rel} to ${new URL(b.url).host}`, abs, b.external ? undefined : { right: { host: siteName(b.url), what: 'upload' } })
         await b.highlight(p.rect)
         await b.upload(abs, () => b.click(p.x, p.y))
         await b.highlight()
@@ -360,7 +360,9 @@ export function browserTools(getTabs: () => BrowserTabs, sight: () => Sight, dat
         await authorize(ctx, b, from)
         const { host, origin } = new URL(from), page = new URL(b.url)
         const key = `site tool ${origin} ${name}`
-        if (!ctx.remembered(key)) await ctx.approve(`Use "${name}" of ${host}${page.host === host ? '' : `, shown inside ${page.host}`}`, JSON.stringify(args.input, null, 1).slice(0, 3000), { origin: key })
+        const rule = ctx.siteAccess(from, b.external, 'tools')
+        if (rule === 'block') throw new Error(`The user does not allow the tools of ${host}.`)
+        if (rule === 'ask' && !ctx.remembered(key)) await ctx.approve(`Use "${name}" of ${host}${page.host === host ? '' : `, shown inside ${page.host}`}`, JSON.stringify(args.input, null, 1).slice(0, 3000), { origin: key, ...(!b.external && { right: { host: siteName(from), what: 'tools' as const } }) })
         return { text: clip(await b.callSiteTool(tool, args.input as object, ctx.signal), 20_000) }
       },
     } satisfies Tool] : []),

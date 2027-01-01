@@ -70,8 +70,8 @@ it('works inside frames of other sites, uploads, downloads, and reads the consol
   ]
   await send(page, 'go')
   await page.getByText(/^Upload photo.txt to localhost/).waitFor()
-  snap('browser-upload-approval')
-  await button('Allow once').click()
+  snap('browser-upload-approval'); await button('Always allow uploads here').click()
+  expect((await page.evaluate(async () => (await (window as any).zeroth.invoke('getState', [])).value.settings)).siteRules.sites.at(-1)).toMatchObject({ upload: 'allow' })
   await page.getByRole('heading', { name: 'Download _.._.report.txt' }).waitFor()
   await button('Allow once').click()
   await page.getByText('All done.').waitFor()

@@ -17,7 +17,7 @@ it('takes only sound parts of a shared theme', () => {
   expect(lookStyles({ background: '#1a1b26' }, 'dark')['--line']).toContain('#1a1b26')
 })
 it('uses the strictest rule for a site', () => {
-  const rules = { defaults: { browse: 'ask', download: 'ask', upload: 'block' } as const, sites: [{ host: '*.example.com', browse: 'allow' as const }, { host: 'bad.example.com', browse: 'block' as const, upload: 'allow' as const }] }
+  const rules = { defaults: { browse: 'ask', download: 'ask', upload: 'block', tools: 'ask' } as const, sites: [{ host: '*.example.com', browse: 'allow' as const }, { host: 'bad.example.com', browse: 'block' as const, upload: 'allow' as const }] }
   expect(siteRule(rules, 'https://a.example.com', 'browse')).toBe('allow')
   expect(siteRule(rules, 'https://bad.example.com', 'browse')).toBe('block')
   expect(siteRule(rules, 'https://a.example.com', 'upload')).toBe('block')

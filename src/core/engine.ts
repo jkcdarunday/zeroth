@@ -1830,10 +1830,10 @@ export class Engine {
   }
 
   /** A yes-or-no question from another part of the app, such as the browser, on behalf of a thread. */
-  async confirm(id: string, title: string, detail: string): Promise<boolean> {
+  async confirm(id: string, title: string, detail: string, right?: Remember['right']): Promise<boolean> {
     const t = this.getThread(id)
     const run = this.runs.get(id)
-    if (run) return this.askApproval(t, run, 'browser', title, detail, undefined, true).then(() => true, () => false)
+    if (run) return this.askApproval(t, run, 'browser', title, detail, right && { right }, true).then(() => true, () => false)
     return (await this.request(t, new AbortController().signal, { tool: 'browser', title, detail })).decision !== 'deny'
   }
 
@@ -1859,12 +1859,17 @@ export class Engine {
     if (hook.decision === 'allow') return true
     if (this.asksAs(t) === 'never') throw new ToolDenied(`This goes beyond what this thread may do ("${title}"), and it never asks. Find a way within the sandbox, or say in your summary what is missing.`)
     if (run.unattended) throw new ToolDenied(`This needs the user's approval ("${title}"), and this run is unattended, so it was denied. Continue without it and mention it in your summary.`)
-    const { decision, note } = await this.request(t, run.abort.signal, { tool, title, detail, origin: remember?.origin, site: remember?.site ?? remember?.app, rule: remember?.rule, mcpTool: remember?.mcpTool, session: remember?.session?.label, grant: remember?.grant })
+    const { decision, note } = await this.request(t, run.abort.signal, { tool, title, detail, origin: remember?.origin, site: remember?.site ?? remember?.app, right: remember?.right, rule: remember?.rule, mcpTool: remember?.mcpTool, session: remember?.session?.label, grant: remember?.grant })
     ;(run.decisions ??= []).push({ what: title, about: detail.split('\n')[0]!.slice(0, 300), by: 'user', ok: decision !== 'deny' && decision !== 'block', why: run.doubt })
     run.doubt = undefined
     if (remember?.site && (decision === 'site' || decision === 'block')) {
       const { siteRules } = this.settings, host = remember.site, was = siteRules.sites.find((s) => s.host === host)
       this.settings.siteRules = { ...siteRules, sites: [...siteRules.sites.filter((s) => s !== was), { ...was, host, browse: decision === 'site' ? 'allow' : 'block' }] }
+      this.deps.onSettings?.()
+    }
+    if (remember?.right && decision === 'site') {
+      const { siteRules } = this.settings, { host, what } = remember.right, was = siteRules.sites.find((s) => s.host === host)
+      this.settings.siteRules = { ...siteRules, sites: [...siteRules.sites.filter((s) => s !== was), { ...was, host, [what]: 'allow' }] }
       this.deps.onSettings?.()
     }
     if (remember?.app && (decision === 'site' || decision === 'block')) {

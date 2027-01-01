@@ -46,8 +46,8 @@ export class Extensions {
       type Manifest = { name?: string; version?: string; default_locale?: string; options_page?: string; options_ui?: { page?: string }; action?: { default_popup?: string }; browser_action?: { default_popup?: string } }
       const live = running.find((e) => path.resolve(e.path) === path.resolve(p))
       const m = (live?.manifest ?? await readFile(path.join(p, 'manifest.json'), 'utf8').then((t) => JSON.parse(t.replace(/^\uFEFF/, '')), () => ({}))) as Manifest
-      const page = m.options_ui?.page ?? m.options_page ?? m.action?.default_popup ?? m.browser_action?.default_popup
-      return { path: p, on, name: live?.name ?? (m.name?.startsWith('__MSG_') ? path.basename(p) : m.name ?? path.basename(p)), version: m.version ?? '', id: live?.id, problem: this.problems.get(path.resolve(p)), ...(live && page && { options: `chrome-extension://${live.id}/${page.replace(/^\//, '')}` }) }
+      const popup = m.action?.default_popup ?? m.browser_action?.default_popup, page = m.options_ui?.page ?? m.options_page ?? m.action?.default_popup ?? m.browser_action?.default_popup
+      return { path: p, on, name: live?.name ?? (m.name?.startsWith('__MSG_') ? path.basename(p) : m.name ?? path.basename(p)), version: m.version ?? '', id: live?.id, problem: this.problems.get(path.resolve(p)), ...(live && popup && { popup: `chrome-extension://${live.id}/${popup.replace(/^\//, '')}` }), ...(live && page && { options: `chrome-extension://${live.id}/${page.replace(/^\//, '')}` }) }
     }))
   }
 }
