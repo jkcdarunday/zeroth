@@ -1,4 +1,4 @@
-import { AppWindow, Bot, FileText, Folder, Globe, MessageCircle, MousePointer2, Plug, Search, Smartphone, Sparkles, SquareTerminal } from 'lucide-react'
+import { AppWindow, Blocks, Bot, FileText, Folder, Globe, MessageCircle, MousePointer2, Plug, Search, Smartphone, Sparkles, SquareTerminal } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { Settings, SkillInfo, TerminalInfo, TextFile, Thread, ThreadMeta } from '../../shared/types'
 import { api, isRemote } from './api'
@@ -32,13 +32,14 @@ async function toolsFor(q: string, { settings: s, servers, onSetUp }: Around): P
 
 export async function mentionsFor(query: string, thread: Thread, around: Around | undefined, skills: SkillInfo[]): Promise<Offer[]> {
   const q = query.toLowerCase(), fits = (...s: (string | undefined)[]) => s.some((x) => x?.toLowerCase().includes(q))
-  const [files, tools] = await Promise.all([api.findFiles(thread.id, query, true), around ? toolsFor(q, around) : []])
+  const [files, tools, plugins] = await Promise.all([api.findFiles(thread.id, query, true), around ? toolsFor(q, around) : [], around && !isRemote && !thread.webOnly && around.settings.pluginsOn ? api.listPlugins().catch(() => []) : []])
   const file = (f: string): Offer => (f.endsWith('/') ? { key: f, group: 'Files', icon: <Folder />, label: f, text: `@${f}` } : { key: f, group: 'Files', icon: fileIcon(f), label: folderName(f), note: f.slice(0, -folderName(f).length), text: `@${f}` })
   const few = query ? 5 : 3
   return [
     ...tools,
     ...files.slice(0, query ? 8 : 5).map(file),
     ...skills.filter((s) => fits(s.name, s.description)).slice(0, few).map((s): Offer => ({ key: `skill ${s.name}`, group: 'Skills', icon: <Sparkles />, label: s.name, note: s.description, text: `$${s.name}` })),
+    ...plugins.filter((p) => p.enabled && fits(p.name, p.about)).slice(0, few).map((p): Offer => ({ key: `plugin ${p.id}`, group: 'Plugins', icon: <Blocks />, label: p.name, note: p.about, along: async () => ({ name: `Plugin: ${p.name}`, text: `The user wants the plugin "${p.name}" used for this.${p.skills.length ? ` Its skills: ${p.skills.join(', ')}.` : ''}${p.agents.length ? ` Its subagents: ${p.agents.join(', ')}.` : ''}${p.contents?.servers.length ? ` Its MCP servers: ${p.contents.servers.join('; ')}.` : ''}` }) })),
     ...(around?.threads ?? []).filter((t) => t.id !== thread.id && !t.empty && !t.parentId && !t.temporary && fits(t.title)).slice(0, few).map((t): Offer => ({ key: t.id, group: 'Threads', icon: <MessageCircle />, label: t.title, note: folderName(t.project), along: async () => ({ name: `Thread: ${t.title}`, text: (await api.transcript(t.id, false)).slice(-80_000) }) })),
     ...(around?.terminals ?? []).filter((t) => fits(t.name, 'terminal')).slice(0, few).map((t): Offer => ({ key: t.id, group: 'Terminals', icon: t.agent ? <Bot /> : <SquareTerminal />, label: t.name, along: async () => ({ name: `Terminal: ${t.name}`, text: await terminalText(t.id) }) })),
     ...(isRemote ? [] : around?.pages ?? []).filter((p) => fits(p.title, p.url)).slice(0, few).map((p): Offer => ({ key: `page ${p.id}`, group: 'Pages', icon: <Globe />, label: p.title || p.url, note: p.title ? p.url : undefined, along: async () => ({ name: `Page: ${p.title || p.url}`, text: `${p.url}\n\n${await api.browserText(thread.id, p.id)}`.slice(0, 80_000) }) })),

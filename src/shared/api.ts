@@ -1,7 +1,7 @@
 import type { AndroidFrame, AndroidOffer, AndroidState, AndroidSystem } from './android'
 import type { LISTS, SERVERS } from '../core/suggested'
 import type { Trial, LlamaVariant, ModelsState, OfferedFamily, OfferedModel } from './models'
-import type { FolderLoss, ImageData, ModelRef, FoundServer, ContainerInfo, SearchServer, ShippedExtension, StatusInfo, ContextUse, InstalledInfo, ServerPrompt } from './types'
+import type { CodeServer, FolderLoss, ImageData, ModelRef, FoundServer, ContainerInfo, SearchServer, ShippedExtension, StatusInfo, ContextUse, InstalledInfo, ServerPrompt } from './types'
 import type { UpdateInfo, MadeThing, Finding, ProjectEnvironment, ScheduledTask, QueuedMessage, ApprovalDecision, ApprovalRequest, ForgetHistory, Bookmark, BrowserExtension, Contact, PasswordTool, BrowserDownload, BrowserVisit, Catalogue, ChromeTab, ClearBrowserData, DeepLink, ThreadStart, EditorInfo, EngineEvent, ExtensionInfo, McpStatus, HelperTool, HistoryEntry, ImportItem, Memory, ModelInfo, PackInfo, PageAction, PageHosts, PageInfo, PluginInfo, PullDetail, PullFilter, PullReview, PullSummary, Recording, Rect, ReviewScope, RunStatus, SavedLogin, Settings, SkillInfo, Judged, Statistics, StorageInfo, Suggestion, TerminalInfo, TextFile, Thread, ThreadMeta, VoiceTake } from './types'
 
 import type { Dot, DotChange, DotLook } from './dots'
@@ -34,7 +34,7 @@ export interface Api {
   projectInfo(project: string): Promise<RepoInfo | undefined>
   /** An empty project makes a chat without one. */
   createThread(project: string, opts?: NewThreadOptions): Promise<Thread>
-  updateThread(id: string, patch: Partial<Pick<Thread, 'memories' | 'title' | 'model' | 'approvalMode' | 'effort' | 'pinned' | 'unread' | 'planning' | 'findings' | 'start' | 'profile' | 'grants' | 'recap' | 'follow'>>): Promise<void>
+  updateThread(id: string, patch: Partial<Pick<Thread, 'memories' | 'title' | 'model' | 'approvalMode' | 'effort' | 'pinned' | 'unread' | 'planning' | 'findings' | 'start' | 'profile' | 'grants' | 'recap' | 'follow' | 'persistent'>>): Promise<void>
   /** Goes on with a thread in another project. */
   moveTo(id: string, project: string): Promise<void>
   /** A conversation beside a thread, which knows it so far and does not interrupt it. */
@@ -113,6 +113,7 @@ export interface Api {
   /** A code that the user writes into the chat. */
   connectChannel(id: string): Promise<string>
   testChannel(id: string): Promise<void>
+  codeServers(): Promise<CodeServer[]>
   listDir(id: string, dir: string): Promise<{ name: string; dir: boolean }[]>
   openExternally(id: string, file: string): Promise<void>
   /** In the container of the project if it has a lasting one, unless `outside`. */

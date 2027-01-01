@@ -38,10 +38,14 @@ async function include(text: string, dir: string, root: string, seen: string[], 
 export async function globalInstructions(dirs: string[]): Promise<{ text: string; files: string[] }> {
   const parts: string[] = [], files: string[] = []
   for (const dir of dirs) {
-    const file = path.join(dir, 'AGENTS.md'), text = (await readFile(file, 'utf8').catch(() => '')).trim()
-    if (!text) continue
-    files.push(file)
-    parts.push(await include(text, dir, dir, files))
+    // One with "override" in its name stands in for the other, as in a project.
+    for (const file of ['AGENTS.override.md', 'AGENTS.md'].map((n) => path.join(dir, n))) {
+      const text = (await readFile(file, 'utf8').catch(() => '')).trim()
+      if (!text) continue
+      files.push(file)
+      parts.push(await include(text, dir, dir, files))
+      break
+    }
   }
   return { text: parts.join('\n\n'), files }
 }

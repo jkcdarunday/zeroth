@@ -12,7 +12,7 @@
 Zeroth shows the last two and asks before using them. It asks again when they, or scripts they name, change.
 
 Events: `thread_start`, `user_message`, `before_tool`, `after_tool`, `approval`, `before_compact`, `subagent_start`,
-`subagent_end`, `run_end`. A hook gets JSON on standard input and may print
+`subagent_end`, `run_end`, `thread_end`, `after_compact`, `before_model`, `after_model`, `interrupt`. A hook gets JSON on standard input and may print
 `{"decision": "allow" | "ask" | "deny", "reason": "…", "text": "…", "args": {}}`.
 
 ## As a plugin

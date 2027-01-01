@@ -8,7 +8,7 @@ import { copyTree, nameOf, obtain, parseSource } from './sources'
 import { variablesOf } from './mcp'
 import { resolveReal } from './tools/paths'
 
-export const HOOK_EVENTS: HookEvent[] = ['thread_start', 'user_message', 'before_tool', 'after_tool', 'approval', 'before_compact', 'after_compact', 'subagent_start', 'subagent_end', 'run_end', 'thread_end']
+export const HOOK_EVENTS: HookEvent[] = ['thread_start', 'user_message', 'before_tool', 'after_tool', 'approval', 'before_compact', 'after_compact', 'subagent_start', 'subagent_end', 'run_end', 'thread_end', 'before_model', 'after_model', 'interrupt']
 
 /** MCP servers and hooks that come with a repository or a plugin instead of the user's settings. */
 export interface PluginProcess { name: string; command: string; env?: Record<string, string> }
@@ -49,9 +49,9 @@ function parseHooks(text: string, home: string): Hook[] {
   if (!ownHooks(text)) return parseForeign((JSON.parse(within(text, home)) as { hooks: Record<string, unknown> }).hooks, home)
   const all = (JSON.parse(text.replace(DATA, () => JSON.stringify(dataOf(home)).slice(1, -1))) as { hooks?: any[] }).hooks ?? []
   return all.map((h) => {
-    if (!HOOK_EVENTS.includes(h.event) || typeof h.command !== 'string') throw new Error(`a hook needs a command and one of these events: ${HOOK_EVENTS.join(', ')}`)
+    if (!HOOK_EVENTS.includes(h.event) || (typeof h.command !== 'string' && !(typeof h.mcp?.server === 'string' && typeof h.mcp.tool === 'string'))) throw new Error(`a hook needs a command, or a server and a tool under "mcp", and one of these events: ${HOOK_EVENTS.join(', ')}`)
     for (const pattern of [h.tools, h.matches]) if (pattern !== undefined) new RegExp(pattern)
-    return { event: h.event, command: h.command, tools: h.tools, enabled: true, home, ...(h.matches && { matches: String(h.matches) }), ...(Number(h.timeout) > 0 && { timeout: Number(h.timeout) }) }
+    return { event: h.event, command: h.command ?? '', ...(h.mcp && { mcp: { server: h.mcp.server, tool: h.mcp.tool, input: h.mcp.input } }), ...(h.async === true && { async: true }), ...(typeof h.windows === 'string' && { windows: h.windows }), tools: h.tools, enabled: true, home, ...(h.matches && { matches: String(h.matches) }), ...(Number(h.timeout) > 0 && { timeout: Number(h.timeout) }) }
   })
 }
 
@@ -79,7 +79,7 @@ export async function loadPack(dir: string, home: string, mcpNames = ['mcp_confi
   }
   const hash = createHash('sha256').update(JSON.stringify([mcp, hooks, ...(more ? [named] : [])]))
   // Trust covers the scripts too: the agent can edit files here, and hooks run outside its sandbox.
-  const words = [...pack.servers.flatMap((s) => [s.command ?? '', ...(s.args ?? [])]), ...pack.processes.flatMap((x) => x.command.match(/"[^"]*"|'[^']*'|\S+/g)?.map((w) => w.replace(/^(["'])(.*)\1$/, '$2')) ?? []), ...pack.hooks.flatMap((h) => h.command.replace(/\$\{?(?:CLAUDE_PLUGIN_ROOT|CODEX_PLUGIN_ROOT|PLUGIN_ROOT|CLAUDE_PROJECT_DIR)\}?["']?/g, () => home).split(/[\s"';&|()]+/))]
+  const words = [...pack.servers.flatMap((s) => [s.command ?? '', ...(s.args ?? [])]), ...pack.processes.flatMap((x) => x.command.match(/"[^"]*"|'[^']*'|\S+/g)?.map((w) => w.replace(/^(["'])(.*)\1$/, '$2')) ?? []), ...pack.hooks.flatMap((h) => `${h.command} ${h.windows ?? ''}`.replace(/\$\{?(?:CLAUDE_PLUGIN_ROOT|CODEX_PLUGIN_ROOT|PLUGIN_ROOT|CLAUDE_PROJECT_DIR)\}?["']?/g, () => home).split(/[\s"';&|()]+/))]
   for (const word of [...new Set(words)].filter(Boolean).sort()) {
     const abs = await resolveReal(home, word).catch(() => undefined)
     const body = abs?.startsWith(home + path.sep) ? await readFile(abs).catch(() => undefined) : undefined
@@ -93,7 +93,7 @@ export const packInfo = (p: Pack, trusted: boolean): PackInfo => ({
   hash: p.hash, trusted, error: p.error,
   servers: p.servers.map((s) => `${s.name}: ${s.type === 'http' ? s.url : [s.command, ...(s.args ?? [])].join(' ')}${variablesOf(s).length ? ` (gets ${variablesOf(s).join(', ')} from this computer)` : ''}`),
   ...(p.processes.length && { processes: p.processes.map((x) => `${x.name}: ${x.command}`) }),
-  hooks: p.hooks.map((h) => `${h.event}${h.tools ? ` (${h.tools})` : ''}: ${h.command}`),
+  hooks: p.hooks.map((h) => `${h.event}${h.tools ? ` (${h.tools})` : ''}: ${h.mcp ? `${h.mcp.tool} of ${h.mcp.server}` : h.command}${h.windows ? ` (Windows: ${h.windows})` : ''}`),
 })
 
 const PLUGIN_NAME = /^[a-z0-9][\w.-]*$/i

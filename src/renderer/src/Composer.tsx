@@ -1,6 +1,6 @@
 import { contextOf } from '../../shared/context'
 import { ContextView } from './ContextView'
-import { ArrowUp, ArrowDown, AtSign, Bot, Code, Film, CornerDownRight, FileText, Gauge, Lightbulb, LoaderCircle, Mic, Paperclip, Pencil, Plus, Repeat, Slash, Square, Target, Terminal, X } from 'lucide-react'
+import { ArrowUp, ArrowDown, AtSign, Bot, Code, Film, CornerDownRight, FileText, FolderOpen, Gauge, Lightbulb, LoaderCircle, Mic, Paperclip, PenLine, Pencil, Plus, Repeat, Slash, Square, Target, Terminal, X } from 'lucide-react'
 import { draftOf, keepDraft } from './drafts'
 import { contextFile } from './editorContext'
 import { Fragment, type RefObject, useContext, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
@@ -15,7 +15,9 @@ import { LookContext, enterSends } from './look'
 import { type Around, type Offer, mentionsFor, skillOffers } from './mentions'
 import { isMedia, takeMedia } from './media'
 import { Menu, MenuButton } from './Menu'
-import { EffortPicker, ModelPicker, ModePicker } from './Pickers'
+import { EffortPicker, ModelPicker, ModePicker, effortsFor } from './Pickers'
+import { Sketch } from './Sketch'
+import { inEditor } from './editorBridge'
 import { keepPrompt, nextPoint, prompts } from './prompts'
 import { base64Of, pictureOf, view } from './Viewer'
 import { TalkButton } from './Talk'
@@ -67,6 +69,7 @@ export function Composer({ thread, editor, run, models, voice, talk, comments, h
   useLayoutEffect(() => { if (caret.current !== undefined) input.current?.setSelectionRange(caret.current, caret.current); caret.current = undefined }, [text])
   const running = run.status !== 'idle', shift = useRef(false)
   const { limits, sendWith, followUp, formatted, smart, spell, showContext, statusLine, efforts, fullAccess, voice: speech } = useContext(LookContext), queues = followUp === 'queue'
+  const levels = effortsFor(thread.model, thread.model && models[thread.model.providerId]?.models.find((m) => m.id === thread.model!.model), limits.modelSettings, efforts)
   const update = (patch: Parameters<typeof api.updateThread>[1]) => api.updateThread(thread.id, patch).catch(onError)
   const [skills, setSkills] = useState<SkillInfo[]>([]), [offered, setOffered] = useState<ServerPrompt[]>([])
   const [mention, setMention] = useState<{ start: number; query: string; sign: '@' | '$' }>()
@@ -94,8 +97,8 @@ export function Composer({ thread, editor, run, models, voice, talk, comments, h
     search: () => setSearching(true), background: () => void latest.current.background(),
     dictate: () => void latest.current.speak().catch(onError), talk: () => talk?.(),
     otherWay: () => void latest.current.otherWay(),
-    effort: (by) => { const list = efforts, at = list.indexOf(latest.current.effort), next = by ? list[Math.max(0, Math.min(list.length - 1, at + by))] : list[(at + 1) % list.length]; if (next) void update({ effort: next }) },
-  }), [efforts])
+    effort: (by) => { const list = levels, at = list.indexOf(latest.current.effort), next = by ? list[Math.max(0, Math.min(list.length - 1, at + by))] : list[(at + 1) % list.length]; if (next) void update({ effort: next }) },
+  }), [levels.join()])
   const commands = slash ? [...COMMANDS, ...skills.map((s): [string, string] => [`/${s.name} `, s.description]), ...offered.map((p): [string, string] => [`/${p.server}:${p.name} `, [p.args.length && p.args.map((a) => (a.required ? a.name : `${a.name}?`)).join(' '), p.description].filter(Boolean).join(': ')])].filter(([c]) => c.startsWith(text) && c !== text) : []
   const menu: Offer[] = mention ? offers : commands.map(([c, d]) => ({ key: c, group: '', icon: null, label: commands.some(([x]) => x === c.trimEnd()) && c.endsWith(' ') ? `${c}…` : c, note: d, text: c }))
   const pick = (o: Offer) => {
@@ -155,6 +158,7 @@ export function Composer({ thread, editor, run, models, voice, talk, comments, h
     if (f.size > 100_000_000) throw new Error(`${f.name} is too large to attach. Put it in the project and mention it with @.`)
     type(`@${await api.keepFile(thread.id, f.name, await base64Of(f))} `)
   }
+  const mentionFolder = (at: string) => type(`@${at.startsWith(`${thread.workspace}/`) ? at.slice(thread.workspace.length + 1) : at}/ `)
   const addFiles = async (files: Iterable<File>) => {
     for (const f of files) {
       if (isMedia(f)) {
@@ -233,6 +237,7 @@ export function Composer({ thread, editor, run, models, voice, talk, comments, h
 
   const goal = thread.goal
   const [editing, setEditing] = useState<string>()
+  const [sketching, setSketching] = useState(false)
   const known = thread.model && models[thread.model.providerId]?.models.find((m) => m.id === thread.model!.model)
   const room = thread.model && known && contextOf(thread.model, known, limits)
 
@@ -280,6 +285,7 @@ export function Composer({ thread, editor, run, models, voice, talk, comments, h
         </div>
       )}
       {agents && <Menu above at={box.current!} label="Work as an agent" onClose={() => setAgents(undefined)} items={[{ label: 'As usual', on: !thread.role, run: () => void api.setRole(thread.id).catch(onError) }, ...agents.map((r) => ({ label: r.name, own: true, note: [r.description, r.model].filter(Boolean).join(' · '), on: r.name === thread.role, run: () => void api.setRole(thread.id, r.name).catch(onError) }))]} />}
+      {sketching && <Sketch onDone={(f) => void addFiles([f]).catch(onError)} onClose={() => { setSketching(false); input.current?.focus() }} />}
       {searching && <Menu above at={box.current!} label="Earlier messages" search="Search what you sent before" onClose={() => setSearching(false)} items={prompts().slice(0, 200).map((p) => ({ label: p.replace(/\s+/g, ' ').slice(0, 160), own: true, run: () => { setText(p); setTimeout(() => input.current?.focus(), 0) } }))} />}
       <div className={`box ${text.startsWith('!') && !isRemote ? 'shell' : ''}`} ref={box}>
         {images.length > 0 && <div className="attached">{images.map((img, i) => (
@@ -309,7 +315,7 @@ export function Composer({ thread, editor, run, models, voice, talk, comments, h
           onDrop={(e) => {
             e.preventDefault()
             const folders = [...e.dataTransfer.items].flatMap((i) => { const entry = i.webkitGetAsEntry?.(), f = i.getAsFile(); return entry?.isDirectory && f ? [f] : [] })
-            if (folders.length) return folders.forEach((f) => { const at = bridge.pathOf?.(f) ?? f.name; type(`@${at.startsWith(`${thread.workspace}/`) ? at.slice(thread.workspace.length + 1) : at}/ `) })
+            if (folders.length) return folders.forEach((f) => mentionFolder(bridge.pathOf?.(f) ?? f.name))
             const words = e.dataTransfer.getData('text/plain')
             if (e.dataTransfer.files.length) addFiles(e.dataTransfer.files).catch(onError); else if (words) type(words)
           }}
@@ -342,11 +348,13 @@ export function Composer({ thread, editor, run, models, voice, talk, comments, h
         <div className="controls">
           <MenuButton icon={<Plus />} className="icon" label="Add" title="Add files and more" above items={() => [
             { label: 'Attach files', note: 'Pictures, documents, anything', icon: <Paperclip />, run: () => picker.current!.click() },
+            !isRemote && !inEditor && !thread.webOnly && { label: 'Mention a folder', note: 'The agent looks into it itself', icon: <FolderOpen />, run: () => void api.pickFolder().then((at) => at && mentionFolder(at), onError) },
+            { label: 'Draw a sketch', icon: <PenLine />, run: () => setSketching(true) },
             { label: 'Mention', note: 'Tools, files, threads, skills, pages, terminals', icon: <AtSign />, run: () => type('@') }, { label: 'Commands', icon: <Slash />, off: !!text.trim(), run: () => type('/') }, !isRemote && !thread.webOnly && { label: 'Run a command yourself', icon: <Terminal />, off: !!text.trim(), run: () => type('!') }, '-',
             { label: 'Plan first', note: 'Nothing changes until you agree', icon: <Lightbulb />, on: !!thread.planning, run: () => void update({ planning: !thread.planning }) },
             { label: 'Set a goal', note: 'Works until it is met', icon: <Target />, run: () => { setText(`/goal ${text.trim()}`); input.current?.focus() } },
             { label: 'Work as an agent', note: thread.role ? `Now: ${thread.role}` : 'With the instructions and limits of an agent file', icon: <Bot />, off: run.status !== 'idle', run: () => void api.listRoles(thread.id).then(setAgents, onError) },
-            !!onKeep && { label: 'Keep going', note: 'Goes on while its plan has open steps', icon: <Repeat />, on: !!keep, run: () => onKeep(!keep) },
+            !!onKeep && { label: 'Keep going', note: 'This thread goes on by itself until nothing is left to do', icon: <Repeat />, on: !!keep, run: () => onKeep(!keep) },
           ]} />
           <input ref={picker} type="file" multiple hidden onChange={(e) => { const chosen = [...e.target.files!]; e.target.value = ''; addFiles(chosen).catch(onError) }} />
           <ModePicker thread={thread} onStart={thread.messages.length || thread.parentId ? undefined : onStart} onPick={(approvalMode, profile) => void update({ approvalMode, profile })} />
@@ -356,7 +364,7 @@ export function Composer({ thread, editor, run, models, voice, talk, comments, h
           <span className="grow" />
           {showContext && thread.usage && !inLine(statusLine, 'context') && <Button className="flat" title="Tokens in context. See what fills it" onClick={() => setFilling(true)}>{Math.round((thread.usage.promptTokens + thread.usage.outputTokens) / 1000)}k{known?.contextWindow ? ` / ${Math.round(room! / 1000)}k` : ''}</Button>}
           <ModelPicker thread={thread} models={models} onPick={(model) => void update({ model })} />
-          <EffortPicker thread={thread} onPick={(effort) => void update({ effort })} />
+          <EffortPicker thread={thread} efforts={levels} onPick={(effort) => void update({ effort })} />
           {voice && !!navigator.mediaDevices && (typeof take === 'object'
             ? <><button className="recording" onClick={() => speak().catch(onError)}>Listening <Clock since={take.since} /> · Done</button><Button onClick={() => { take.take.cancel(); void api.hush(false).catch(() => {}); setTake(undefined); setHeard('') }}>Cancel</Button></>
             : <button className="icon" disabled={!!take} aria-label={take ? 'Writing it down' : 'Speak'} title="Speak your message" onClick={() => speak().catch(onError)}>{take ? <LoaderCircle className="spin" /> : <Mic />}</button>)}

@@ -1087,6 +1087,17 @@ it('goes on while its plan has open steps, until nothing happens any more', asyn
   expect(t.messages.at(-1)!.text).toBe('I wait for you.')
 })
 
+it('looks once more after work in a thread that keeps going, also without a plan, but not after a mere answer', async () => {
+  const t = await engine.createThread(workspace)
+  engine.updateThread(t.id, { persistent: true })
+  script = ['Just an answer.', [{ tool: 'write_file', args: { path: 'nest.txt', content: 'twigs' } }], 'Built.', 'Nothing is left.', 'never asked']
+  let over = idle(); await engine.send(t.id, 'hi'); await over
+  expect(t.messages.at(-1)!.text).toBe('Just an answer.')
+  over = idle(); await engine.send(t.id, 'build'); await over
+  expect(t.messages.at(-1)!.text).toBe('Nothing is left.')
+  expect(t.messages.filter((m) => m.synthetic === 'goal')).toHaveLength(1)
+})
+
 it('starts a side chat that knows the thread, only reads, and can become a thread', async () => {
   script = ['The word is heron.', 'Heron.', [{ tool: 'write_file', args: { path: 'x.txt', content: 'no' } }], 'I may not.']
   const { t, done } = await run('Tell me a word.')

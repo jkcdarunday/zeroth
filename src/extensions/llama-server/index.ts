@@ -50,6 +50,7 @@ const extension: ProviderExtension = {
         const props = await host.getJson<{
           default_generation_settings?: { n_ctx?: number; params?: Record<string, unknown> }
           modalities?: { vision?: boolean; audio?: boolean; video?: boolean }
+          chat_template?: string
         }>(`${baseUrl}/props`, { headers, signal }, 5_000).catch(() => undefined)
         // In router mode /props describes the router, not each model.
         const own = data.length === 1 ? props : undefined
@@ -59,7 +60,7 @@ const extension: ProviderExtension = {
           vision: own?.modalities?.vision ?? m.architecture?.input_modalities?.includes('image'),
           audio: own?.modalities?.audio ?? m.architecture?.input_modalities?.includes('audio'),
           video: own?.modalities?.video ?? m.architecture?.input_modalities?.includes('video'),
-          tools: true,
+          tools: true, efforts: levels(own?.chat_template),
           // A router reports a status for each model, and does look at the name.
           ...(own && !m.status && { only: true }),
           sampling: usual(own?.default_generation_settings?.params),
@@ -86,6 +87,13 @@ extension.recognize = async (_, ask) => {
   if (!p?.default_generation_settings && !/llama\.cpp/i.test(props?.server ?? '')) return undefined
   const list = await ask('/v1/models')
   return { needsKey: list?.status === 401 || undefined, models: (list?.json as { data?: unknown[] } | undefined)?.data?.length }
+}
+const LEVELS = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'] as const
+/** The amounts of thinking that the template of a model asks for by name. One or none says nothing: some only know on and off. */
+function levels(template?: string) {
+  if (!template?.includes('reasoning_effort')) return undefined
+  const near = template.split(/\{%|\{\{/).filter((s) => s.includes('reasoning_effort')).join(' '), found = LEVELS.filter((l) => new RegExp(`['"]${l}['"]`).test(near))
+  return found.length > 1 ? found : undefined
 }
 /** The server keeps these with single precision, so .95 comes as .949999988. */
 function usual(p?: Record<string, unknown>) {

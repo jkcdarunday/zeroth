@@ -24,6 +24,9 @@ export const goalContinueText = (goal: Goal) =>
   `The goal is still open (continuation ${goal.turns} of ${goal.maxTurns}): ${goal.condition}\n\nCompare each part of the goal with what has actually been done and checked. Continue with the next unfinished part now. If everything is done, call update_goal with status "met" and evidence. If only the user can unblock you, call it with status "blocked".`
 
 /** For the setting that keeps going without a goal. */
+/** For a thread that keeps going without a goal or a plan. */
+export const KEEP_GOING = 'Keep going. Compare what was asked with what is there now, check the work, and do what is missing or not right yet. If something needs time, use the tool "wait" and look again. If nothing is left, or only the user can help, say so in one sentence without using a tool.'
+
 export const planContinueText = (open: string[]) =>
   `Your plan still has open steps:\n${open.map((s) => `- ${s}`).join('\n')}\n\nCarry on with the next one now. If a step is done or no longer needed, update the plan. If only the user can unblock you, say what you need and stop.`
 

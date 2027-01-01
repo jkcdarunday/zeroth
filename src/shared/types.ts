@@ -51,6 +51,8 @@ export interface ModelInfo {
   audio?: boolean
   video?: boolean
   tools?: boolean
+  /** The amounts of thinking it knows, when the server tells. */
+  efforts?: ReasoningEffort[]
   /** The server answers with this one, whatever model is asked for. */
   only?: boolean
   /** What to use until the user says otherwise, where the whole window would be too much for most computers. */
@@ -60,7 +62,7 @@ export interface ModelInfo {
 }
 /** How the next word is picked. What is not set is left to the server. */
 export interface Sampling { temperature?: number; topP?: number; topK?: number; minP?: number; repeatPenalty?: number }
-export interface ModelSettings extends Sampling { contextWindow?: number; /** Which tools are described in every request. */ tools?: 'light' | 'full'; /** How it points in pictures. */ points?: CoordinateSpace; /** The largest pictures it gets to point into. */ pictureWidth?: number; pictureHeight?: number }
+export interface ModelSettings extends Sampling { contextWindow?: number; /** Which tools are described in every request. */ tools?: 'light' | 'full'; /** How it points in pictures. */ points?: CoordinateSpace; /** The largest pictures it gets to point into. */ pictureWidth?: number; pictureHeight?: number; /** The amounts of thinking to offer for it. */ efforts?: ReasoningEffort[] }
 
 export interface ModelRef { providerId: string; model: string }
 
@@ -195,9 +197,9 @@ export interface McpServer {
 }
 export interface McpStatus { name: string; tools: string[]; /** Those that say they only read. */ reading?: string[]; error?: string; signIn?: boolean; signedIn?: boolean; /** Milliseconds to connect, and tokens its tool list takes. */ startup?: number; tokens?: number }
 
-export type HookEvent = 'thread_start' | 'user_message' | 'before_tool' | 'after_tool' | 'approval' | 'before_compact' | 'after_compact' | 'subagent_start' | 'subagent_end' | 'run_end' | 'thread_end'
+export type HookEvent = 'thread_start' | 'user_message' | 'before_tool' | 'after_tool' | 'approval' | 'before_compact' | 'after_compact' | 'subagent_start' | 'subagent_end' | 'run_end' | 'thread_end' | 'before_model' | 'after_model' | 'interrupt'
 /** A program of the user's that runs at certain moments. It gets JSON on stdin and may print JSON. */
-export interface Hook { event: HookEvent; enabled: boolean; command: string; /** Regular expression over tool names. */ tools?: string; /** Regular expression over the arguments of the tool, or over the text. */ matches?: string; /** Seconds. */ timeout?: number; /** The event as Claude Code and Codex name it, for hooks that speak their JSON. */ foreign?: string; /** Set for hooks from a repository or plugin. */ home?: string }
+export interface Hook { event: HookEvent; enabled: boolean; command: string; /** Used instead of it on Windows. */ windows?: string; /** Asks a tool of an MCP server instead of running a command. */ mcp?: { server: string; tool: string; input?: Record<string, unknown> }; /** Nobody waits for it, and what it prints counts for nothing. */ async?: boolean; /** Regular expression over tool names; for the start of a thread in the format of others, over how it starts. */ tools?: string; /** Regular expression over the arguments of the tool, or over the text. */ matches?: string; /** Seconds. */ timeout?: number; /** The event as Claude Code and Codex name it, for hooks that speak their JSON. */ foreign?: string; /** Set for hooks from a repository or plugin. */ home?: string }
 
 /** What a repository or plugin would run, shown before the user trusts it. */
 export interface PackInfo { hash: string; trusted: boolean; servers: string[]; hooks: string[]; /** Kept running while it is on. */ processes?: string[]; error?: string }
@@ -225,9 +227,12 @@ export interface FoundServer { kind: string; name: string; address: string; mode
 export interface ContainerInfo { /** What makes containers here, if anything does. */ program?: 'podman' | 'docker'; state: 'none' | 'making' | 'running' | 'stopped'; image?: string; /** What is going on, or what went wrong. */ note?: string; /** That something listens on there. */ ports?: number[] }
 /** The SearXNG server that Zeroth runs. */
 export type SearchServer = Pick<ContainerInfo, 'program' | 'state' | 'note'>
-export interface ProjectSettings extends ContainerChoice { /** Not used in this project, though they are on. */ pluginsOff?: string[]; skillsOff?: string[]; /** Whether skills, agents, instructions and settings that come with the project are used. */ trust?: 'yes' | 'no'; /** Shown instead of the folder's name. */ name?: string; pinned?: boolean; /** Its cookies and sign-ins in the built-in browser are apart from those of the others. */ ownBrowser?: boolean; /** More folders the agent may work in, besides the project itself. */ folders?: string[]; /** Runs once in every new separate copy. */ setup?: string; /** Command that opens files, instead of the general one. */ editor?: string; /** Commands of the agent get these variables. */ vars?: Record<string, string>; /** Other sets of setup, variables and container, and which one is used. */ environments?: ProjectEnvironment[]; environment?: string; actions: { name: string; command: string }[]; /** For new threads there, instead of the general ones. */ approvalMode?: ApprovalMode; /** One of the user's profiles instead of a mode. */ profile?: string; model?: ModelRef; effort?: ReasoningEffort; verbosity?: Settings['verbosity'] }
+export interface ProjectSettings extends ContainerChoice { /** Not used in this project, though they are on. */ pluginsOff?: string[]; skillsOff?: string[]; /** Whether skills, agents, instructions and settings that come with the project are used. */ trust?: 'yes' | 'no'; /** Shown instead of the folder's name. */ name?: string; pinned?: boolean; /** Its cookies and sign-ins in the built-in browser are apart from those of the others. */ ownBrowser?: boolean; /** More folders the agent may work in, besides the project itself. */ folders?: string[]; /** Runs once in every new separate copy. */ setup?: string; /** Command that opens files, instead of the general one. */ editor?: string; /** Commands of the agent get these variables. */ vars?: Record<string, string>; /** Other sets of setup, variables and container, and which one is used. */ environments?: ProjectEnvironment[]; environment?: string; actions: ProjectAction[]; /** For new threads there, instead of the general ones. */ approvalMode?: ApprovalMode; /** One of the user's profiles instead of a mode. */ profile?: string; model?: ModelRef; effort?: ReasoningEffort; verbosity?: Settings['verbosity'] }
 /** Per day, as YYYY-MM-DD. */
 export interface Statistics { days: Record<string, { read: number; written: number; runs: number; ms: number }>; longest?: { title: string; ms: number; at: number } }
+
+export interface CodeServer { name: string; languages: string; installed: boolean }
+export interface ProjectAction { name: string; command: string; icon?: string }
 
 export interface ScheduledTask {
   id: string
@@ -364,6 +369,8 @@ export interface Thread {
   grants?: Grant[]
   /** The git branch at the last run. */
   branch?: string
+  /** Goes on by itself until nothing is left to do; as in the settings when empty. */
+  persistent?: boolean
   /** The pull request that it works on. */
   pull?: number
   /** Failed checks and new comments there are passed on to the agent: what it knows of already, and how often in a row it was told. */
@@ -441,6 +448,8 @@ export interface Settings {
   /** "server/tool" names that run without asking. */
   mcpAllowed: string[]
   hooks: Hook[]
+  /** Language servers that the agent and the editor ask about code; `off` names those not to use. */
+  codeServers: { on: boolean; off: string[] }
   projects: Record<string, ProjectSettings>
   /** Project folder to the hash of the MCP servers and hooks the user trusted there. */
   trusted: Record<string, string>

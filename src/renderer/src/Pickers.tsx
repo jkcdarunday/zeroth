@@ -1,6 +1,6 @@
 import { Box, ChevronDown, Globe, Lock, LockOpen, RefreshCw } from 'lucide-react'
 import { useContext } from 'react'
-import type { ApprovalMode, ModelRef, NetMode, ReasoningEffort, Settings, Thread } from '../../shared/types'
+import type { ApprovalMode, ModelInfo, ModelRef, NetMode, ReasoningEffort, Settings, Thread } from '../../shared/types'
 import type { ModelsByProvider } from './App'
 import { isRemote } from './api'
 import { inEditor } from './editorBridge'
@@ -57,8 +57,12 @@ export function ModelPicker({ thread, models, onPick }: { thread: Thread; models
   return <MenuButton arrow className="flat model" label="Model" onOpen={() => window.dispatchEvent(new Event(LOOK_AGAIN))} title={thread.model?.model ?? 'Pick a model'} search={all.length > 6 ? 'Find a model' : undefined} items={items}><span translate="no">{thread.model ? chosen?.info.name ?? short(thread.model.model) : 'Pick a model'}</span></MenuButton>
 }
 
-export function EffortPicker({ thread, onPick }: { thread: Thread; onPick(e: ReasoningEffort): void }) {
-  const { efforts } = useContext(LookContext)
+/** What to offer for a model: as the user has it for this one, as the server tells, or the general list. */
+export const effortsFor = (ref: ModelRef | undefined, info: ModelInfo | undefined, own: Settings['modelSettings'], general: ReasoningEffort[]): ReasoningEffort[] => {
+  const known = (ref && own[`${ref.providerId}/${ref.model}`]?.efforts) ?? info?.efforts
+  return known?.length ? ['default', ...known.filter((e) => e !== 'default')] : general
+}
+export function EffortPicker({ thread, efforts, onPick }: { thread: Thread; efforts: ReasoningEffort[]; onPick(e: ReasoningEffort): void }) {
   return <MenuButton arrow className="flat effort code-only" label="Reasoning effort" title="How much the model thinks" items={() => (Object.entries(EFFORTS) as [ReasoningEffort, string][]).filter(([k]) => efforts.includes(k) || k === thread.effort).map(([k, label]) => ({ label, on: k === thread.effort, run: () => onPick(k) }))}><span>{EFFORTS[thread.effort]}</span></MenuButton>
 }
 

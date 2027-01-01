@@ -24,7 +24,7 @@ import { forWebOnly, ownFile } from './webOnly'
 import type { Worktrees } from './worktrees'
 import { contextUse } from './contextUse'
 import { COMPACT_PROMPT, compactionCut, estimateTokens, modelMessages } from './context'
-import { goalAuditText, goalContinueText, goalStartText, parseGoalCommand, planContinueText } from './goal'
+import { goalAuditText, goalContinueText, goalStartText, parseGoalCommand, planContinueText, KEEP_GOING } from './goal'
 import { siteKey, siteRule } from './hosts'
 import { type Box, accessOf, opened } from './access'
 import type { ApprovalMode } from '../shared/types'
@@ -55,7 +55,7 @@ import { workspaceTools } from './tools/workspace'
 import { titleOf } from './title'
 
 type NewMessage = Omit<Message, 'id' | 'createdAt'>
-export type ThreadPatch = Partial<Pick<Thread, 'title' | 'model' | 'approvalMode' | 'effort' | 'pinned' | 'unread' | 'planning' | 'findings' | 'start' | 'profile' | 'grants' | 'recap' | 'follow'>>
+export type ThreadPatch = Partial<Pick<Thread, 'title' | 'model' | 'approvalMode' | 'effort' | 'pinned' | 'unread' | 'planning' | 'findings' | 'start' | 'profile' | 'grants' | 'recap' | 'follow' | 'persistent'>>
 
 /** Keeps the time that a goal is active, whatever changes it. */
 function timed(was: Goal | undefined, goal: Goal): Goal {
@@ -878,7 +878,10 @@ export class Engine {
   allSkills = async (workspace: string, trusted = true, project?: string): Promise<Skill[]> => (await loadSkills(workspace, this.skillDirs(project), trusted)).map((s) => { const of = this.plugins.find((p) => (s.dir ?? s.file)?.startsWith(p.dir + path.sep)); return of ? { ...s, plugin: of.name } : s })
   skills = async (t: Thread): Promise<Skill[]> => { if (t.webOnly) return []; const only = this.roleOf.get(t.id)?.skills; return (await this.allSkills(t.workspace, this.trusts(t.project), t.project)).filter((s) => !this.settings.skillsOff.includes(s.name) && !this.settings.projects[t.project]?.skillsOff?.includes(s.name) && (!only || only.includes(s.name))) }
   private hook = async (t: Thread, event: HookEvent, input: { tool?: string; args?: Record<string, unknown>; [k: string]: unknown }, signal = new AbortController().signal): Promise<HookOutput> =>
-    runHooks(await this.hooksFor(t, event), event, { threadId: t.id, workspace: t.workspace, ...input }, t.workspace, signal)
+    runHooks(await this.hooksFor(t, event), event, { threadId: t.id, workspace: t.workspace, ...input }, t.workspace, signal, async (server, tool, args, until) => {
+      if (!this.serverNames(t).includes(server)) throw new Error(`there is no server "${server}" here`)
+      return this.deps.mcp.call(server, tool, args, until, { project: t.project })
+    })
   /** For moments where a hook is only told; its failure is shown but stops nothing. */
   private tell = (t: Thread, event: HookEvent, input: object) =>
     this.hook(t, event, { ...input }).then(() => {}, (e: Error) => this.emit({ type: 'error', threadId: t.id, message: e.message }))
@@ -925,7 +928,9 @@ export class Engine {
     this.stop(id)
   }
 
-  stop(id: string) {
+  /** `told` lets hooks know that the user did it. */
+  stop(id: string, told = false) {
+    if (told && this.runs.has(id)) void this.tell(this.getThread(id), 'interrupt', {})
     this.runs.get(id)?.abort.abort(new DOMException('Stopped by the user', 'AbortError'))
   }
 
@@ -1267,8 +1272,12 @@ export class Engine {
       if (this.spent(t)) return
       await this.compact(t, run, false)
 
+      const before = await this.hook(t, 'before_model', { model: t.model!.model }, run.abort.signal)
+      if (before.decision === 'deny' || before.stop) throw new Error(before.reason || 'A hook ended the work.')
       const began = Date.now(), { message, finish } = await this.persist(t, run)
       if (finish === 'steered') { this.worked(t, began); continue }
+      const after = await this.hook(t, 'after_model', { model: t.model!.model, text: message.text, tools: message.toolCalls?.map((c) => c.name) ?? [] }, run.abort.signal)
+      if (after.stop) run.ended = after.reason ?? ''
       if (message.toolCalls?.length) {
         emptyReplies = 0
         const images: ImageData[] = []
@@ -1326,12 +1335,19 @@ export class Engine {
         this.append(t, { role: 'user', synthetic: 'goal', text: goalContinueText(goal) })
         continue
       }
-      const open = this.settings.persistent && !t.parentId && !t.planning ? t.plan.filter((s) => s.status !== 'completed') : []
+      const open = (t.persistent ?? this.settings.persistent) && !t.parentId && !t.planning ? t.plan.filter((s) => s.status !== 'completed') : []
       // Two replies in a row without any work mean that it waits for the user, or is done.
       if (again && open.length) this.stopCircling(t, again)
       if (open.length && (run.pushed?.count ?? 0) < this.settings.goalMaxTurns && run.pushed?.at !== run.step - 1) {
         run.pushed = { count: (run.pushed?.count ?? 0) + 1, at: run.step }
         this.append(t, { role: 'user', synthetic: 'goal', text: planContinueText(open.map((s) => s.step)) })
+        continue
+      }
+      // Without a plan it looks once more after every answer that came after work, and is done when it finds nothing to do.
+      if (t.persistent && !open.length && !t.parentId && !t.planning && !t.webOnly && run.step > (run.pushed?.at ?? -1) + 1 && (run.pushed?.count ?? 0) < this.settings.goalMaxTurns) {
+        if (again) this.stopCircling(t, again)
+        run.pushed = { count: (run.pushed?.count ?? 0) + 1, at: run.step }
+        this.append(t, { role: 'user', synthetic: 'goal', text: KEEP_GOING })
         continue
       }
       return

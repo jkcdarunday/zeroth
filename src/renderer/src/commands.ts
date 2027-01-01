@@ -35,7 +35,7 @@ export const LOCAL_COMMANDS: [string, string][] = [
   ['/stop', 'Stop the agent and what it started'],
   ['/clear', 'Start over in a new thread'],
   ['/recap', 'Sum up this thread without adding to it'],
-  ['/persistent', 'Go on by itself while the plan has open steps, or not'],
+  ['/persistent', 'This thread goes on by itself until nothing is left to do, or not'],
   ['/permissions ', 'What the agent may do without asking'],
   ['/cd ', 'Go on in another project'],
   ['/theme ', 'Dark, light or as the system'],

@@ -1,7 +1,7 @@
 import { Copy, Play, RotateCcw, Square, TriangleAlert, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { AppState } from '../../shared/api'
-import type { ApprovalMode, HelperTool, Memory, ModelRef, ReasoningEffort, Settings, VoiceTake } from '../../shared/types'
+import type { CodeServer, ApprovalMode, HelperTool, Memory, ModelRef, ReasoningEffort, Settings, VoiceTake } from '../../shared/types'
 import type { ModelsByProvider } from './App'
 import { api } from './api'
 import { Button } from './Button'
@@ -97,6 +97,17 @@ export function Voice({ draft, set, onPage }: PageProps & { onPage(p: 'shortcuts
   )
 }
 
+function LanguageServersPart({ draft, set }: PageProps) {
+  const [list, setList] = useState<CodeServer[]>([]), { on, off } = draft.codeServers
+  useEffect(() => void api.codeServers().then(setList, () => {}), [])
+  return (
+    <Section title="Language servers" note="They know where a name in the code is defined and used. What is not on this computer has to be installed first." actions={<Switch label="Language servers" on={on} onChange={(v) => set({ codeServers: { on: v, off } })} />}>
+      {on && list.toSorted((a, b) => Number(b.installed) - Number(a.installed)).map((s) => <Row key={s.name} label={<span translate="no">{s.name}</span>} note={<span translate="no">{s.languages}</span>}>
+        {s.installed ? <Switch label={s.name} on={!off.includes(s.name)} onChange={(v) => set({ codeServers: { on, off: v ? off.filter((x) => x !== s.name) : [...off, s.name] } })} /> : <small>Not installed</small>}
+      </Row>)}
+    </Section>
+  )
+}
 export function Configuration({ draft, set, state, models }: PageProps & { state: AppState; models: ModelsByProvider }) {
   const [scope, setScope] = useState('')
   const [tools, setTools] = useState<HelperTool[]>(), [busy, setBusy] = useState<string>(), [said, setSaid] = useState<string>()
@@ -149,6 +160,7 @@ export function Configuration({ draft, set, state, models }: PageProps & { state
           <Row label="Send timings to" note="A collector of your own that takes OpenTelemetry over http; nothing is sent without an address"><Text value={draft.telemetry.url} placeholder="http://localhost:4318" onChange={(url) => set({ telemetry: { ...draft.telemetry, url: url.trim() } })} /></Row>
           {draft.telemetry.url && <Row label="With contents" note="Also arguments and results of tools, and titles"><Switch on={draft.telemetry.content} onChange={(content) => set({ telemetry: { ...draft.telemetry, content } })} /></Row>}
         </Section>
+        <LanguageServersPart {...{ draft, set }} />
         <Section title="Programs for the agent">
           <Row label="Commands find Node.js and Python" note="Those that Zeroth fetched, if your computer has none"><Switch on={draft.helpers} onChange={(helpers) => set({ helpers })} /></Row>
           <Row label="Check these programs" note={busy === 'check' ? 'Looking…' : said ?? 'Looks for what agents often need'}><Button type="button" disabled={!!busy} onClick={() => act('check', check)}>Check</Button></Row>

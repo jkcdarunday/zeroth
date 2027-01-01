@@ -94,3 +94,4 @@ html[data-motion=on] *, html[data-motion=on] *::before, html[data-motion=on] *::
 .model-row .about small { display: flex; flex-direction: column; } .model-row .tag { color: var(--dim); border: 1px solid var(--line); border-radius: 8px; padding: 0 7px; font-size: .85em; }
 .server-log { max-height: 60vh; overflow: auto; font-size: .85em; white-space: pre-wrap; overflow-wrap: anywhere; }
 .models-page > .hint, .models-page > .warning { margin: 0; padding: 0; } .family > button.more-sizes { width: auto; margin: -6px 0 10px; color: var(--dim); font-size: .92em; }
+.sent-code { font: .92em/1.5 var(--mono); background: var(--raised); border-radius: 4px; padding: 1px 3px; } .sent-mark { color: var(--accent); } .sent-strong { font-weight: 600; } .sent-quote { color: var(--dim); }

@@ -8,14 +8,15 @@ import { Box, Server, Settings2, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { OptionField, OptionValue } from '../../extension-api'
 import type { AppState } from '../../shared/api'
-import type { ExtensionInfo, Hook, ModelRef, ModelSettings, ProjectEnvironment, ProjectSettings, ProviderConfig, Settings } from '../../shared/types'
+import type { ExtensionInfo, Hook, ModelRef, ModelSettings, ProjectEnvironment, ProjectSettings, ProviderConfig, ReasoningEffort, Settings } from '../../shared/types'
 import { FOREIGN_EVENTS } from '../../core/foreignHooks'
 import { api, isRemote } from './api'
-import { folderName } from './places'
 import type { ModelsByProvider } from './App'
-import { hostName } from './places'
+import { folderName, hostName } from './places'
 import { Button } from './Button'
-import { manageModels } from './Pickers'
+import { EFFORTS, manageModels } from './Pickers'
+import { MenuButton } from './Menu'
+import { ACTION_ICONS, actionIcon } from './actionIcons'
 import { QVAC } from './RunHere'
 import { ModelPick } from './SettingsAgent'
 import { Num, type PageProps, Pick, Row, Section, Segments, Sheet, Switch, Text } from './SettingsParts'
@@ -77,7 +78,7 @@ const TOOLS: [string, string, string][] = [
 ]
 /** How a model says where in a picture something is. */
 const POINTS = { pixel: 'Pixels', norm1000: '0–1000 grid', square: 'Square picture, fits both' }
-const NUMBERS: [Exclude<keyof ModelSettings, 'tools' | 'points'>, string, string | undefined, number, number][] = [
+const NUMBERS: [Exclude<keyof ModelSettings, 'tools' | 'points' | 'efforts'>, string, string | undefined, number, number][] = [
   ['contextWindow', 'Context', 'Tokens a thread may hold. More needs more memory; Ollama loads the model again when this changes.', 2048, 10_000_000],
   ['temperature', 'Temperature', 'Low keeps to the likely, high surprises', 0, 5], ['topP', 'Top P', undefined, 0, 1], ['topK', 'Top K', undefined, 0, 1000], ['minP', 'Min P', undefined, 0, 1], ['repeatPenalty', 'Repeat penalty', '1 is none', 0, 3],
   ['pictureWidth', 'Pictures, at most across', 'Of pages, the desktop and the phone, in pixels', 320, 4096], ['pictureHeight', 'Pictures, at most down', 'Qwen 4 clicked beside things in pictures higher than about 850', 320, 4096],
@@ -96,6 +97,7 @@ function OneModel({ draft, set, models }: PageProps & { models: ModelsByProvider
     {!isRemote && <Row label="Try it out" note="Whether it is good enough for agent work, and how fast it is here"><Button type="button" onClick={() => setTrying(ref)}>Try it out</Button></Row>}
     {NUMBERS.map(([k, label, note, min, max]) => <Row key={`${key} ${k}`} label={label} note={note}><Text number value={own[k] === undefined ? '' : String(own[k])} placeholder={String(usual(k) ?? 'As the server has it')} onChange={(t) => { const n = Number(t.trim().replace(',', '.')); put({ [k]: t.trim() && Number.isFinite(n) ? Math.min(max, Math.max(min, k === 'contextWindow' || k === 'topK' || k.startsWith('picture') ? Math.round(n) : n)) : undefined }) }} /></Row>)}
     <Row label="Click points of this model" note="The square costs a little more context and works whichever way a model counts"><Pick value={own.points ?? ''} options={{ '': 'As set above', ...POINTS }} onChange={(v) => put({ points: (v || undefined) as ModelSettings['points'] })} /></Row>
+    <Row label="Amounts of thinking" note={info?.efforts ? 'The server names those that this model knows' : 'Which ones this model knows. The server does not tell.'}><MenuButton arrow label="Amounts of thinking" items={() => (Object.entries(EFFORTS) as [ReasoningEffort, string][]).filter(([k]) => k !== 'default').map(([k, name]) => { const now = own.efforts ?? info?.efforts ?? draft.efforts; return { label: name, on: now.includes(k), run: () => { const next = (Object.keys(EFFORTS) as ReasoningEffort[]).filter((e) => e !== 'default' && (e === k) !== now.includes(e)); put({ efforts: next.length ? next : undefined }) } } })}>{(own.efforts ?? info?.efforts ?? draft.efforts).filter((e) => e !== 'default').map((e) => EFFORTS[e]).join(', ')}</MenuButton></Row>
     <Row label="Tools described at first"><Pick value={own.tools ?? ''} options={{ '': 'As set below', light: 'Only the basic ones', full: 'All' }} onChange={(v) => put({ tools: (v || undefined) as ModelSettings['tools'] })} /></Row>
   </Section>{trying && <TrialSheet of={trying} onPoints={(points) => put({ points })} onClose={() => setTrying(undefined)} />}</>
 }
@@ -115,7 +117,7 @@ function Field({ field, value, onChange }: { field: OptionField; value?: OptionV
   return <Row label={field.label} note={field.note}><Text number={field.type === 'number'} choices={field.choices} secret={field.type === 'secret'} value={value === undefined ? '' : String(value)} placeholder={field.placeholder ?? (field.default === undefined ? '' : String(field.default))} onChange={(t) => onChange(t === '' ? undefined : field.type === 'number' ? Number(t) || undefined : t)} /></Row>
 }
 
-export const EVENTS: Record<Hook['event'], string> = { thread_start: 'A thread starts', user_message: 'You send a message', before_tool: 'Before a tool runs', after_tool: 'After a tool ran', approval: 'Something needs approval', before_compact: 'Before earlier messages are condensed', after_compact: 'After they were condensed', subagent_start: 'A subagent starts', subagent_end: 'A subagent finishes', run_end: 'The agent finishes', thread_end: 'A thread is archived' }
+export const EVENTS: Record<Hook['event'], string> = { thread_start: 'A thread starts', user_message: 'You send a message', before_tool: 'Before a tool runs', after_tool: 'After a tool ran', approval: 'Something needs approval', before_compact: 'Before earlier messages are condensed', after_compact: 'After they were condensed', subagent_start: 'A subagent starts', subagent_end: 'A subagent finishes', run_end: 'The agent finishes', thread_end: 'A thread is archived', before_model: 'Before each request to the model', after_model: 'After each answer of the model', interrupt: 'You stop the work' }
 export function Hooks({ draft, set }: PageProps) {
   const [brought, setBrought] = useState<{ name: string; on: boolean; hooks: string[] }[]>([])
   useEffect(() => {
@@ -128,7 +130,7 @@ export function Hooks({ draft, set }: PageProps) {
   const edit = (p: Partial<Hook>) => { setProblem(undefined); setOpen((o) => o && { ...o, hook: { ...o.hook, ...p } }) }
   const save = () => {
     const { at, hook } = open!
-    if (!hook.command.trim()) return setProblem('The command is missing.')
+    if (hook.mcp ? !hook.mcp.server.trim() || !hook.mcp.tool.trim() : !hook.command.trim()) return setProblem(hook.mcp ? 'The server or the tool is missing.' : 'The command is missing.')
     try { new RegExp(hook.tools ?? '') } catch { return setProblem(`"${hook.tools}" is not a valid tool filter.`) }
     try { new RegExp(hook.matches ?? '') } catch { return setProblem(`"${hook.matches}" is not a valid pattern.`) }
     set({ hooks: at < draft.hooks.length ? draft.hooks.with(at, hook) : [...draft.hooks, hook] })
@@ -138,13 +140,21 @@ export function Hooks({ draft, set }: PageProps) {
     <>
       <Section title="Your hooks" actions={<Button type="button" onClick={() => setOpen({ at: draft.hooks.length, hook: { event: 'before_tool', enabled: true, command: '' } })}>Add hook</Button>}>
         {!draft.hooks.length && <small className="nothing">None yet.</small>}
-        {draft.hooks.map((h, i) => <Row key={i} label={`${EVENTS[h.event]}${h.tools ? `: ${h.tools}` : ''}`} note={<code translate="no">{h.command}</code>}><button type="button" className="icon" aria-label={`Settings of hook ${i + 1}`} title={`Settings of hook ${i + 1}`} onClick={() => setOpen({ at: i, hook: h })}><Settings2 /></button><Switch on={h.enabled} onChange={(enabled) => set({ hooks: draft.hooks.with(i, { ...h, enabled }) })} /></Row>)}
+        {draft.hooks.map((h, i) => <Row key={i} label={`${EVENTS[h.event]}${h.tools ? `: ${h.tools}` : ''}`} note={<code translate="no">{h.mcp ? `${h.mcp.tool} (${h.mcp.server})` : h.command}</code>}><button type="button" className="icon" aria-label={`Settings of hook ${i + 1}`} title={`Settings of hook ${i + 1}`} onClick={() => setOpen({ at: i, hook: h })}><Settings2 /></button><Switch on={h.enabled} onChange={(enabled) => set({ hooks: draft.hooks.with(i, { ...h, enabled }) })} /></Row>)}
       </Section>
       {brought.length > 0 && <Section title="From plugins and projects" note="They are switched on and off together with what brings them.">{brought.map((b) => b.hooks.map((h, i) => <Row key={b.name + i} label={b.name} note={<code translate="no">{h}</code>}><small>{b.on ? 'On' : 'Off'}</small></Row>))}</Section>}
       <Section title="How they work"><p className="prose">A hook receives JSON on standard input and can print JSON: <code>{'{"decision": "deny", "reason": "…"}'}</code> blocks a tool, <code>{'{"text": "…"}'}</code> tells the agent something. If the command fails, the tool does not run. Plugins and projects can bring hooks as well; those run once you trust them.</p></Section>
       {open && <Sheet title={open.at < draft.hooks.length ? 'Hook' : 'Add a hook'} onClose={() => { setOpen(undefined); setProblem(undefined) }} actions={<>{open.at < draft.hooks.length && <Button type="button" kind="danger" onClick={() => { set({ hooks: draft.hooks.filter((_, j) => j !== open.at) }); setOpen(undefined) }}>Remove</Button>}{problem && <small className="bad grow">{problem}</small>}<Button type="button" kind="primary" onClick={save}>Save</Button></>}>
         <Row label="When"><Pick value={open.hook.event} options={EVENTS} onChange={(event: Hook['event']) => edit({ event, ...(open.hook.foreign && { foreign: Object.entries(FOREIGN_EVENTS).find(([, e]) => e === event)?.[0] }) })} /></Row>
-        <Row below label="Command"><input aria-label="Command" value={open.hook.command} placeholder="~/bin/check-command" onChange={(e) => edit({ command: e.target.value })} /></Row>
+        <Row label="Does"><Segments value={open.hook.mcp ? 'mcp' : 'command'} options={[['command', 'Run a command'], ['mcp', 'Ask an MCP server']]} onChange={(v) => edit({ mcp: v === 'mcp' ? { server: draft.mcpServers[0]?.name ?? '', tool: '' } : undefined })} /></Row>
+        {open.hook.mcp ? <>
+          <Row below label="Server"><input aria-label="Server" value={open.hook.mcp.server} onChange={(e) => edit({ mcp: { ...open.hook.mcp!, server: e.target.value } })} /></Row>
+          <Row below label="Tool" note="It gets what a command would read, and may answer with the same JSON"><input aria-label="Tool" value={open.hook.mcp.tool} onChange={(e) => edit({ mcp: { ...open.hook.mcp!, tool: e.target.value } })} /></Row>
+        </> : <>
+          <Row below label="Command"><input aria-label="Command" value={open.hook.command} placeholder="~/bin/check-command" onChange={(e) => edit({ command: e.target.value })} /></Row>
+          <Row below label="Command on Windows" note="Only if it has to be another one there"><input aria-label="Command on Windows" value={open.hook.windows ?? ''} onChange={(e) => edit({ windows: e.target.value || undefined })} /></Row>
+        </>}
+        <Row label="Wait for it" note="Otherwise it runs beside the work, and what it prints counts for nothing"><Switch on={!open.hook.async} onChange={(wait) => edit({ async: wait ? undefined : true })} /></Row>
         {open.hook.event.endsWith('_tool') && <Row below label="Only for tools"><input aria-label="Only for tools" value={open.hook.tools ?? ''} placeholder={open.hook.foreign ? 'All, or for example: Bash|Edit' : 'All, or for example: write_file|edit_file'} onChange={(e) => edit({ tools: e.target.value || undefined })} /></Row>}
         {!open.hook.foreign && <Row below label="Only when it contains" note="A pattern for the arguments of the tool, or for the text"><input aria-label="Only when it contains" value={open.hook.matches ?? ''} placeholder="Always, or for example: git push|rm -rf" onChange={(e) => edit({ matches: e.target.value || undefined })} /></Row>}
         <Row label="Time limit" note="After that it counts as failed"><Num min={1} unit="seconds" value={open.hook.timeout ?? 60} onChange={(timeout) => edit({ timeout: timeout === 60 ? undefined : timeout })} /></Row>
@@ -218,6 +228,7 @@ export function Projects({ draft, set, first }: PageProps & { first?: string }) 
         {!own.actions.length && <small className="nothing">None yet.</small>}
         {own.actions.map((a, i) => (
           <div className="row middle action-row" key={i}>
+            <MenuButton icon={actionIcon(a.icon)} label={`Icon of action ${i + 1}`} title="Icon" items={() => Object.entries(ACTION_ICONS).map(([icon, [name, I]]) => ({ label: name, icon: <I />, on: (a.icon ?? 'play') === icon, run: () => update({ actions: own.actions.with(i, { ...a, icon }) }) }))} />
             <Text label="Action name" value={a.name} placeholder="Run" onChange={(name) => update({ actions: own.actions.with(i, { ...a, name }) })} />
             <Text label="Action command" value={a.command} placeholder="npm start" onChange={(command) => update({ actions: own.actions.with(i, { ...a, command }) })} />
             <button type="button" className="icon" aria-label={`Remove action ${i + 1}`} title={`Remove action ${i + 1}`} onClick={() => update({ actions: own.actions.filter((_, j) => j !== i) })}><Trash2 /></button>

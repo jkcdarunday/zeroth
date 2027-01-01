@@ -15,6 +15,7 @@ import { Made, madeIn } from './Made'
 import { MenuButton } from './Menu'
 import { cut, pictureOf, view as viewPictures } from './Viewer'
 import { LookContext, enterSends } from './look'
+import { pieces } from './typing'
 import { type AppActions, McpApp } from './McpApp'
 
 type Children = Map<string, { meta: ThreadMeta; running: boolean }>
@@ -301,10 +302,10 @@ function Approval({ a, keys, fromChild, onError }: { a: ApprovalRequest; keys: b
 }
 
 function UserMessage({ m, idle, onEdit, onRewind }: { m: Message; idle: boolean; onEdit(text: string, files: boolean): void; onRewind(files: boolean): void }) {
-  const [editing, setEditing] = useState(false), [files, setFiles] = useState(false), covered = useCover(), { sendWith } = useContext(LookContext)
+  const [editing, setEditing] = useState(false), [files, setFiles] = useState(false), covered = useCover(), { sendWith, formatted } = useContext(LookContext)
   if (m.synthetic) {
     if (m.synthetic === 'command') { const [line = '', , ...out] = m.text.split('\n'); return <details className="note ran" open={out.length < 14}><summary><code>! {line.replace(/^I ran a command myself: /, '')}</code></summary><pre>{covered(out.join('\n'))}</pre></details> }
-    const title = m.synthetic === 'goal' ? (m.text.startsWith('Goal:') ? m.text.split('\n')[0]! : 'Goal still open, continuing')
+    const title = m.synthetic === 'goal' ? (m.text.startsWith('Goal:') ? m.text.split('\n')[0]! : (m.text.startsWith('The goal') || m.text.startsWith('Not accepted') ? 'Goal still open, continuing' : 'Keeps going'))
       : m.synthetic === 'wake' ? m.text.split('\n')[0]!.slice(0, 200) : m.synthetic === 'plan' ? 'You approved the plan' : m.synthetic === 'hook' ? 'A hook asked for more work' : m.synthetic === 'moved' ? 'The thread moved to another place' : m.synthetic === 'subagent' ? 'A background subagent reported back' : 'Asked the model to continue'
     return <details className="note"><summary>{title}</summary><p>{m.text}</p></details>
   }
@@ -324,7 +325,7 @@ function UserMessage({ m, idle, onEdit, onRewind }: { m: Message; idle: boolean;
         {idle && <MenuButton icon={<Undo2 />} className="icon" label="Go back to before this message" title="Go back to before this" items={() => [{ label: 'Take back the messages only', run: () => onRewind(false) }, { label: 'Take back the messages and the files', off: !m.tree, run: () => { if (confirm('Everything changed in the project since this message will be undone, your own edits included. Go on?')) onRewind(true) } }]} />}
         {idle && <Button className="edit" onClick={() => setEditing(true)}>Edit</Button>}</div>
       {m.images?.map((img, i) => /^audio/.test(img.mime) ? <audio key={i} controls src={`data:${img.mime};base64,${img.base64}`} /> : /^video/.test(img.mime) ? <video key={i} controls src={`data:${img.mime};base64,${img.base64}`} /> : <img key={i} src={`data:${img.mime};base64,${img.base64}`} alt="Attached" onClick={() => viewPictures(m.images!.map((x) => pictureOf(x, 'Attached')), i)} />)}
-      {covered(m.text)}
+      {formatted ? pieces(covered(m.text)).map((p, i) => (p.kind ? <span key={i} className={`sent-${p.kind}`}>{p.text}</span> : p.text)) : covered(m.text)}
       {m.attached && <div className="files">{m.attached.map((f, i) => <span key={i} className="tag">{f}</span>)}</div>}
       {m.context && <details><summary>Also sent to the model</summary><p>{covered(m.context)}</p></details>}
     </div>

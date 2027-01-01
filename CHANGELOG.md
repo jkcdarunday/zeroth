@@ -39,6 +39,12 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 - Help shows what the parts of Zeroth take of the processor and memory, records why it is slow, and leads to the documentation.
 - Scheduled tasks can be searched and filtered. Settings, Hooks lists those of plugins and projects. Import lets you choose which kinds stay in step, and the storage page tells threads and files apart.
 - The welcome page knows more kinds of work, and takes a first task in your own words.
+- A thread can keep going by itself until nothing is left to do, from the + menu or with /persistent.
+- The thinking menu offers what the model knows, where the server tells, and can be set for each model.
+- The + menu can mention a folder and draw a sketch, @ knows plugins, and sent messages show code and Markdown in colour.
+- A new thread lets you choose the environment of the project, and its suggestions come from the files of the project.
+- Hooks also run before and after each request to the model and when you stop the work. They can ask an MCP server, run beside the work, and have another command on Windows.
+- Settings, Configuration lists the language servers. Actions of a project have icons, and an AGENTS.override.md stands in for your own AGENTS.md.
 
 ## 0.0.4 (2026-12-31)
 

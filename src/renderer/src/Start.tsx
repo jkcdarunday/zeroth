@@ -1,4 +1,4 @@
-import { Ellipsis, Folder, GitBranch, Laptop, MessageCircle, Server } from 'lucide-react'
+import { Container, Ellipsis, Folder, GitBranch, Laptop, MessageCircle, Server } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
 import type { HostInfo, RepoInfo } from '../../shared/api'
 import type { Thread } from '../../shared/types'
@@ -32,10 +32,13 @@ export function StartStrip({ thread, doings: d, hosts, onOther, onMove }: Where)
     ] },
     { label: 'Bring along uncommitted changes', on: !!start.worktree && !start.base && !!start.withChanges, off: !!start.base, run: () => set({ worktree: true, withChanges: start.worktree ? !start.withChanges : true }) },
   ] : [{ label: thread.loose ? 'A chat without a project has an empty folder of its own' : 'This folder is not a git repository, so there are no separate copies', off: true }]
+  const own = thread.loose ? undefined : d.settings.projects[thread.project], sets = own?.environments ?? []
+  const use = (environment?: string) => void d.save({ projects: { ...d.settings.projects, [thread.project]: { ...own!, environment } } }).catch(d.fail)
   return (
     <div className="start-strip" aria-label="Where to work">
       {on.length > 0 && <MenuButton icon={host ? <Server /> : <Laptop />} label="Computer" items={() => computerChoices(on, host, goTo)}><span translate={host ? 'no' : undefined}>{host ?? 'This computer'}</span></MenuButton>}
       <ProjectPicker icon={thread.loose ? <MessageCircle /> : <Folder />} thread={thread} doings={d} onOther={onOther} onMove={onMove}><span translate={thread.loose ? undefined : 'no'}>{thread.loose ? 'No project' : projectName(d.settings, thread.project)}</span></ProjectPicker>
+      {sets.length > 0 && <MenuButton icon={<Container />} label="Environment" title="Setup, variables and container of this project" items={() => [{ label: 'The usual one', on: !own!.environment, run: () => use() }, ...sets.map((e) => ({ label: e.name, own: true, on: e.name === own!.environment, run: () => use(e.name) })), '-', { label: 'Change them', run: () => d.configure(thread.project) }]}><span translate={own!.environment ? 'no' : undefined}>{own!.environment ?? 'Usual environment'}</span></MenuButton>}
       <MenuButton icon={start.worktree || thread.worktree ? <GitBranch /> : <Ellipsis />} label="How to work" title="Work in a separate copy, and more" items={more}>{start.worktree || thread.worktree ? start.base ? `Copy of ${start.base}` : 'Separate copy' : undefined}</MenuButton>
     </div>
   )

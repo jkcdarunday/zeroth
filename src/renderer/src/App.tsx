@@ -66,6 +66,7 @@ import { Trust } from './Trust'
 import { ANYWHERE, SHORTCUTS, type ShortcutId, actionFor, comboOf, keysOf } from './shortcuts'
 import { applyEvent } from './threadState'
 import { Approvals, FILE, Markdown, Timeline } from './Timeline'
+import { actionIcon } from './actionIcons'
 import { toBox, typedOutside } from './focus'
 import { Trouble } from './Trouble'
 
@@ -425,7 +426,7 @@ export function App() {
       case 'stop': { await api.stop(t.id); for (const x of terminals[t.id] ?? []) if (x.agent && x.exitCode === undefined) await api.terminalClose(x.id); return }
       case 'clear': return start(t.loose ? '' : t.project, {})
       case 'recap': return aside_(t, 'Sum up this conversation for me in a few lines: what I wanted, what was done, what was decided, and what is still open.')
-      case 'persistent': { const on = !state!.settings.persistent; await saveSettings({ persistent: on }); return setNotice(on ? 'The agent goes on by itself while its plan has open steps.' : 'The agent stops after each answer.') }
+      case 'persistent': { const on = !(t.persistent ?? state!.settings.persistent); await patch({ persistent: on }); return setNotice(on ? 'This thread goes on by itself until nothing is left to do.' : 'This thread stops after each answer.') }
       case 'permissions': {
         const mode = (Object.entries(MODES) as [Thread['approvalMode'], string][]).find(([k, name]) => k === rest || (rest && name.toLowerCase().startsWith(rest.toLowerCase())))?.[0]
         if (!mode || (mode === 'full' && !state!.settings.fullAccess)) throw new Error(`Write /permissions and one of: ${Object.entries(MODES).filter(([k]) => k !== 'full' || state!.settings.fullAccess).map(([k]) => k).join(', ')}.`)
@@ -744,7 +745,7 @@ export function App() {
               {thread.worktree && <span className="tag"><GitBranch />separate copy</span>}{contained && <ContainerTag thread={thread} image={contained} busy={run.status !== 'idle'} onVisit={visit} onError={fail} onTerminal={(outside) => void api.terminalStart(thread.id, undefined, outside).then((t) => show('terminal', t.id), fail)} onSettings={() => doings.configure(thread.project)} />}{thread.temporary && <span className="tag" title="It is never written to disk, and gone when Zeroth ends">temporary</span>}{thread.webOnly && <span className="tag" title={WEB_ONLY}><Globe />web only</span>}
             </div>
             <div className="tabs">
-              {actions.map((a) => <Button key={a.name} className="action" title={a.command} onClick={() => api.terminalStart(thread.id, a.name).then((t) => show('terminal', t.id), fail)}>{a.name}</Button>)}
+              {actions.map((a) => <Button key={a.name} icon={actionIcon(a.icon)} className="action" title={a.command} onClick={() => api.terminalStart(thread.id, a.name).then((t) => show('terminal', t.id), fail)}>{a.name}</Button>)}
               {!beginning && <button className={`icon ${summary ? 'pressed' : ''}`} aria-label="Summary" aria-pressed={summary} title={`Changes, steps, files and more${keysOf('overview', own) ? ` (${keysOf('overview', own)})` : ''}`} onClick={() => setSummary(!summary)}><LayoutList /></button>}
               {!panel.open && <button className="icon" aria-label="Show the side panel" title={`Side panel${keysOf('panel', own) ? ` (${keysOf('panel', own)})` : ''}`} onClick={actionOf.panel}><PanelRight /></button>}
             </div>
@@ -766,7 +767,7 @@ export function App() {
           {beginning && !thread.temporary && !thread.webOnly && <StartStrip thread={thread} doings={doings} hosts={state.hosts} onOther={other} onMove={(p) => void start(p)} />}
           <Composer talk={talking === thread.id ? undefined : () => setTalking(thread.id)} editor={editorFor(thread, state.editors)} voice={!!state.settings.speechServer.url} key={thread.id} handle={composer} onStart={(webOnly) => void start('', { webOnly })} thread={thread} run={run} models={models} comments={pending} onClearComments={() => setComments((c) => ({ ...c, [thread.id]: [] }))} onSend={send} onError={fail}
             around={{ threads: state.threads, terminals: terminals[thread.id] ?? [], pages: browsers[thread.id]?.tabs.filter((t) => t.url !== 'about:blank') ?? [], servers: state.settings.mcpServers.map((s) => s.name), settings: state.settings, onSetUp: (tool, panel) => (panel ? show('android') : openSettings(tool)) }}
-            keep={state.settings.persistent} onKeep={(persistent) => void saveSettings({ persistent }).catch(fail)} onBackground={() => { void start(thread.loose ? '' : thread.project, {}); setNotice('Sent. The thread works in the background.') }} onSource={openFile}
+            keep={thread.persistent ?? state.settings.persistent} onKeep={(persistent) => void api.updateThread(thread.id, { persistent }).catch(fail)} onBackground={() => { void start(thread.loose ? '' : thread.project, {}); setNotice('Sent. The thread works in the background.') }} onSource={openFile}
             onLine={isRemote ? undefined : (statusLine) => void saveSettings({ statusLine }).catch(fail)} onLineSettings={() => openSettings('statusline')} onChanges={() => show('changes')} />
         </main>
       ) : (

@@ -5,6 +5,7 @@ import type { HookOutput } from './hooks'
 export const FOREIGN_EVENTS: Record<string, HookEvent> = {
   PreToolUse: 'before_tool', PostToolUse: 'after_tool', PostToolUseFailure: 'after_tool', UserPromptSubmit: 'user_message', Stop: 'run_end', SessionStart: 'thread_start', SessionEnd: 'thread_end',
   PreCompact: 'before_compact', PostCompact: 'after_compact', SubagentStart: 'subagent_start', SubagentStop: 'subagent_end', PermissionRequest: 'approval', Notification: 'approval',
+  PreModelRequest: 'before_model', PostModelRequest: 'after_model', Interrupt: 'interrupt',
 }
 const TOOLS: Record<string, string> = { shell: 'Bash', write_file: 'Write', edit_file: 'Edit', read_file: 'Read', list_dir: 'Glob', search: 'Grep', web_search: 'WebSearch', browser_open: 'WebFetch', subagent: 'Task', update_plan: 'TodoWrite' }
 
@@ -12,16 +13,18 @@ type Input = { tool?: string; args?: Record<string, unknown>; [k: string]: unkno
 const toolName = (i: Input) => (i.tool === 'mcp_call' ? `mcp__${i.args?.server}__${i.args?.tool}` : TOOLS[i.tool ?? ''] ?? i.tool ?? '')
 
 export function parseForeign(hooks: Record<string, unknown>, home: string | undefined, enabled = true): Hook[] {
-  return Object.entries(hooks).flatMap(([event, groups]) => (FOREIGN_EVENTS[event] && Array.isArray(groups) ? groups : []).flatMap((g: any) => (g?.hooks ?? []).filter((h: any) => typeof h?.command === 'string').map((h: any): Hook => {
+  return Object.entries(hooks).flatMap(([event, groups]) => (FOREIGN_EVENTS[event] && Array.isArray(groups) ? groups : []).flatMap((g: any) => (g?.hooks ?? []).filter((h: any) => typeof h?.command === 'string' || (h?.type === 'mcp_tool' && typeof h.server === 'string' && typeof h.tool === 'string')).map((h: any): Hook => {
     const matcher = g.matcher && g.matcher !== '*' ? String(g.matcher) : undefined
     if (matcher) new RegExp(matcher)
-    return { event: FOREIGN_EVENTS[event]!, foreign: event, command: h.command, enabled, ...(matcher && { tools: matcher }), ...(Number(h.timeout) > 0 && { timeout: Number(h.timeout) }), ...(home && { home }) }
+    return { event: FOREIGN_EVENTS[event]!, foreign: event, command: typeof h.command === 'string' ? h.command : '', enabled, ...(h.type === 'mcp_tool' && { mcp: { server: h.server, tool: h.tool, ...(h.input && typeof h.input === 'object' && { input: h.input }) } }), ...(h.async === true && { async: true }),
+      ...(typeof (h.commandWindows ?? h.command_windows) === 'string' && { windows: String(h.commandWindows ?? h.command_windows) }), ...(matcher && { tools: matcher }), timeout: Number(h.timeout) > 0 ? Number(h.timeout) : 600, ...(home && { home }) }
   })))
 }
 
 export function foreignApplies(h: Hook, input: Input): boolean {
   if (h.foreign === 'PostToolUse' && input.isError) return false
   if (h.foreign === 'PostToolUseFailure' && !input.isError) return false
+  if (h.foreign === 'SessionStart') return !h.tools || new RegExp(`^(?:${h.tools})$`).test('startup')
   return !h.tools || !input.tool || new RegExp(`^(?:${h.tools})$`).test(toolName(input))
 }
 
@@ -33,6 +36,7 @@ export function toForeign(h: Hook, input: Input): object {
     ...(input.result !== undefined && { tool_response: input.result }),
     ...(h.foreign === 'UserPromptSubmit' && { prompt: input.text }),
     ...(h.foreign === 'Stop' && { stop_hook_active: !!input.again, last_assistant_message: input.text }),
+    ...(input.model !== undefined && { model: input.model }), ...(h.foreign === 'PostModelRequest' && { last_assistant_message: input.text }),
     ...(h.foreign === 'SessionStart' && { source: 'startup' }), ...(h.foreign === 'PreCompact' && { trigger: 'auto' }),
     ...(h.foreign === 'Notification' && { message: input.title, notification_type: 'permission_prompt' }), ...(input.role !== undefined && { agent_type: input.role }),
   }

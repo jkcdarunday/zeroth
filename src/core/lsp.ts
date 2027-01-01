@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import type { CodeServer, Settings } from '../shared/types'
 import { withHelpers } from './helpers'
 import { killTree, sandboxArgv, sandboxAvailable, sandboxEnv } from './tools/sandbox'
 import { locate } from './tools/paths'
@@ -79,13 +80,19 @@ class Client {
 
 const onPath = () => (withHelpers(process.env).PATH ?? '').split(path.delimiter).filter(Boolean)
 export class LanguageServers {
+  constructor(private wishes: () => Settings['codeServers'] = () => ({ on: true, off: [] })) {}
+  private there?: Set<string>
+  private installed = () => (this.there ??= new Set(SERVERS.filter((s) => onPath().some((d) => existsSync(path.join(d, s.command[0]!)))).map((s) => s.name)))
   /** Whether there is one for any language, so that the tool is worth its place. */
-  readonly any = SERVERS.some((s) => onPath().some((d) => existsSync(path.join(d, s.command[0]!))))
+  any = () => this.wishes().on && [...this.installed()].some((n) => !this.wishes().off.includes(n))
+  /** For the settings, which look again each time. */
+  list(): CodeServer[] { this.there = undefined; const there = this.installed(); return SERVERS.map((s) => ({ name: s.name, languages: [...new Set(Object.entries(LANG).filter(([ext]) => s.files.test(`x.${ext}`)).map(([, l]) => l.replace(/react$/, '')))].join(', '), installed: there.has(s.name) })) }
   private live = new Map<string, Client>()
   private timer?: ReturnType<typeof setInterval>
 
   private async client(workspace: string, file: string): Promise<Client> {
-    const fits = SERVERS.filter((s) => s.files.test(file))
+    const { on, off } = this.wishes(), fits = SERVERS.filter((s) => s.files.test(file) && !off.includes(s.name))
+    if (!on) throw new Error('Language servers are turned off in the settings.')
     if (!fits.length) throw new Error(`No language server is known for ${path.extname(file) || 'this kind of file'}.`)
     const env = withHelpers(process.env), dirs = [path.join(workspace, 'node_modules', '.bin'), ...(env.PATH ?? '').split(path.delimiter)]
     // Not from the project itself, which could put any program there.

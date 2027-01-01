@@ -15,6 +15,8 @@ export class FakeModel {
   verdict = ''
   url = ''
   name = 'fake-model'
+  /** Its chat template, which tells how much it can think. */
+  template = ''
   private server?: Server
   private n = 0
 
@@ -23,7 +25,7 @@ export class FakeModel {
       let raw = ''
       for await (const c of req) raw += c
       if (req.url === '/v1/models') return res.end(JSON.stringify({ data: [{ id: this.name }] }))
-      if (req.url === '/props') return res.end(JSON.stringify({ default_generation_settings: { n_ctx: 64_000 }, modalities: { vision: true } }))
+      if (req.url === '/props') return res.end(JSON.stringify({ default_generation_settings: { n_ctx: 64_000 }, modalities: { vision: true }, chat_template: this.template }))
       if (req.method !== 'POST') { res.statusCode = 404; return res.end() }
       const body = JSON.parse(raw)
       this.requests.push(body)

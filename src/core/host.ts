@@ -34,6 +34,7 @@ import { writeZip } from '../shared/zip'
 import { setPrivateFiles } from './privateFiles'
 import { ProviderRegistry } from './providers/registry'
 import * as pulls from './pulls'
+import { FOR_CHATS, fromFiles } from './ideas'
 import { FollowPulls } from './followPulls'
 import { forgeOf } from './forge'
 import { LanguageServers, codeTool } from './lsp'
@@ -149,7 +150,7 @@ export async function createHost(data: string, ui: HostUi): Promise<Host> {
   }
   const mcp = new McpHub((project) => engine.servers(project), new AuthStore(path.join(data, 'mcp-auth.json'), ui.vault))
   hideFromSandbox([data])
-  const code = new LanguageServers()
+  const code = new LanguageServers(() => engine.settings.codeServers)
   const versions = new Versions(path.join(data, 'versions'))
   const nets = new Nets(path.join(data, 'net')), telemetry = new Telemetry()
   /** Settings that something outside the engine depends on. */
@@ -192,7 +193,7 @@ export async function createHost(data: string, ui: HostUi): Promise<Host> {
     pluginDir,
     instructionDirs: [path.join(homedir(), '.agents'), data],
     agentDirs: [path.join(homedir(), '.agents', 'agents'), path.join(data, 'agents')],
-    extraTools: (id) => [...(ui.extraTools?.(id, host) ?? []), ...(code.any ? [codeTool(code)] : []), documentTool(ui.pdf), ...security.toolsFor(id), ...dots.toolsFor(id), pages.tool(), ...(ui.pdf ? [sites.tool()] : [])],
+    extraTools: (id) => [...(ui.extraTools?.(id, host) ?? []), ...(code.any() ? [codeTool(code)] : []), documentTool(ui.pdf), ...security.toolsFor(id), ...dots.toolsFor(id), pages.tool(), ...(ui.pdf ? [sites.tool()] : [])],
     onPlugins: () => processes.sync(engine.enabledPlugins()),
     onIdle: (t, failed) => {
       void security.idle(t, failed ?? false)
@@ -385,6 +386,7 @@ export async function createHost(data: string, ui: HostUi): Promise<Host> {
       return { at: from, up: path.dirname(from) === from ? undefined : path.dirname(from), names, git: existsSync(path.join(from, '.git')) }
     },
     changeTasks: async (tasks) => { engine.setTasks(tasks); ui.emit({ type: 'settings', settings: engine.settings }) },
+    codeServers: async () => code.list(),
     listDir: (id, dir) => listDir(engine.getThread(id).workspace, dir),
     terminalStart: async (id, action, outside) => {
       const { t } = await place(id)
@@ -643,7 +645,7 @@ export async function createHost(data: string, ui: HostUi): Promise<Host> {
     voiceSound: async (id) => (await takes.sound(id)).toString('base64'),
     voiceRetry: (id) => takes.again(id, hear),
     voiceForget: (id) => takes.forget(id),
-    stop: async (id) => engine.stop(id), hurry: async (id) => engine.hurry(id),
+    stop: async (id) => engine.stop(id, true), hurry: async (id) => engine.hurry(id),
     resolveApproval: async (id, decision, note) => engine.resolveApproval(id, decision, note),
     saveSettings: async (next) => {
       const edits = Object.entries(await store.editedSettings(DEFAULTS) ?? {}).filter(([k]) => JSON.stringify(next[k as keyof Settings]) === JSON.stringify(engine.settings[k as keyof Settings]))
@@ -734,7 +736,8 @@ export async function createHost(data: string, ui: HostUi): Promise<Host> {
     },
     suggestions: async (id) => {
       const t = engine.getThread(id)
-      if (!engine.settings.suggestions.start || t.loose) return []
+      if (!engine.settings.suggestions.start) return []
+      if (t.loose) return t.webOnly ? [] : FOR_CHATS
       const list: Suggestion[] = []
       const before = engine.listThreads().find((x) => x.project === t.project && x.id !== id && !x.parentId && !x.archived && Date.now() - x.updatedAt < 14 * 86_400_000)
       const last = before && engine.getThread(before.id)
@@ -745,8 +748,9 @@ export async function createHost(data: string, ui: HostUi): Promise<Host> {
         else if (repo.lastCommit) list.push({ label: 'Summarise the latest work', text: 'Look at the last ten commits and tell me what has been going on in this project.' })
       }
       if (!(await projectInstructions(t.workspace, { names: engine.settings.instructionNames })).text) list.push({ label: 'Write an AGENTS.md for this project', text: '/init' })
+      list.push(...await fromFiles(t.workspace))
       list.push({ label: 'Find something to improve', text: 'Look around this project and suggest three small improvements worth making. Do not change anything yet.' })
-      return list.slice(0, 4)
+      return list.slice(0, 5)
     },
     followUps: async (id) => {
       const text = await engine.aside(id, 'Suggest up to three short messages that I, the user, might want to send you next, given how things stand. One per line, each under 60 characters, written as I would write them. No numbering and nothing else.')
