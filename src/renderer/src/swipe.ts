@@ -31,6 +31,8 @@ export function useSwipes(to: (way: Way) => Swipe | undefined) {
       if (!start) return
       const t = e.touches[0]!, x = t.clientX - start.x, y = t.clientY - start.y
       if (!swipe) {
+        // Held first: that selects text, and moving then extends it.
+        if (e.timeStamp - start.at > 350 || getSelection()?.isCollapsed === false) { start = undefined; return }
         if (Math.hypot(x, y) < 9) return
         way = x > 0 ? 'right' : 'left'
         // Mostly up or down is scrolling.

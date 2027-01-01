@@ -409,7 +409,9 @@ async function main() {
     connectChannel: async (id) => channels.code(id),
     testChannel: (id) => channels.test(id),
     browserTouch: async (id, what) => {
-      const b = browserFor(id).active
+      const b = browserFor(id).awake
+      if ('move' in what) return b.wheel(what.move, what.at)
+      if ('select' in what) return b.selectText(what.select.from, what.select.to, what.done)
       if ('click' in what) { const s = await b.size(); await b.click(Math.round(what.click.x * s.w), Math.round(what.click.y * s.h)) }
       else if ('type' in what) await b.type(what.type.slice(0, 5000), false, AbortSignal.timeout(30_000))
       else if ('key' in what) await b.key(what.key)
@@ -516,7 +518,7 @@ async function main() {
     },
     chromeTabs: async () => (await ownChrome()).tabs(),
     chromeAttach: async (id, tab) => { const page = await (await ownChrome()).page(tab); browserFor(id).turn(browserFor(id).add(page)) },
-    browserShot: async (id) => browserFor(id).active.glance(),
+    browserShot: async (id, watching) => { const b = browserFor(id).awake; return watching ? b.glance() : (await b.screenshot()).image },
     recordings: async (id) => listRecordings(filmsOf(id)),
     recordingFrame: async (id, recording, n) => recordingFrame(filmsOf(id), recording, n),
     saveAs: async (name, base64) => {
@@ -541,7 +543,7 @@ async function main() {
       if (focus) over.webContents.focus()
     },
     browserNavigate: async (id, action) => {
-      const b = browserFor(id).active
+      const b = typeof action === 'string' ? browserFor(id).awake : browserFor(id).active
       if (typeof action === 'string') await b.driver.go(action)
       // Whoever closes a page does not wait for it any more.
       else await b.open(action.url, true).catch((e) => { if (!b.driver.gone) throw e })

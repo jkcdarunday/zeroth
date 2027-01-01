@@ -113,7 +113,8 @@ export interface Api {
   listFolders(at: string): Promise<{ at: string; up?: string; names: string[]; git: boolean }>
   changeTasks(tasks: ScheduledTask[]): Promise<void>
   /** What the user does in a page from another device, with places as parts of its width and height. */
-  browserTouch(id: string, what: { click: { x: number; y: number } } | { type: string } | { key: string } | { scroll: number }): Promise<void>
+  /** From a phone. Places and ways are parts of the page in sight, from 0 to 1. `select` answers with the text once it is `done`. */
+  browserTouch(id: string, what: { click: { x: number; y: number } } | { type: string } | { key: string } | { scroll: number } | { move: { x: number; y: number }; at: { x: number; y: number } } | { select: { from: { x: number; y: number }; to: { x: number; y: number } }; done: boolean }): Promise<string | void>
   /** What is wrong with channels, by id. */
   channelState(): Promise<Record<string, string>>
   /** A code that the user writes into the chat. */
@@ -390,7 +391,8 @@ export interface Api {
   voiceForget(id: string): Promise<void>
   /** Turns other programs down while the user speaks. */
   hush(quiet: boolean, /** Zeroth speaks in between. */ spoken?: boolean): Promise<void>
-  browserShot(id: string): Promise<ImageData>
+  /** `watching` is for looking again and again: as it is on the screen, without the page noticing. */
+  browserShot(id: string, watching?: boolean): Promise<ImageData>
   recordings(id: string): Promise<Recording[]>
   recordingFrame(id: string, recording: string, n: number): Promise<string>
   /** Asks where to, and writes a file made in the window. */

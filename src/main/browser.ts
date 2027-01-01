@@ -595,7 +595,8 @@ export class AgentBrowser {
   }
   /** For watching from elsewhere, again and again. A picture in another size than on the screen makes the page jump there for a moment, so this takes it as it is. */
   async glance(): Promise<ImageData> {
-    const now = await this.driver.glance?.().catch(() => undefined)
+    // A page that is not drawn may never answer.
+    const now = await Promise.race([this.driver.glance?.().catch(() => undefined), sleep(1500).then(() => undefined)])
     return now && !now.isEmpty() ? { mime: 'image/jpeg', base64: now.toJPEG(85).toString('base64') } : (await this.screenshot()).image
   }
   /** `sight` is that of the agent; without it the picture is for the user, and clicks do not refer to it. */
@@ -695,6 +696,17 @@ export class AgentBrowser {
     await this.moveTo(w / 2, h / 2)
     await this.cdp('Input.dispatchMouseEvent', { type: 'mouseWheel', x: w / 2, y: h / 2, deltaX: 0, deltaY: dy * (this.driver.zoom?.() ?? 1) })
     await sleep(400)
+  }
+
+  /** Scrolls what lies at that place, at once and without the pointer. Both are parts of what is in sight. */
+  async wheel(by: { x: number; y: number }, at: { x: number; y: number }) {
+    const { w, h } = await this.size(), zoom = this.driver.zoom?.() ?? 1, part = (n: number) => Math.max(0, Math.min(.999, n)), way = (n: number) => Math.max(-3, Math.min(3, n))
+    await this.cdp('Input.dispatchMouseEvent', { type: 'mouseWheel', x: part(at.x) * w, y: part(at.y) * h, deltaX: way(by.x) * w * zoom, deltaY: way(by.y) * h * zoom })
+  }
+  /** Selects whole words between two places, given as parts of what is in sight. */
+  async selectText(from: { x: number; y: number }, to: { x: number; y: number }, done: boolean): Promise<string | undefined> {
+    const text = await this.page<string>(`selectText(${[from.x, from.y, to.x, to.y].map(Number).join()})`)
+    return done ? text.slice(0, 100_000) : undefined
   }
 
   hideCursor() {

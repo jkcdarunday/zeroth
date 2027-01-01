@@ -110,6 +110,8 @@ export class BrowserTabs implements TabHost {
   /** The active tab; the first use creates one. */
   refit() { for (const t of this.tabs) t.driver.refit?.() }
   get active(): AgentBrowser { return this.current ?? this.add() }
+  /** The same with its page, which is only remembered at first. For those who look at it from elsewhere. */
+  get awake(): AgentBrowser { const t = this.active; this.wake(t); return t }
 
   add(make?: (events: PageEvents) => PageDriver): AgentBrowser {
     if (this.tabs.length >= MAX_TABS) throw new Error(`There are already ${MAX_TABS} tabs. Close one first.`)

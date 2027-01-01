@@ -394,6 +394,22 @@ export function pageAgent() {
     overlay(show: boolean) {
       if (host) host.style.display = show ? '' : 'none'
     },
+    /** Words between two places, given as parts of the window. */
+    selectText(x1: number, y1: number, x2: number, y2: number) {
+      const s = getSelection(), at = (x: number, y: number) => document.caretRangeFromPoint(Math.max(0, Math.min(innerWidth - 1, x * innerWidth)), Math.max(0, Math.min(innerHeight - 1, y * innerHeight)))
+      const a = at(x1, y1), b = at(x2, y2)
+      if (!s || !a || !b) return ''
+      const back = a.compareBoundaryPoints(Range.START_TO_START, b) > 0, [first, last] = back ? [b, a] : [a, b], edge = (r: Range, way: 'backward' | 'forward') => {
+        s.collapse(r.startContainer, r.startOffset)
+        // To the far side first and back, or the edge of a word would lead to the word beside it.
+        s.modify('move', way === 'backward' ? 'forward' : 'backward', 'character'); s.modify('move', way, 'word')
+        return { node: s.anchorNode, offset: s.anchorOffset }
+      }
+      const start = edge(first!, 'backward'), stop = edge(last!, 'forward')
+      if (!start.node || !stop.node) return ''
+      s.setBaseAndExtent(start.node, start.offset, stop.node, stop.offset)
+      return s.toString().trim()
+    },
     size: () => ({ w: innerWidth, h: innerHeight, left: scrollX, top: scrollY, born: performance.timeOrigin }),
   }
 }

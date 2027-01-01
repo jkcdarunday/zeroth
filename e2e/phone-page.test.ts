@@ -52,7 +52,7 @@ it('closes a menu that is pulled down', async () => {
 })
 
 it('taps and scrolls a page of the computer where the finger is', async () => {
-  const site = createServer((_q, r) => { r.setHeader('content-type', 'text/html'); r.end('<body style="margin:0;height:4000px"><button style="position:absolute;left:60%;top:300px;width:120px;height:60px" onclick="document.title=\'tapped\'">Tap</button>') })
+  const site = createServer((_q, r) => { r.setHeader('content-type', 'text/html'); r.end('<body style="margin:0;height:4000px"><button style="position:absolute;left:60%;top:300px;width:120px;height:60px" onclick="document.title=\'tapped\'">Tap</button><p style="position:absolute;top:500px;left:20px;font-size:40px;margin:0;white-space:nowrap">Seventeen friendly elephants</p>') })
   await new Promise<void>((r) => site.listen(47898, '127.0.0.1', () => r()))
   const inside = (js: string) => a.app.evaluate(({ webContents }, js) => webContents.getAllWebContents().find((w) => w.getURL().includes('47898'))!.executeJavaScript(js), js)
   try {
@@ -65,10 +65,28 @@ it('taps and scrolls a page of the computer where the finger is', async () => {
     const at = await inside('(() => { const b = document.querySelector("button").getBoundingClientRect(); return [(b.x + 60) / innerWidth, (b.y + 30) / innerHeight] })()') as [number, number]
     await p.touchscreen.tap(r.x + (r.width - n.w * by) / 2 + at[0] * n.w * by, r.y + at[1] * n.h * by)
     await expect.poll(() => inside('document.title'), { timeout: 8000 }).toBe('tapped')
+    // Held on a word: that one, and with the finger moving on, more of them.
+    const spot = async (n: number) => { const [x, y] = await inside(`(() => { const b = document.querySelector("p"), g = document.createRange(); g.setStart(b.firstChild, ${n}); g.setEnd(b.firstChild, ${n + 1}); const c = g.getBoundingClientRect(); return [(c.x + 5) / innerWidth, (c.y + 20) / innerHeight] })()`) as [number, number]; return { x: r.x + (r.width - n0.w * by) / 2 + x * n0.w * by, y: r.y + y * n0.h * by } }, n0 = n
+    const one = await spot(12), two = await spot(21), cdp = await p.context().newCDPSession(p), finger = (type: 'touchStart' | 'touchMove' | 'touchEnd', at?: { x: number; y: number }) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [at] : [] })
+    await finger('touchStart', one); await p.waitForTimeout(700); await finger('touchEnd'); await expect.poll(() => p.locator('.far .chosen span.grow').textContent(), { timeout: 8000 }).toBe('friendly')
+    await finger('touchStart', one); await p.waitForTimeout(700); await finger('touchMove', two); await p.waitForTimeout(200); await p.screenshot({ path: '.artifacts/mob/chosen.png' }); await finger('touchEnd'); await expect.poll(() => p.locator('.far .chosen span.grow').textContent(), { timeout: 8000 }).toBe('friendly elephants')
+    await p.screenshot({ path: '.artifacts/mob/chosen.png' }); await p.locator('.far .chosen').getByRole('button', { name: 'Close' }).tap()
+    // The page follows while the finger is still down, and glides on once it is lifted.
+    let held = 0
+    await swipe(r.x + r.width / 2, r.y + 260, 0, -200, async () => { await p.waitForTimeout(400); held = await inside('scrollY') as number }); expect(held).toBeGreaterThan(150)
+    await swipe(r.x + r.width / 2, r.y + 260, 0, -200); await p.waitForTimeout(1500); expect(await inside('scrollY') as number - held).toBeGreaterThan(held * 1.3)
     await swipe(r.x + r.width / 2, r.y + 200, 0, -150); await expect.poll(() => inside('scrollY'), { timeout: 8000 }).toBeGreaterThan(100)
     // The same while the computer shows something else.
     await a.page.getByRole('button', { name: 'Hide the side panel' }).click(); await p.waitForTimeout(2000)
     const before = await img.getAttribute('src'); await inside('document.body.style.background = "green"'); await expect.poll(() => img.getAttribute('src'), { timeout: 8000 }).not.toBe(before)
     await p.waitForTimeout(1600); await p.screenshot({ path: '.artifacts/mob/far.png' })
+    await a.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.hide()); await p.waitForTimeout(2000)
+    const hidden = await img.getAttribute('src'); await inside('document.body.style.background = "blue"'); await expect.poll(() => img.getAttribute('src'), { timeout: 9000 }).not.toBe(hidden)
+    const was = await inside('scrollY') as number; await swipe(r.x + r.width / 2, r.y + 100, 0, 200); expect(await inside('scrollY')).toBeLessThan(was - 100)
+    // After a restart the computer only remembers the page until somebody looks at it.
+    await a.restart(); await p.waitForTimeout(1000); await p.reload()
+    await p.locator('.thread .open').first().tap(); await p.locator('.composer').waitFor(); if (!(await pane())) await p.getByRole('button', { name: 'Show the side panel' }).tap()
+    await p.locator('.strip').getByText(/tapped|47898/).tap(); await expect.poll(() => inside('document.querySelector("p").textContent').catch(() => ''), { timeout: 10_000 }).toContain('elephants')
+    await img.waitFor(); await p.waitForTimeout(2000); await p.screenshot({ path: '.artifacts/mob/far.png' })
   } catch (e) { await p.screenshot({ path: '.artifacts/mob/far.png' }); await a.page.screenshot({ path: '.artifacts/mob/desk.png' }); throw e } finally { site.close() }
 })
