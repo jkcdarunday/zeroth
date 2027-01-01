@@ -169,7 +169,9 @@ export interface Api {
   viewPull(project: string, number: number): Promise<PullDetail>
   submitReview(project: string, number: number, review: PullReview): Promise<void>
   /** Merges on GitHub, the way the settings say, if `head` is still the newest commit. */
-  mergePull(project: string, number: number, method: Settings['git']['mergeMethod'], head: string, /** As soon as its checks have passed. */ later?: boolean): Promise<void>
+  mergePull(project: string, number: number, method: Settings['git']['mergeMethod'], head: string): Promise<void>
+  /** Merges it once all its checks have passed, as long as nothing else is pushed; without `want` it no longer does. */
+  mergeLater(project: string, number: number, want?: { method: Settings['git']['mergeMethod']; head: string }): Promise<void>
   /** Puts a suggested change into the files of a thread for the pull request, and returns that thread. */
   pullApply(project: string, number: number, id: string, at: number): Promise<string>
   /** Turns a draft into a pull request that is open for review. */

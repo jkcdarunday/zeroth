@@ -84,6 +84,7 @@ same address inside the container.
 - `src/renderer/src/focus.ts` gives the keyboard back: whatever opens over the rest calls `useGiveBack()`. Dialogs are an `Overlay` (in the settings a `Sheet`), which does that, closes with Escape and keeps Tab inside. `Empty.tsx` is what a place shows while there is nothing in it
 - `src/renderer/src/Sketch.tsx` draws into a message; `actionIcons.tsx` icons of project actions; `src/main/hush.ts` turns other programs down
 - `src/renderer/src/NewProject.tsx` the window that makes a project; a project is still its main folder, `folderFor` in `places.ts` names a new one
+- `src/core/mergeLater.ts` merges pull requests once all checks have passed; never leave that to GitHub or GitLab, which merge at once where no checks are demanded
 - `src/core/followPulls.ts` passes failed checks and comments of a pull request on to its thread, only from people who may write; archives what was merged
 - `src/core/removal.ts` what would be gone with the folder of a project, and which folders must never go; `RemoveProject.tsx` asks. A folder only ever goes to the trash of the system, never deleted for good
 - `ProviderConfig.via` names a computer for ssh on which a model server runs; `wayTo` in `core/ssh.ts` carries its requests, and its address holds there. Whatever compares addresses has to compare `via` too

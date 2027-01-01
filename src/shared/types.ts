@@ -926,5 +926,7 @@ export interface PullCheck { name: string; state: 'passed' | 'failed' | 'running
 export interface PullSummary { number: number; title: string; author: string; branch: string; base: string; updatedAt: number; draft: boolean; decision?: string; checks: PullCheck[]; url: string; state: 'OPEN' | 'MERGED' | 'CLOSED'; conflicts: boolean; /** The newest commit. */ head: string; /** Set when several projects are listed. */ project?: string }
 /** A comment on a line; those with the same id belong together. */
 export interface LineTalk { id: string; file: string; line: number; author: string; text: string; at: number; done?: boolean; /** A change that was suggested for the lines up to this one. */ change?: { before: string; after: string } }
-export interface PullDetail extends PullSummary { body: string; talk: { author: string; text: string; at: number; state?: string }[]; diff: string; lines: LineTalk[] }
+/** A pull request that is merged once its checks have passed. */
+export interface LaterMerge { project: string; number: number; method: Settings['git']['mergeMethod']; head: string; /** Why it did not work the last time. */ trouble?: string }
+export interface PullDetail extends PullSummary { later?: LaterMerge; body: string; talk: { author: string; text: string; at: number; state?: string }[]; diff: string; lines: LineTalk[] }
 export interface PullReview { event: 'COMMENT' | 'APPROVE' | 'REQUEST_CHANGES'; body: string; comments: { file: string; line: number; side: 'LEFT' | 'RIGHT'; text: string }[] }

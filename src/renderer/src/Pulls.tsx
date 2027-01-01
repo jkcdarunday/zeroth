@@ -90,7 +90,7 @@ function Pull({ project, number, threads, method, pinned, onPin, onOpen, onClose
     if (!confirm(`${MERGE[method]} #${number} into ${p!.base}? This happens online, under your name.${bad ? ` ${bad} check${bad > 1 ? 's have' : ' has'} not passed.` : ''}`)) return
     void act('merge', async () => { await api.mergePull(project, number, method, p!.head); setNotice('Merged.'); await load() })
   }
-  const later = () => { if (confirm(`${MERGE[method]} #${number} into ${p!.base} as soon as its checks pass? This happens online, under your name.`)) void act('merge', async () => { await api.mergePull(project, number, method, p!.head, true); setNotice('It merges by itself once its checks have passed.'); await load() }) }
+  const later = () => { if (confirm(`${MERGE[method]} #${number} into ${p!.base} as soon as all its checks have passed? This happens online, under your name, while Zeroth is open, and not if something else is pushed before.`)) void act('merge', async () => { await api.mergeLater(project, number, { method, head: p!.head }); await load() }) }
   const take = (l: LineTalk) => void act('take', async () => { const id = await api.pullApply(project, number, l.id, l.at); onOpen(id); onClose() })
   const submit = (event: PullReview['event'], label: string) => {
     if (!confirm(`${label} on #${number}? This is posted online, under your name.`)) return
@@ -108,7 +108,7 @@ function Pull({ project, number, threads, method, pinned, onPin, onOpen, onClose
         {p?.state === 'OPEN' && (p.draft ? <Button disabled={!!busy} title="Open it for review" onClick={() => act('ready', async () => { await api.pullReady(project, number); await load() })}>Ready for review</Button>
           : <Button disabled={!!busy || p.conflicts} title={p.conflicts ? `It has conflicts with ${p.base}` : `Merges into ${p.base} online`} onClick={merge}>{busy === 'merge' ? 'Merging…' : MERGE[method]}</Button>)}
         {p && <MenuButton icon={<Ellipsis />} className="icon" label="More for this pull request" title="More" items={() => [
-          p.state === 'OPEN' && !p.draft && p.checks.some((c) => c.state !== 'passed') && { label: 'Merge when the checks pass', run: later },
+          p.state === 'OPEN' && !p.draft && !p.later && p.checks.some((c) => c.state !== 'passed') && { label: 'Merge when the checks pass', run: later },
           { label: pinned.includes(p.url) ? 'Unpin' : 'Pin', run: () => onPin(p.url) }, { label: 'Open in the browser', run: () => void window.open(p.url) }, { label: 'Copy the link', run: () => void navigator.clipboard.writeText(p.url) }, '-',
           { label: 'Change title and text', run: () => setEditing({ title: p.title, body: p.body }) }, { label: 'Fix all failed checks', off: !failing, run: () => void start('fix', 'all') }, { label: 'Work through the comments', off: !p.lines.length && !p.talk.some((t) => t.state), run: () => void start('fix', 'comments') },
         ]} />}
@@ -116,6 +116,7 @@ function Pull({ project, number, threads, method, pinned, onPin, onOpen, onClose
       </header>
       <div className="filters"><Button className={tab === 'summary' ? 'on' : ''} onClick={() => setTab('summary')}>Summary</Button><Button className={tab === 'changes' ? 'on' : ''} onClick={() => setTab('changes')}>Changes{files.length ? ` ${files.length}` : ''}</Button></div>
       {notice && <div className="notice"><span>{notice}</span><Button aria-label="Dismiss" onClick={() => setNotice(undefined)}>×</Button></div>}
+      {p?.later && p.state === 'OPEN' && <div className="notice"><span>It merges by itself once all its checks have passed.{p.later.trouble ? ` The last try failed: ${p.later.trouble}` : ''}</span><Button onClick={() => act('merge', async () => { await api.mergeLater(project, number); await load() })}>Do not merge</Button></div>}
       <div className="changes">
         {p && editing && <form className="stack" onSubmit={(e) => { e.preventDefault(); if (confirm(`Change the title and text of #${number}? This happens on the site, under your name.`)) void act('edit', async () => { await api.pullEdit(project, number, editing.title, editing.body); setEditing(undefined); await load() }) }}><input autoFocus aria-label="Title" value={editing.title} onChange={(e) => setEditing({ ...editing, title: e.target.value })} /><textarea aria-label="Text" rows={10} value={editing.body} onChange={(e) => setEditing({ ...editing, body: e.target.value })} /><div className="row end"><Button type="button" onClick={() => setEditing(undefined)}>Cancel</Button><Button kind="primary" disabled={!editing.title.trim()}>Save</Button></div></form>}
         {p && !editing && tab === 'summary' && (

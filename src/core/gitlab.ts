@@ -84,9 +84,9 @@ export const gitlab: Forge = {
     const [u] = (await api(cwd, `users?username=${encodeURIComponent(who)}`)) as any[]
     return !!u && writes(cwd, u.id)
   },
-  async mergePull(cwd, number, method, head, later) {
+  async mergePull(cwd, number, method, head) {
     if (!/^[0-9a-f]{40,64}$/.test(head)) throw new Error('This merge request cannot be merged from here.')
-    await api(cwd, `${at(number)}/merge`, 'PUT', { sha: head, squash: method === 'squash', ...(later && { merge_when_pipeline_succeeds: true }) })
+    await api(cwd, `${at(number)}/merge`, 'PUT', { sha: head, squash: method === 'squash' })
   },
   async pullReady(cwd, number) { const p = await api(cwd, at(number)); await api(cwd, at(number), 'PUT', { title: String(p.title).replace(/^\s*(\[draft\]|\(draft\)|draft:|wip:)\s*/i, '') }) },
   async reply(cwd, number, id, text) { if (!/^[0-9a-f]+$/.test(id)) throw new Error('That comment is unknown.'); await api(cwd, `${at(number)}/discussions/${id}/notes`, 'POST', { body: text }) },

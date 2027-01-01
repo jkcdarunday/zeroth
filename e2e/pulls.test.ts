@@ -63,7 +63,9 @@ it('shows pull requests, posts a review, and has the agent review and fix them',
   await openPlace(page, 'Pull requests'); await page.getByRole('dialog').getByRole('button', { name: /^Speed up totals/ }).click()
   await button('More for this pull request').click(); await page.getByRole('menuitem', { name: 'Merge when the checks pass' }).click()
   await page.getByText('It merges by itself').waitFor()
-  expect(asked().find((c) => c.args.includes('--auto'))!.args).toContain('a'.repeat(40))
+  // GitHub would merge at once where it does not demand the checks, so it is not asked.
+  expect(asked().some((c) => c.args[1] === 'merge')).toBe(false)
+  snap('pull-request-later'); await button('Do not merge').click(); await page.getByText('It merges by itself').waitFor({ state: 'detached' })
 
   await button('Merge').click()
   await page.getByText('Merged.', { exact: true }).waitFor()

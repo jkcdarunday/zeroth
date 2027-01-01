@@ -21,7 +21,7 @@ export interface Forge {
   listPulls(cwd: string, filter: PullFilter): Promise<PullSummary[]>
   viewPull(cwd: string, number: number): Promise<PullDetail>
   submitReview(cwd: string, number: number, review: PullReview): Promise<void>
-  mergePull(cwd: string, number: number, method: 'merge' | 'squash' | 'rebase', head: string, later?: boolean): Promise<void>
+  mergePull(cwd: string, number: number, method: 'merge' | 'squash' | 'rebase', head: string): Promise<void>
   /** Whether somebody may change the repository. */
   mayWrite(cwd: string, who: string): Promise<boolean>
   pullReady(cwd: string, number: number): Promise<void>
@@ -83,9 +83,9 @@ export async function submitReview(cwd: string, number: number, review: PullRevi
 }
 
 /** Only merges what was looked at: GitHub refuses when somebody has pushed since. */
-export async function mergePull(cwd: string, number: number, method: 'merge' | 'squash' | 'rebase', head: string, later = false): Promise<void> {
+export async function mergePull(cwd: string, number: number, method: 'merge' | 'squash' | 'rebase', head: string): Promise<void> {
   if (!['merge', 'squash', 'rebase'].includes(method) || !/^[0-9a-f]{40,64}$/.test(head)) throw new Error('This pull request cannot be merged from here.')
-  await gh(cwd, ['pr', 'merge', String(Math.trunc(number)), `--${method}`, ...(later ? ['--auto'] : []), '--match-head-commit', head])
+  await gh(cwd, ['pr', 'merge', String(Math.trunc(number)), `--${method}`, '--match-head-commit', head])
 }
 export const createIssue = async (cwd: string, title: string, body: string): Promise<string> => (await gh(cwd, ['issue', 'create', '--title', title, '--body-file', '-'], body)).trim().split('\n').at(-1)!
 export async function pullReady(cwd: string, number: number): Promise<void> {

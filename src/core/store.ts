@@ -3,7 +3,7 @@ import path from 'node:path'
 import { promisify } from 'node:util'
 import { gunzip, gzip } from 'node:zlib'
 import { unknownSettings, withDefaults } from './defaults'
-import type { Memory, Settings, Statistics, Thread } from '../shared/types'
+import type { LaterMerge, Memory, Settings, Statistics, Thread } from '../shared/types'
 import { type Vault, sealed, unsealed } from './vault'
 
 /** Plain JSON files, written atomically: settings.json and threads/<id>.json. */
@@ -112,6 +112,10 @@ export class Store {
     try { return JSON.parse(await readFile(path.join(this.dir, 'imported.json'), 'utf8')) } catch { return [] }
   }
   saveImported = (ids: string[]) => void this.write(path.join(this.dir, 'imported.json'), ids).catch(() => {})
+  async loadMerges(): Promise<LaterMerge[]> {
+    try { return JSON.parse(await readFile(path.join(this.dir, 'merges.json'), 'utf8')) } catch { return [] }
+  }
+  saveMerges = (list: LaterMerge[]) => void this.write(path.join(this.dir, 'merges.json'), list).catch(() => {})
   async loadMemories(): Promise<Memory[]> {
     try { return JSON.parse(await readFile(path.join(this.dir, 'memories.json'), 'utf8')) } catch { return [] }
   }

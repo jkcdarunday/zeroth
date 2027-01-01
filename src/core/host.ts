@@ -36,6 +36,7 @@ import { ProviderRegistry } from './providers/registry'
 import * as pulls from './pulls'
 import { FOR_CHATS, fromFiles } from './ideas'
 import { FollowPulls } from './followPulls'
+import { MergeLater } from './mergeLater'
 import { forgeOf } from './forge'
 import { LanguageServers, codeTool } from './lsp'
 import { suggestedEnvironment } from './environment'
@@ -234,6 +235,8 @@ export async function createHost(data: string, ui: HostUi): Promise<Host> {
   scheduler.start()
   const following = new FollowPulls(engine)
   following.start()
+  const laterMerges = new MergeLater(await store.loadMerges(), store.saveMerges)
+  laterMerges.start()
   memories.start()
   // Soon after the start, so that it does not hold up the window, and then now and again.
   const tidy = () => void engine.tidy().catch((e) => console.error('tidying', e))
@@ -546,9 +549,10 @@ export async function createHost(data: string, ui: HostUi): Promise<Host> {
     handOff: (id) => engine.handOff(id),
     moveThread: async () => { throw new Error('This thread is on this computer already.') },
     listPulls: async (project, filter) => (await forgeOf(project)).listPulls(project, filter),
-    viewPull: async (project, number) => (await forgeOf(project)).viewPull(project, number),
+    viewPull: async (project, number) => ({ ...(await (await forgeOf(project)).viewPull(project, number)), later: laterMerges.get(project, number) }),
     submitReview: async (project, number, review) => (await forgeOf(project)).submitReview(project, number, review),
-    mergePull: async (project, number, method, head, later) => (await forgeOf(project)).mergePull(project, number, method, head, later),
+    mergePull: async (project, number, method, head) => (await forgeOf(project)).mergePull(project, number, method, head),
+    mergeLater: async (project, number, want) => laterMerges.set(project, number, want),
     pullReady: async (project, number) => (await forgeOf(project)).pullReady(project, number),
     pullReply: async (project, number, id, text) => (await forgeOf(project)).reply(project, number, id, text),
     pullEdit: async (project, number, title, body) => (await forgeOf(project)).edit(project, number, title, body),
@@ -799,6 +803,7 @@ export async function createHost(data: string, ui: HostUi): Promise<Host> {
       recaps.stop()
       await sites.stop()
       following.stop()
+      laterMerges.stop()
       tidying.forEach(clearTimeout)
       memories.stop()
       await telemetry.flush()

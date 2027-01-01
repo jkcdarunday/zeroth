@@ -20,7 +20,7 @@ const RIGHTS: Record<DeviceRight, (keyof Api)[]> = {
   terminals: ['terminalStart', 'terminalWrite', 'terminalResize', 'terminalClose', 'runCommand'],
   browser: ['browserNavigate', 'browserTabs', 'browserTouch'],
   schedules: ['changeTasks', 'runTask', 'testTask', 'nextTimes'],
-  git: ['gitAction', 'suggestCommitMessage', 'suggestPullRequest', 'submitReview', 'pullReply', 'pullReady', 'mergePull', 'pullApply', 'pullThread'],
+  git: ['gitAction', 'suggestCommitMessage', 'suggestPullRequest', 'submitReview', 'pullReply', 'pullReady', 'mergePull', 'mergeLater', 'pullApply', 'pullThread'],
 }
 const NAMES: Record<DeviceRight, string> = { files: 'Files and folders', terminals: 'Terminals', browser: 'The browser', schedules: 'Scheduled tasks', git: 'Commits and pull requests' }
 /** Shows notifications, which phones allow only to such a script. */
