@@ -14,6 +14,7 @@ import './style.css'
 import './settings.css'
 import './shell.css'
 import './code.css'
+import './phone.css'
 import { inExtension, pairWith } from './webBridge'
 
 function Remote() {

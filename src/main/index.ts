@@ -704,6 +704,8 @@ async function main() {
   }
   const control = new RemoteControl({
     files: path.join(import.meta.dirname, '../renderer'), settings: () => engine.settings, setDevices, call: run, data, icon,
+    // Zeroth in front says nothing by itself: the user may have left it so and gone.
+    there: () => window.isFocused() && powerMonitor.getSystemIdleTime() < 60,
     projects: () => [...engine.settings.recentWorkspaces, ...remotes.projects()],
   })
   // Works while another program is in front, where the Stop button is out of reach.

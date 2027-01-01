@@ -33,5 +33,7 @@ export default function relay({ net, dht, computer, keyPair, tell, awake = () =>
     far = mux.open({ data: (b) => { const n = b.length; if (near.write(b)) far.used(n); else near.once('drain', () => far.used(n)) }, end: () => near.end(), drain: () => near.resume(), close })
     near.on('data', (b) => { if (!far.write(b)) near.pause() }); near.on('end', () => far.end())
   })
+  /** Ends the connection as well. */
+  server.stop = () => { server.close(); tries = 0; now?.then((m) => m.destroy(), () => {}) }
   return server
 }

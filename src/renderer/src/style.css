@@ -248,7 +248,7 @@ kbd { font: 12px var(--mono); color: var(--dim); }
 .composer .context { display: inline-flex; align-items: center; gap: 5px; border: 0; background: none; color: var(--dim); opacity: .7; } .composer .context svg { width: 14px; } .composer .context.on { color: var(--accent); opacity: 1; }
 html[data-offline] body::before { content: 'Zeroth is not running. This connects again by itself.'; display: block; padding: 8px 12px; font-size: calc(var(--ui) - 1.5px); color: var(--dim); border-bottom: 1px solid var(--line); }
 body.vscode-dark, body.vscode-light, body.vscode-high-contrast { padding: 0; }
-@media (max-width: 420px) { .composer .controls { flex-wrap: wrap; } .composer .controls select { min-width: 0; } }
+@media (max-width: 420px) { .composer .controls select { min-width: 0; } }
 .browser { flex: 1; min-height: 0; display: flex; flex-direction: column; container-type: size; }
 .floats { position: relative; height: 0; z-index: 5; } .floats > * { position: absolute; top: 0; right: 8px; width: min(340px, calc(100% - 16px)); max-height: calc(100cqh - 66px); overflow-y: auto; scrollbar-width: thin; background: var(--menu); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 34px var(--shade); }
 .floats > .guesses { left: 8px; width: auto; } .floats > .site-info { left: 8px; right: auto; width: min(420px, calc(100% - 16px)); } body.over { background: none; overflow: hidden; container-type: size; height: 100vh; } .over > .floats > * { max-height: calc(100cqh - 16px); }

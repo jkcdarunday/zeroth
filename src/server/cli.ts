@@ -7,6 +7,7 @@ import { parseArgs } from 'node:util'
 import { type CoreApi, type Host, createHost } from '../core/host'
 import { Store } from '../core/store'
 import { Wire } from '../core/wire'
+import { startRelay } from '../core/relay'
 import { VERSION } from '../shared/version'
 import type { ApprovalMode, EngineEvent, ImageData, ModelRef, ReasoningEffort, Settings } from '../shared/types'
 
@@ -16,6 +17,7 @@ const HELP = `Zeroth without a window
   0th review [options] [base]        review uncommitted changes, or those since a branch or commit
   0th threads [options]              list earlier runs in this folder
   0th models [options]               list the models that can be reached
+  0th relay [--port N]               help phones reach your computer where no direct way opens, see docs/ANDROID.md
   0th serve [options]                take calls as JSON lines on standard input, see docs/PROGRAMS.md
 
   -C, --cwd DIR          folder to work in (default: the current one)
@@ -61,13 +63,21 @@ export async function cli(argv: string[]): Promise<number> {
       parsed = parseArgs({ args: argv, allowPositionals: true, options: {
         cwd: { type: 'string', short: 'C' }, model: { type: 'string', short: 'm' }, server: { type: 'string' }, permissions: { type: 'string', short: 'p' }, profile: { type: 'string' }, effort: { type: 'string', short: 'e' }, agent: { type: 'string', short: 'a' },
         image: { type: 'string', short: 'i', multiple: true }, continue: { type: 'string', short: 'c' }, worktree: { type: 'boolean', short: 'w' }, goal: { type: 'boolean' }, schema: { type: 'string' }, output: { type: 'string', short: 'o' },
-        json: { type: 'boolean' }, settings: { type: 'string' }, timeout: { type: 'string' }, help: { type: 'boolean', short: 'h' }, version: { type: 'boolean', short: 'v' },
+        json: { type: 'boolean' }, settings: { type: 'string' }, timeout: { type: 'string' }, port: { type: 'string' }, help: { type: 'boolean', short: 'h' }, version: { type: 'boolean', short: 'v' },
       } })
     } catch (e) { throw new Misuse((e as Error).message) }
     const { values: o, positionals: [command, ...words] } = parsed
     if (o.version) { process.stdout.write(`${VERSION}\n`); return 0 }
     if (o.help || !command || command === 'help') { process.stdout.write(`${HELP}\n`); return o.help || command ? 0 : 2 }
-    if (!['run', 'review', 'threads', 'models', 'serve'].includes(command)) throw new Misuse(`There is no command "${command}".`)
+    if (!['run', 'review', 'threads', 'models', 'serve', 'relay'].includes(command)) throw new Misuse(`There is no command "${command}".`)
+    if (command === 'relay') {
+      const port = Number(o.port ?? 49737), relay = await startRelay({ file: path.join(ownFolder(homedir(), 'cli', '.'), 'relay.key'), port })
+      process.stdout.write(`${relay.key}\n`)
+      say(`This relay runs on UDP port ${port}, which has to be open to the internet. On your computer, put the key above into Settings, Connections, Relay.`)
+      await new Promise((end) => { process.once('SIGINT', end); process.once('SIGTERM', end) })
+      await relay.stop()
+      return 0
+    }
     const mode = (o.permissions ?? 'auto') as ApprovalMode
     if (!MODES.includes(mode)) throw new Misuse(`--permissions must be one of: ${MODES.join(', ')}`)
     const cwd = path.resolve(o.cwd ?? '.')

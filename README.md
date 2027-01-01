@@ -114,7 +114,7 @@ A phone from Google's emulator, set up from the side panel, for you and the agen
 | **Worktrees** | Several threads work on the same project without getting in each other's way |
 | **Containers** | Give a project its own Docker or Podman container, also from its `devcontainer.json` |
 | **Terminals** | Yours and the agent's, side by side |
-| **Other computers** | Projects and model servers over SSH, and your threads from your phone |
+| **Other computers** | Projects and model servers over SSH, and your threads from your phone, with an [Android app](docs/ANDROID.md) that reaches them from anywhere |
 | **Other agents** | OpenCode, Qwen Code, Goose, Gemini CLI and others that speak the [Agent Client Protocol](https://agentclientprotocol.com) can take a thread |
 | **Editors** | Extensions for VS Code and JetBrains IDEs, and one for Chrome |
 

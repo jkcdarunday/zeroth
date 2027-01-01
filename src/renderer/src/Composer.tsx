@@ -8,6 +8,7 @@ import type { EditorInfo, Goal, ImageData, RunStatus, SkillInfo, ServerPrompt, S
 import type { ModelsByProvider } from './App'
 import type { ReviewComment } from './Review'
 import { officeKind, officeText } from '../../shared/office'
+import { onPhone } from './phoneApp'
 import { api, bridge, isRemote } from './api'
 import { Button } from './Button'
 import { LOCAL_COMMANDS } from './commands'
@@ -297,8 +298,8 @@ export function Composer({ thread, editor, run, models, voice, talk, comments, h
         {texts.length > 0 && <div className="attached">{texts.map((f, i) => <span key={i} className="pill"><MenuButton icon={<FileText />} label={f.name} title={f.text.slice(0, 600)} items={() => { const at = /^(.+?)(?::(\d+)(?:-\d+)?)?$/.exec(f.name)!; return [f.source && onSource ? { label: 'Go to where it is from', run: () => onSource(at[1]!, at[2] ? Number(at[2]) : undefined) } : undefined, f.name.startsWith('Pasted text') ? { label: 'Put into the message as text', run: () => { setTexts(texts.filter((_, j) => j !== i)); type(f.text) } } : undefined, { label: 'Copy', run: () => void navigator.clipboard.writeText(f.text) }, { title: `${f.text.length.toLocaleString()} characters` }] }}>{f.name}</MenuButton><button className="icon" aria-label={`Remove ${f.name}`} title="Remove" onClick={() => setTexts(texts.filter((_, j) => j !== i))}><X /></button></span>)}</div>}
         {heard && <p className="heard" translate="no">{heard}</p>}
         <div className="typed">{formatted && !!text && <div aria-hidden translate="no">{pieces(text).map((p, i) => (p.kind ? <span key={i} className={p.kind}>{p.text}</span> : p.text))}{'\n'}</div>}
-        <textarea ref={input} className={formatted ? 'over' : ''} spellCheck={!!spell} aria-label="Message" value={text} rows={2} autoFocus
-          placeholder={running ? (queues ? 'Add a message for after this run' : 'Add a message for the agent to read next') : thread.planning ? 'Describe the task, or what to change in the plan' : 'Describe a task. / for commands, @ for tools and files'}
+        <textarea ref={input} className={formatted ? 'over' : ''} spellCheck={!!spell} aria-label="Message" value={text} rows={2} autoFocus={!onPhone()}
+          placeholder={running ? (queues ? 'Add a message for after this run' : 'Add a message for the agent to read next') : thread.planning ? 'Describe the task, or what to change in the plan' : onPhone() ? 'Describe a task' : 'Describe a task. / for commands, @ for tools and files'}
           onScroll={(e) => { const under = e.currentTarget.previousElementSibling; if (under) under.scrollTop = e.currentTarget.scrollTop }}
           onChange={(e) => {
             const field = e.target, typed = smart && (e.nativeEvent as InputEvent).inputType === 'insertText' ? smarten(field.value, field.selectionStart) : undefined

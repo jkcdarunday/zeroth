@@ -687,7 +687,7 @@ export interface Settings {
   privateFiles: string[]
   /** Computers reached over SSH. Projects there are written ssh://name/folder. */
   sshHosts: string[]
-  remoteControl: { on: boolean; /** The Android app finds this computer by its key, through most routers. */ anywhere: boolean; address: string; port: number; https: boolean; /** Files of a certificate from elsewhere. */ cert: string; key: string; /** What devices may do beyond talking to the agent. */ may: DeviceRight[] }
+  remoteControl: { on: boolean; /** The Android app finds this computer by its key, through most routers. */ anywhere: boolean; /** Key of a relay for networks where no direct way opens, see `0th relay`. */ relay?: string; address: string; port: number; https: boolean; /** Files of a certificate from elsewhere. */ cert: string; key: string; /** What devices may do beyond talking to the agent. */ may: DeviceRight[] }
   /** Ways to reach the user away from the computer, and for them to answer. */
   channels: Channel[]
   /** Paired for remote control. */

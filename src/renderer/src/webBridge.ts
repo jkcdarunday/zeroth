@@ -55,11 +55,14 @@ export const webBridge: Bridge = {
       source = new EventSource('/events')
       source.onmessage = (m) => fn(JSON.parse(m.data as string) as EngineEvent)
       // What happened while the phone slept was not kept for it.
-      source.onopen = () => { if (seen) fn({ type: 'resync' }); seen = true }
-      source.onerror = () => { if (source?.readyState === EventSource.CLOSED) { clearTimeout(timer); timer = setTimeout(open, 3000) } }
+      source.onopen = () => { window.dispatchEvent(new Event('computer-back')); if (seen) fn({ type: 'resync' }); seen = true }
+      source.onerror = () => { window.dispatchEvent(new Event('computer-gone')); if (source?.readyState === EventSource.CLOSED) { clearTimeout(timer); timer = setTimeout(open, 3000) } }
     }
     open()
-    return () => { clearTimeout(timer); source?.close() }
+    // Looked at again: now, not at the next try.
+    const look = () => { if (document.hidden || source?.readyState === EventSource.OPEN) return; clearTimeout(timer); source?.close(); open() }
+    document.addEventListener('visibilitychange', look)
+    return () => { document.removeEventListener('visibilitychange', look); clearTimeout(timer); source?.close() }
   },
 }
 

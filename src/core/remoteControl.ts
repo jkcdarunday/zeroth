@@ -3,10 +3,10 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { readFile, readdir } from 'node:fs/promises'
 import { type IncomingMessage, type Server, type ServerResponse, createServer } from 'node:http'
 import { createServer as createSecure } from 'node:https'
-import { networkInterfaces } from 'node:os'
+import { hostname, networkInterfaces } from 'node:os'
 import path from 'node:path'
 import type { Api, AppState } from '../shared/api'
-import type { Device, DeviceRight, EngineEvent, ScheduledTask, Settings } from '../shared/types'
+import type { Device, DeviceRight, EngineEvent, ScheduledTask, Settings, Thread } from '../shared/types'
 import type { Duplex } from 'node:stream'
 import { Anywhere } from './anywhere'
 import { ownCertificate } from './certificate'
@@ -45,6 +45,9 @@ export const forDevice = (e: EngineEvent): EngineEvent | undefined =>
 
 export const localAddresses = () => Object.values(networkInterfaces()).flatMap((n) => n ?? []).filter((n) => n.family === 'IPv4' && !n.internal).map((n) => n.address)
 
+/** Something to notify about, or the end of it. */
+export type News = { id: string; thread: string; title: string; text: string; asks?: boolean } | { done: string }
+
 export interface RemoteControlOptions {
   /** Folder with the built user interface. */
   files: string
@@ -56,6 +59,8 @@ export interface RemoteControlOptions {
   /** Folders a new thread may start in. */
   projects(): string[]
   setDevices(d: Device[]): Promise<void>
+  /** Whether the user sits at this computer and sees it there, so that a phone need not say it too. */
+  there?(): boolean
   /** Meeting points for phones from anywhere, in tests. */
   bootstrap?: unknown[]
 }
@@ -67,6 +72,9 @@ export class RemoteControl {
   private print = ''
   private code?: { hash: string; until: number }
   private watching = new Map<ServerResponse, string>()
+  /** Phones with the page closed, which want to know only when something needs the user. */
+  private news = new Map<ServerResponse, string>()
+  private busy = new Set<string>()
   private authority?: string
   private beat?: ReturnType<typeof setInterval>
   error?: string
@@ -77,7 +85,7 @@ export class RemoteControl {
 
   constructor(private o: RemoteControlOptions) {
     this.anywhere = new Anywhere({
-      file: path.join(o.data ?? '.', 'anywhere.key'), bootstrap: o.bootstrap, take: (s: Duplex, peer) => { this.peers.set(s, peer); this.far?.emit('connection', s) },
+      file: path.join(o.data ?? '.', 'anywhere.key'), bootstrap: o.bootstrap, relay: () => /^[0-9a-f]{64}$/.exec(o.settings().remoteControl.relay ?? '')?.[0] ?? '', take: (s: Duplex, peer) => { this.peers.set(s, peer); this.far?.emit('connection', s) },
       allowed: (peer) => o.settings().devices.some((d) => d.peer === peer) || (!!this.code && Date.now() < this.code.until),
     })
   }
@@ -90,7 +98,7 @@ export class RemoteControl {
     const { on, anywhere, address, port, https, cert, key } = this.o.settings().remoteControl
     const at = on ? `${https ? 'https' : 'http'}://${address}:${port}` : '', print = `${at} ${cert} ${key} ${on && anywhere}`
     const known = new Set(this.o.settings().devices.map((d) => d.id))
-    for (const [res, id] of this.watching) if (!known.has(id)) res.destroy()
+    for (const [res, id] of [...this.watching, ...this.news]) if (!known.has(id)) res.destroy()
     this.anywhere.check()
     if (print === this.print) return
     await this.stop()
@@ -120,7 +128,7 @@ export class RemoteControl {
       this.far = createServer({ keepAliveTimeout: 10 * 60_000 }, answer)
       await this.anywhere.start().catch((e: Error) => { this.error = `Phones cannot come from anywhere: ${e.message}` })
     }
-    this.beat = setInterval(() => { for (const res of this.watching.keys()) res.write(':\n\n') }, 25_000)
+    this.beat = setInterval(() => { for (const res of [...this.watching.keys(), ...this.news.keys()]) res.write(':\n\n') }, 25_000)
   }
 
   async stop() {
@@ -144,10 +152,11 @@ export class RemoteControl {
     this.code = { hash: hashOf(code), until: Date.now() + CODE_LIFE }
     // After the #, so that it is never part of a request or a log.
     setTimeout(() => this.anywhere.check(), CODE_LIFE + 1000).unref()
-    return { url: `${this.at}/#${code}`, until: this.code.until, app: this.anywhere.key && `zeroth://pair/${this.anywhere.key}#${code}` }
+    return { url: `${this.at}/#${code}`, until: this.code.until, app: this.anywhere.key && `zeroth://pair/${this.anywhere.key}?name=${encodeURIComponent(hostname())}#${code}` }
   }
 
   emit(all: EngineEvent) {
+    void this.tell(all).catch(() => {})
     const e = this.watching.size ? forDevice(all) : undefined
     if (!e || e.type === 'editors') return
     const text = `data: ${JSON.stringify(e)}\n\n`
@@ -156,6 +165,19 @@ export class RemoteControl {
       if (res.writableLength > 8_000_000) res.destroy()
       else res.write(text)
     }
+  }
+
+  /** Only what a phone shows as a notification, since everything else would use up its battery and its data. */
+  private async tell(e: EngineEvent) {
+    if (e.type === 'status' && e.status !== 'idle') this.busy.add(e.threadId)
+    const ended = e.type === 'status' && e.status === 'idle' && this.busy.delete(e.threadId)
+    if (!this.news.size) return
+    const send = (n: News) => { for (const res of this.news.keys()) res.write(`data: ${JSON.stringify(n)}\n\n`) }
+    if (e.type === 'approval-resolved') return send({ done: e.id })
+    if (!(ended || e.type === 'approval') || this.o.there?.()) return
+    const { thread } = (await this.o.call('getThread', [e.type === 'approval' ? e.request.threadId : e.threadId])) as { thread: Thread }
+    if (e.type === 'approval') return send({ id: e.request.id, thread: thread.parentId ?? thread.id, title: e.request.options ? `${thread.title} has a question` : `${thread.title} needs your approval`, text: (e.request.options ? e.request.title : `${e.request.title}\n${e.request.detail}`).slice(0, 300), asks: true })
+    if (!thread.parentId) send({ id: thread.id, thread: thread.id, title: thread.title, text: (thread.messages.findLast((m) => m.role === 'assistant' && m.text.trim())?.text ?? 'Finished').slice(0, 300) })
   }
 
   private device(req: IncomingMessage): Device | undefined {
@@ -187,8 +209,9 @@ export class RemoteControl {
       if (!device) return json(401, {})
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', 'x-accel-buffering': 'no' })
       res.write(':\n\n')
-      this.watching.set(res, device.id)
-      res.on('close', () => this.watching.delete(res))
+      const list = url.searchParams.get('only') === 'news' ? this.news : this.watching
+      list.set(res, device.id)
+      res.on('close', () => list.delete(res))
       res.on('error', () => {})
       return
     }
@@ -213,7 +236,7 @@ export class RemoteControl {
     if (!mine || Date.now() > mine.until || hashOf(String(code)) !== mine.hash) return json(403, { ok: false, error: 'That link was used already or is too old. Make a new one in Settings, Connections.' })
     this.code = undefined
     const token = randomBytes(32).toString('base64url'), extension = req.headers.origin?.startsWith('chrome-extension:')
-    const peer = this.peers.get(req.socket), name = peer ? 'Android app' : `${extension ? 'Extension in ' : ''}${nameOf(req.headers['user-agent'] ?? '')}`
+    const peer = this.peers.get(req.socket), name = peer ? `${/Android [\d.]+; ([^;)]+)/.exec(req.headers['user-agent'] ?? '')?.[1] ?? 'Android'}, app` : `${extension ? 'Extension in ' : ''}${nameOf(req.headers['user-agent'] ?? '')}`
     await this.o.setDevices([...this.o.settings().devices.filter((d) => !peer || d.peer !== peer), { id: randomUUID(), name, hash: hashOf(token), added: Date.now(), ...(peer && { peer }) }])
     if (extension) return json(200, { ok: true, key: token })
     res.setHeader('set-cookie', `zeroth=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=31536000${req.headers.origin?.startsWith('https:') ? '; Secure' : ''}`)

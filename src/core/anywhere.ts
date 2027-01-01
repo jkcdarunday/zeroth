@@ -1,8 +1,6 @@
-import { randomBytes } from 'node:crypto'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
-import path from 'node:path'
 import { Duplex } from 'node:stream'
 import { type Line, type Link, Mux } from '../../android/js/mux.mjs'
+import { lastingSeed } from './relay'
 
 /** A connection of HyperDHT. Encrypted, and the other side has proved its key. */
 interface Peer extends Link { remotePublicKey: Buffer; setKeepAlive(ms: number): void }
@@ -28,6 +26,8 @@ export interface AnywhereOptions {
   /** Whether a key may connect at all. */
   allowed(peer: string): boolean
   take(stream: Duplex, peer: string): void
+  /** Key of a relay that helps where no direct way opens. */
+  relay?(): string
   /** Other meeting points than the public ones, for tests. */
   bootstrap?: unknown[]
 }
@@ -39,20 +39,12 @@ export class Anywhere {
   key?: string
   constructor(private o: AnywhereOptions) {}
 
-  private async seed(): Promise<Buffer> {
-    const old = await readFile(this.o.file).catch((e: NodeJS.ErrnoException) => { if (e.code === 'ENOENT') return undefined; throw e })
-    if (old?.length === 32) return old
-    const made = randomBytes(32)
-    await mkdir(path.dirname(this.o.file), { recursive: true }); await writeFile(this.o.file, made, { mode: 0o600 })
-    return made
-  }
-
   async start() {
     if (this.dht) return
     // Has native parts, so it is loaded only where this is switched on.
-    const { default: DHT } = await import('hyperdht'), pair = DHT.keyPair(await this.seed()), dht = new DHT(this.o.bootstrap ? { bootstrap: this.o.bootstrap } : {})
+    const { default: DHT } = await import('hyperdht'), pair = DHT.keyPair(await lastingSeed(this.o.file)), dht = new DHT(this.o.bootstrap ? { bootstrap: this.o.bootstrap } : {})
     this.dht = dht
-    const server = dht.createServer({ firewall: (key: Buffer) => !this.o.allowed(key.toString('hex')) }, (link: Peer) => {
+    const server = dht.createServer({ relayThrough: () => { const r = this.o.relay?.(); return r ? Buffer.from(r, 'hex') : null }, firewall: (key: Buffer) => !this.o.allowed(key.toString('hex')) }, (link: Peer) => {
       const peer = link.remotePublicKey.toString('hex')
       if (!this.o.allowed(peer)) return link.destroy()
       this.links.set(link, peer); link.on('close', () => this.links.delete(link)); link.setKeepAlive(20_000)

@@ -1,0 +1,42 @@
+/* The same pages under a thumb: on a phone and in the Android app. What only depends on the width is in style.css. */
+.menu-veil { position: fixed; inset: 0; z-index: 40; background: #0009; animation: veil .15s; }
+.menu-box.below { left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); max-width: none; max-height: 72dvh; padding: 8px; border-radius: 20px; font-size: 16px; animation: below .2s cubic-bezier(.2, .8, .2, 1); overscroll-behavior: contain; }
+.menu-box.below .menu-row > button { min-height: 50px; padding-block: 8px; gap: 14px; border-radius: 13px; } .menu-box.below h3 { padding-block: 10px 4px; }
+@keyframes veil { from { opacity: 0; } } @keyframes below { from { transform: translateY(40px); opacity: 0; } }
+.away { position: fixed; z-index: 50; top: calc(8px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 9px; margin: 0; padding: 8px 15px; border-radius: 99px; background: var(--menu); border: 1px solid var(--line); box-shadow: 0 8px 26px var(--shade); white-space: nowrap; }
+
+@media (hover: none) { kbd, .menu-row .letter { display: none; } }
+
+@media (max-width: 760px) and (pointer: coarse) {
+  /* One colour from edge to edge, which the bars of the phone take as well. */
+  html:has(.app.remote) { --frame: var(--bg); --side: var(--bg); }
+  .app.remote { --ui: 15.5px; --size: 16px; -webkit-tap-highlight-color: transparent; user-select: none; } .timeline, .pane, textarea, input { user-select: text; }
+  /* A tap leaves the pointer where it was, so what lights up under it would stay lit. */
+  .remote :is(.project-row, .thread:not(.active)):is(:hover, :focus-within), .remote button.entry:hover:not(.on, :active) { background: none; } .remote :is(.thread, .project-row, .entry):active { background: var(--raised); }
+  .remote button.icon { width: 42px; height: 42px; } .remote button.icon svg.lucide { width: 20px; height: 20px; }
+
+  /* The list. A long press on a thread opens its menu. */
+  .app.remote .sidebar { padding: 4px 10px 0; } .remote .brand { padding: 8px 0 8px 12px; } .remote .brand .app-mark { width: 31px; height: 31.5px; }
+  .remote .brand .icon .dot { right: 10px; top: 9px; } .brand .computer { color: var(--dim); margin-left: 8px; min-width: 0; } .brand .computer svg.lucide { width: 15px; height: 15px; }
+  .remote .entry { min-height: 48px; padding: 6px 12px; gap: 14px; border-radius: 13px; } .remote .entry svg.lucide { width: 19px; height: 19px; }
+  .remote :is(.project-row, .thread) { border-radius: 13px; } .remote :is(.project-row, .thread) .open { min-height: 48px; padding: 6px 12px; gap: 14px; } .remote .project-row .open svg.lucide { width: 19px; height: 19px; }
+  .remote .project :is(.thread .open, .none) { padding-left: 45px; } .remote .thread .row-actions { display: none; } .remote .thread:is(:hover, :focus-within) :is(time, .copy, .open > .dot) { visibility: visible; }
+  .remote .project-row .icon { display: grid; } .remote .sidebar h2 { margin-left: 12px; font-size: .92em; } .remote .sidebar h2 .icon { opacity: 1; }
+  .remote .sidebar :is(h2, .project-row) .icon { width: 42px; height: 42px; } .remote .sidebar :is(h2, .project-row) .icon svg.lucide { width: 18px; height: 18px; }
+  .remote .sidebar nav { padding-bottom: 76px; margin-right: 0; padding-right: 0; }
+  .remote .entry.new { position: fixed; z-index: 3; right: 18px; bottom: calc(20px + env(safe-area-inset-bottom)); width: auto; min-height: 54px; padding: 0 22px 0 18px; gap: 10px; border-radius: 99px; background: var(--text); color: var(--bg); font-weight: 500; box-shadow: 0 8px 26px var(--shade); } .remote .entry.new svg.lucide { color: inherit; } .remote .entry.new:active { opacity: .8; background: var(--text); }
+  .remote .foot { padding: 4px 150px calc(20px + env(safe-area-inset-bottom)) 0; min-height: 78px; align-items: flex-end; } .remote .foot .entry { min-height: 54px; }
+
+  /* A thread */
+  .remote .chat > header { min-height: 54px; padding: 0 6px; gap: 2px; } .remote .title-button { font-size: 16px; }
+  .remote .composer textarea { font-size: 16.5px; } .remote .composer .controls > button { min-height: 42px; } .remote .composer .round { width: 42px; height: 42px; }
+  .remote .composer .controls > .permission { flex: none; width: 42px; padding: 0; justify-content: center; } .remote .composer .controls > .permission > span { display: none; } .remote .composer .controls > .permission svg { display: block; width: 19px; height: 19px; }
+  .remote .message-tools .icon, .remote .block figcaption .icon { width: 38px; height: 38px; }
+  .remote .approval button { min-height: 46px; }
+
+  /* The side panel has the whole screen already. */
+  .remote .pane-tabs button.icon { width: 30px; height: 30px; } .remote .pane-tabs button.icon svg.lucide { width: 15px; height: 15px; }
+  .remote .strip { height: 54px; } .remote .strip [aria-label^="Make "] { display: none; }
+  /* Search and its like begin at the top, above the keyboard. */
+  .remote .overlay:has(.palette) { padding: 0; place-items: stretch; } .remote .palette { width: 100vw; max-width: none; height: 100dvh; max-height: none; border: 0; border-radius: 0; } .remote .palette .results button { min-height: 48px; }
+}

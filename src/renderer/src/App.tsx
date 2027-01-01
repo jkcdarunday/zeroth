@@ -2,12 +2,14 @@ import { Mark } from './Mark'
 import { ContainerTag } from './ContainerParts'
 import type { AndroidHand } from '../../shared/android'
 import type { ContainerChoice } from '../../shared/types'
-import { ChevronDown, FolderOpen, GitBranch, Globe, LayoutList, PanelRight, Plus, SquarePen, X } from 'lucide-react'
+import { ArrowLeft, ChevronDown, FolderOpen, GitBranch, Globe, LayoutList, PanelRight, Plus, SquarePen, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { AppState, NewThreadOptions } from '../../shared/api'
 import type { ModelRef, DesktopView, ApprovalRequest, BrowserState, DeepLink, ImageData, EngineEvent, ModelInfo, RunStatus, Settings, TerminalInfo, TextFile, Thread } from '../../shared/types'
 import { ANDROID_OPTIONS } from './Android'
 import { api, bridge, isRemote } from './api'
+import { Away } from './Away'
+import { closeTop, inApp, phoneApp } from './phoneApp'
 import { inEditor } from './editorBridge'
 import { editorFor } from './editorContext'
 import { addressOf } from './address'
@@ -123,7 +125,7 @@ export function App() {
     const light = window.matchMedia('(prefers-color-scheme: light)')
     // In an editor the page looks like the editor.
     const apply = () => { document.documentElement.dataset.theme = inEditor ? (/vscode-(light|high-contrast-light)/.test(document.body.className) ? 'light' : 'dark') : theme === 'system' ? (light.matches ? 'light' : 'dark') : theme }
-    apply()
+    apply(); phoneApp.colour()
     light.addEventListener('change', apply)
     const painted = new MutationObserver(apply)
     if (inEditor) painted.observe(document.body, { attributes: true, attributeFilter: ['class'] })
@@ -200,6 +202,8 @@ export function App() {
   /** Threads in the order they were looked at, for Back and Forward. */
   const [trail, setTrail] = useState<{ ids: string[]; at: number }>({ ids: [], at: -1 })
 
+  /** On a phone the list and the thread take turns. */
+  const toList = () => { current.current = undefined; setThread(undefined) }
   /** Back to the thread from the library, the scheduled tasks and so on. */
   const leave = () => { setPlace(undefined); setPulls(false); setScheduled(false); setShelf(false) }
   /** Puts a thread into the window, and leaves alone what is open over it: for what the app does by itself. */
@@ -472,6 +476,17 @@ export function App() {
         return setNotice([`Model ${t.model?.model ?? 'not chosen'}, thinking ${t.effort}`, `${used.toLocaleString()} tokens in context${size ? ` of ${size.toLocaleString()}` : ''}`, `Folder ${t.workspace}`, `Permissions: ${MODES[t.approvalMode]}`, `Thread ${t.id}`].join('\n'))
       }
     }
+  }
+  if (inApp) window.zerothApp = {
+    open: (id) => void openThread(id).catch(fail),
+    back: () => {
+      if (closeTop()) return true
+      if (place || pulls || scheduled || shelf) { leave(); return true }
+      if (thread && panels[thread.id]?.open) { setPanel(thread.id, (p) => ({ ...p, open: false })); return true }
+      if (summary) { setSummary(false); return true }
+      if (thread) { toList(); return true }
+      return false
+    },
   }
   heard.current = (e) => {
     const s = state?.settings
@@ -750,6 +765,7 @@ export function App() {
         back={trail.at > 0} forward={trail.at < trail.ids.length - 1} onBack={() => walk(-1)} onForward={() => walk(1)} onSidebar={() => setSidebar(!sidebar)}
         onSelect={(id) => void openThread(id).catch(fail)} onClose={closeTab} onNew={() => void start()}
         onMove={(id, before) => setOpenTabs((x) => { const rest = x.filter((y) => y !== id); rest.splice(x.indexOf(before) > x.indexOf(id) ? rest.indexOf(before) + 1 : rest.indexOf(before), 0, id); return rest })} />}
+      {isRemote && <Away />}
       <div className="body-row" inert={settingsOpen}>
       {(sidebar || isRemote) && !setup && <Sidebar dots={dots} noting={state.settings.history.on} hosts={state.hosts} threads={state.threads} statuses={statuses} approvals={approvals} second={second} doings={doings}
         renaming={renaming} onRenamed={() => setRenaming(undefined)} onSettings={() => openSettings()} onSearch={() => setPalette('all')}
@@ -760,7 +776,7 @@ export function App() {
       {thread ? (
         <main className={`chat ${beginning ? 'fresh' : ''}`} data-status={run.status}>
           <header>
-            {isRemote && <Button className="back" onClick={() => { current.current = undefined; setThread(undefined) }}>‹ Threads</Button>}
+            {isRemote && <button className="icon back" aria-label="Back to the threads" title="Back to the threads" onClick={toList}><ArrowLeft /></button>}
             {parent && <Button onClick={() => void openThread(parent.id).catch(fail)}>‹ Back to {parent.title.slice(0, 30)}</Button>}
             <div className="heading">
               {renaming === 'head' ? <input autoFocus aria-label="Name of this thread" defaultValue={thread.title} onFocus={(e) => e.target.select()} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { e.currentTarget.value = ''; e.currentTarget.blur() } }} onBlur={(e) => { setRenaming(undefined); const title = e.target.value.trim(); if (title) patch({ title }); setTimeout(() => { if (document.activeElement === document.body) toBox() }) }} />

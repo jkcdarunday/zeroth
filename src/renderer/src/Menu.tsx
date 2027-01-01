@@ -3,6 +3,7 @@ import { type KeyboardEvent, type ReactNode, useEffect, useLayoutEffect, useRef,
 import { createPortal } from 'react-dom'
 import { Button } from './Button'
 import { useGiveBack } from './focus'
+import { onPhone } from './phoneApp'
 
 export interface MenuItem {
   label: string; icon?: ReactNode; note?: string; /** A shortcut that works everywhere. */ keys?: string; /** A letter that picks it while the menu is open. */ letter?: string
@@ -27,10 +28,12 @@ export function Menu({ items, at, label, search, above, onClose, onBack }: { ite
   const shown = words ? items.filter((e) => real(e) && `${e.label} ${e.note ?? ''}`.toLowerCase().includes(words)) : items
   const list = shown.filter(real).filter((e) => !e.off)
   const [index, setIndex] = useState(search ? 0 : -1), [open, setOpen] = useState<number>()
-  const box = useRef<HTMLDivElement>(null), [place, setPlace] = useState<{ left: number; top: number }>()
-  const back = useRef(document.activeElement)
+  const box = useRef<HTMLDivElement>(null), [place, setPlace] = useState<{ left?: number; top?: number }>()
+  const back = useRef(document.activeElement), [sheet] = useState(onPhone)
   useGiveBack()
   useLayoutEffect(() => {
+    // There it comes from below, over the whole width; the style sheet says where.
+    if (sheet) return setPlace({})
     const el = box.current!, w = el.offsetWidth, h = el.offsetHeight, a = at instanceof Element ? at.getBoundingClientRect() : new DOMRect(at.x, at.y, 0, 0)
     const sub = !!onBack
     const left = sub ? (a.right + w + 4 > innerWidth ? a.left - w - 2 : a.right + 2) : Math.min(a.left, innerWidth - w - 8)
@@ -47,7 +50,7 @@ export function Menu({ items, at, label, search, above, onClose, onBack }: { ite
   }, [place])
   useEffect(() => {
     if (onBack) return
-    const away = (e: PointerEvent) => { if (!(e.target as Element).closest?.('.menu-box') && !(at instanceof Element && at.contains(e.target as Node))) onClose() }
+    const away = (e: PointerEvent) => { if (!(e.target as Element).closest?.('.menu-box, .menu-veil') && !(at instanceof Element && at.contains(e.target as Node))) onClose() }
     window.addEventListener('pointerdown', away, true)
     window.addEventListener('blur', onClose)
     return () => { window.removeEventListener('pointerdown', away, true); window.removeEventListener('blur', onClose) }
@@ -66,7 +69,7 @@ export function Menu({ items, at, label, search, above, onClose, onBack }: { ite
     if (hit) { e.preventDefault(); pick(hit) }
   }
   return createPortal(
-    <div ref={box} className="menu-box" role="menu" aria-label={label} tabIndex={-1} style={place ?? { visibility: 'hidden' }} onKeyDown={key} onContextMenu={(e) => e.preventDefault()}>
+    <>{sheet && <div className="menu-veil" onClick={onBack ?? onClose} />}<div ref={box} className={`menu-box ${sheet ? 'below' : ''}`} role="menu" aria-label={label} tabIndex={-1} style={place ?? { visibility: 'hidden' }} onKeyDown={key} onContextMenu={(e) => e.preventDefault()}>
       {search && <label className="menu-search"><Search /><input aria-label={search} placeholder={search} value={query} onChange={(e) => { setQuery(e.target.value); setIndex(0) }} /></label>}
       {shown.map((e, i) => {
         if (!e) return null
@@ -76,7 +79,7 @@ export function Menu({ items, at, label, search, above, onClose, onBack }: { ite
         return (
           <div key={i} className="menu-row">
             <button type="button" role={e.on === undefined ? 'menuitem' : 'menuitemradio'} aria-checked={e.on} aria-haspopup={e.items ? 'menu' : undefined} disabled={e.off} className={`${n === index && n >= 0 ? 'on' : ''} ${e.bad ? 'bad' : ''}`}
-              onPointerEnter={() => { setIndex(n); setOpen(e.items ? n : undefined) }} onClick={() => pick(e)}>
+              onPointerEnter={(p) => { if (sheet || p.pointerType !== 'mouse') return; setIndex(n); setOpen(e.items ? n : undefined) }} onClick={() => pick(e)}>
               {e.icon}<span className="grow"><span translate={e.own ? 'no' : undefined}>{e.label}</span>{e.note && <small translate={e.own ? 'no' : undefined}>{e.note}</small>}</span>
               {e.keys && <kbd>{e.keys}</kbd>}{e.letter && <small className="letter">{e.letter}</small>}{e.on && <Check />}{e.items && <ChevronRight />}
             </button>
@@ -85,7 +88,7 @@ export function Menu({ items, at, label, search, above, onClose, onBack }: { ite
         )
       })}
       {!list.length && <small className="none">Nothing found.</small>}
-    </div>, document.body)
+    </div></>, document.body)
 }
 function SubMenu({ entry, onClose, onBack }: { entry: MenuItem; onClose(): void; onBack(): void }) {
   const [from, setFrom] = useState<Element | null>(null)

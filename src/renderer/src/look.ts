@@ -1,3 +1,4 @@
+import { onPhone } from './phoneApp'
 import { createContext } from 'react'
 import type { Colours, FontStyle, ReasoningEffort, Settings } from '../../shared/types'
 
@@ -57,7 +58,8 @@ export function readTheme(text: string): Theme {
 /** What a press of Enter does in a message box: sends, sends the other way than usual, or nothing of its own. */
 export function enterSends(e: { key: string; shiftKey: boolean; altKey: boolean; ctrlKey: boolean; metaKey: boolean; nativeEvent: { isComposing: boolean } }, how: Settings['sendWith'], text: string): 'usual' | 'other' | undefined {
   if (e.key !== 'Enter' || e.nativeEvent.isComposing) return undefined
-  const mod = e.ctrlKey || e.metaKey, needed = how === 'mod' || (how === 'lines' && text.includes('\n'))
+  // The keyboard of a phone has no Shift with Enter, and a button to send is next to it.
+  const mod = e.ctrlKey || e.metaKey, needed = onPhone() || how === 'mod' || (how === 'lines' && text.includes('\n'))
   if (e.altKey) return 'other'
   if (needed) return mod ? 'usual' : undefined
   return e.shiftKey ? undefined : mod ? 'other' : 'usual'

@@ -1,9 +1,10 @@
-import { Archive, Bot, Globe, Box, LibraryBig, NotebookPen, PanelsTopLeft, ShieldCheck, AtSign, Bell, Check, ChevronDown, ChevronRight, CircleHelp, Clock, Ellipsis, Folder, FolderOpen, FolderPlus, GitBranch, GitPullRequest, GripVertical, Keyboard, LayoutGrid, ListFilter, MailCheck, MessageCircle, PawPrint, Pin, PinOff, Search, Server, Settings, SlidersHorizontal, SquarePen } from 'lucide-react'
+import { Monitor, Archive, Bot, Globe, Box, LibraryBig, NotebookPen, PanelsTopLeft, ShieldCheck, AtSign, Bell, Check, ChevronDown, ChevronRight, CircleHelp, Clock, Ellipsis, Folder, FolderOpen, FolderPlus, GitBranch, GitPullRequest, GripVertical, Keyboard, LayoutGrid, ListFilter, MailCheck, MessageCircle, PawPrint, Pin, PinOff, Search, Server, Settings, SlidersHorizontal, SquarePen } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { HostInfo } from '../../shared/api'
 import type { ApprovalRequest, RunStatus, SidebarEntry, ThreadMeta } from '../../shared/types'
 import { Mark } from './Mark'
 import { NewVersion } from './NewVersion'
+import { inApp, phoneApp } from './phoneApp'
 import { api, isRemote } from './api'
 import { Button } from './Button'
 import { hasDraft } from './drafts'
@@ -47,6 +48,8 @@ export function Sidebar({ threads: all, second, statuses, approvals, hosts, doin
   const urgent = sorted.toSorted((a, b) => rank[stateOf(a)] - rank[stateOf(b)]).filter((t) => ({ all: true, busy: !!stateOf(t), projects: !t.loose, chats: !!t.loose, pinned: !!t.pinned, scheduled: byTask.includes(t.id) })[only])
   const needs = threads.filter((t) => ['waiting', 'unread'].includes(stateOf(t))).length
 
+  const [computer] = useState(phoneApp.state)
+
   const row = (t: ThreadMeta) => (
     <ThreadRow key={t.id} thread={t} active={seen(t.id)} state={stateOf(t)} renaming={renaming === t.id} onRenamed={onRenamed} doings={d} onMenu={(at) => setMenu({ at, label: `Actions for ${t.title}`, items: threadMenu(t, d) })} />
   )
@@ -73,12 +76,12 @@ export function Sidebar({ threads: all, second, statuses, approvals, hosts, doin
   )
   return (
     <aside className="sidebar">
-      <div className="brand"><Mark named /><span className="grow" />
+      <div className="brand"><Mark named />{inApp && <Button className="computer" icon={<Monitor />} end={<ChevronDown />} translate="no" aria-label="Your computers" onClick={phoneApp.computers}>{computer.name ?? 'Computer'}</Button>}<span className="grow" />
         <button className={`icon ${activity ? 'pressed' : ''}`} aria-pressed={activity} aria-label={needs ? `Activity, ${needs} need you` : 'Activity'} title="Activity: what needs you, first" onClick={() => { localStorage.setItem('activity', String(!activity)); setActivity(!activity) }}><Bell />{needs > 0 && !activity && <i className="dot unread" />}</button>
         <button className="icon" aria-label="Search" title="Search threads, files and commands" onClick={onSearch}><Search /></button></div>
       <div className="places-nav">
-        <Button icon={<SquarePen />} className={`entry ${!here && all.find((t) => t.id === current)?.empty ? 'on' : ''}`} onClick={() => d.start()}>New thread</Button>
-        {isRemote && settings.remoteControl.may.includes('schedules') && <Button className="entry" onClick={() => onGo('scheduled')}>Scheduled</Button>}
+        <Button icon={<SquarePen />} className={`entry new ${!here && all.find((t) => t.id === current)?.empty ? 'on' : ''}`} onClick={() => d.start()}>New thread</Button>
+        {isRemote && settings.remoteControl.may.includes('schedules') && <Button icon={<Clock />} className="entry" onClick={() => onGo('scheduled')}>Scheduled</Button>}
         {!isRemote && !customize && <>
           {entries.map((k) => { const [name, Icon] = ENTRIES[k]; return <Button icon={<Icon />} key={k} className={`entry ${k === 'pulls' ? 'code-only' : ''} ${k === here ? 'on' : ''}`} onClick={() => onGo(k)}>{name}</Button> })}
           <MenuButton icon={<LayoutGrid />} className={`entry ${hidden.some((k) => k === here) ? 'on' : ''}`} label="More places" items={() => [...hidden.filter((k) => k !== 'pulls' || settings.layout !== 'simple').map((k) => { const [label, Icon] = ENTRIES[k]; return { label, icon: <Icon />, run: () => onGo(k) } }), '-', { label: 'Customize the sidebar', icon: <SlidersHorizontal />, run: () => setCustomize(true) }]}>More</MenuButton>
@@ -140,9 +143,8 @@ export function Sidebar({ threads: all, second, statuses, approvals, hosts, doin
 
 /** Phones show notifications only over https, and only when asked by a tap. */
 function NotifyHere({ onError }: { onError(e: unknown): void }) {
-  const [on, setOn] = useState(notifies())
-  // The Android app shows this page in a web view, which has no notifications.
-  if (/; wv\)/.test(navigator.userAgent)) return null
+  const [on, setOn] = useState(() => (inApp ? !!phoneApp.state().notify : notifies()))
+  if (inApp) return <Button icon={<Bell />} className="entry" aria-pressed={on} onClick={() => setOn(!!phoneApp.notify(!on).notify)}>{on ? 'Notifications are on' : 'Notify on this phone'}</Button>
   if (!('Notification' in window) || !navigator.serviceWorker) return <small className="hint">Notifications need https, see Settings, Connections on the computer.</small>
   return <Button icon={<Bell />} className="entry" aria-pressed={on} onClick={() => void switchNotifies(!on).then(setOn).catch(onError)}>{on ? 'Notifications are on' : 'Notify on this device'}</Button>
 }

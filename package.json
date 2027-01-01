@@ -2,9 +2,7 @@
   "name": "zeroth",
   "version": "0.0.5",
   "private": true,
-  "engines": {
-    "node": ">=24"
-  },
+  "engines": { "node": ">=24" },
   "description": "Desktop agent harness for local LLMs",
   "author": "jkcdarunday",
   "license": "Apache-2.0",
@@ -66,13 +64,11 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",
+    "blind-relay": "^1.6.3",
     "hyperdht": "^6.37.0",
     "node-pty": "^1.1.0"
   },
   "homepage": "https://github.com/jkcdarunday/zeroth",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/jkcdarunday/zeroth.git"
-  },
+  "repository": { "type": "git", "url": "git+https://github.com/jkcdarunday/zeroth.git" },
   "desktopName": "zeroth.desktop"
 }

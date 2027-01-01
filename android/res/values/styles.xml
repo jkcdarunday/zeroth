@@ -1,2 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources><style name="App" parent="@android:style/Theme.Material.NoActionBar"><item name="android:windowBackground">#141414</item><item name="android:statusBarColor">#141414</item><item name="android:navigationBarColor">#141414</item><item name="android:colorAccent">#3b8eea</item></style></resources>
+<resources>
+  <color name="ground">#181818</color><color name="icon">#17181b</color>
+  <style name="App" parent="@android:style/Theme.Material.NoActionBar"><item name="android:windowBackground">@color/ground</item><item name="android:statusBarColor">@color/ground</item><item name="android:navigationBarColor">@color/ground</item><item name="android:colorAccent">#3b8eea</item><item name="android:alertDialogTheme">@style/Ask</item></style>
+  <style name="Ask" parent="@android:style/Theme.Material.Dialog.Alert"><item name="android:colorAccent">#5aa2f0</item><item name="android:windowBackground">@drawable/ask</item></style>
+</resources>

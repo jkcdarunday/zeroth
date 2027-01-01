@@ -5,7 +5,9 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 ## Next
 
 - `0th --version` prints the version.
-- An Android app, still a trial, reaches Zeroth on your computer from anywhere: follow threads, write to the agent and answer it. Switch on "Reachable from anywhere" in Settings, Connections.
+- An Android app reaches Zeroth on your computer from anywhere: follow threads, write to the agent and answer it. Switch on "Reachable from anywhere" in Settings, Connections, and scan the code. It knows several computers and can notify you while it is closed. See docs/ANDROID.md.
+- On phones, menus come from below, buttons are large enough for a thumb, and Enter makes a new line.
+- `0th relay` helps phones reach your computer where routers allow no direct way.
 
 ## 0.0.5 (2027-01-01)
 

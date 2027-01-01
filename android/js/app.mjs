@@ -5,25 +5,30 @@ import relay from './relay.mjs'
 
 // Java and this talk in lines of JSON.
 const ipc = BareKit.IPC, tell = (x) => ipc.write(JSON.stringify(x) + '\n')
-/** Over once the network may be used. Requests wait for it while the app is out of sight. */
-let dht, server, rest = '', awake = Promise.resolve(), wake
+/** `awake` is over once the network may be used. Requests wait for it while the app is out of sight. */
+let dht, rest = '', awake = Promise.resolve(), wake
+/** Computers by key. Each has an address of its own on this phone, so that none sees the cookies of another. */
+const open = new Map()
 
-async function start({ computer, seed, port }) {
-  server?.close(); await dht?.destroy()
-  dht = new DHT()
-  const keyPair = DHT.keyPair(seed ? Buffer.from(seed, 'hex') : undefined), links = relay({ net, dht, computer: Buffer.from(computer, 'hex'), keyPair, tell, awake: () => awake })
-  server = links
-  links.on('listening', () => tell({ port: links.address().port }))
-  // The same port each time, since what the page remembers belongs to its address.
-  links.on('error', (e) => { if (e.code === 'EADDRINUSE') links.listen(0, '127.0.0.1'); else tell({ state: 'off', why: e.message }) })
-  links.listen(port, '127.0.0.1')
+/** Opens what is missing and closes what is gone. `computers` are `{key, host}`. */
+function serve({ seed, port, computers }) {
+  dht ??= new DHT()
+  const keyPair = DHT.keyPair(Buffer.from(seed, 'hex'))
+  for (const [key, s] of open) if (!computers.some((c) => c.key === key)) { s.stop(); open.delete(key) }
+  for (const { key, host } of computers) {
+    if (open.has(key)) { tell({ open: key }); continue }
+    const s = relay({ net, dht, computer: Buffer.from(key, 'hex'), keyPair, tell: (x) => tell({ ...x, of: key }), awake: () => awake })
+    open.set(key, s)
+    s.on('listening', () => tell({ open: key })); s.on('error', (e) => tell({ problem: e.message, of: key }))
+    s.listen(port, host)
+  }
 }
 ipc.on('data', (b) => {
   rest += b.toString()
   const lines = rest.split('\n'); rest = lines.pop()
-  for (const l of lines) start(JSON.parse(l)).catch((e) => tell({ state: 'off', why: e.message }))
+  for (const l of lines) try { serve(JSON.parse(l)) } catch (e) { tell({ problem: e.message }) }
 })
 Bare.on('suspend', () => { if (!wake) awake = new Promise((r) => { wake = r }); dht?.suspend().catch(() => {}) })
-Bare.on('resume', async () => { await dht?.resume().catch((e) => tell({ why: e.message })); wake?.(); wake = undefined })
-Bare.on('uncaughtException', (e) => tell({ state: 'off', why: String(e?.stack ?? e) })); Bare.on('unhandledRejection', (e) => tell({ state: 'off', why: String(e?.stack ?? e) }))
+Bare.on('resume', async () => { await dht?.resume().catch((e) => tell({ problem: e.message })); wake?.(); wake = undefined })
+Bare.on('uncaughtException', (e) => tell({ problem: String(e?.stack ?? e) })); Bare.on('unhandledRejection', (e) => tell({ problem: String(e?.stack ?? e) }))
 tell({ ready: true })
