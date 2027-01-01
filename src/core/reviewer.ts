@@ -1,7 +1,7 @@
 import type { Message } from '../shared/types'
 
 /** Never decided by the model, whatever it says. */
-const ALWAYS_ASK = /\.ssh\b|\.gnupg|\.aws\b|\.netrc|\.env\b|credential|keyring|passw|\bsudo\b|\bdoas\b|\bpkexec\b|\bgit\s+(-\S+\s+\S+\s+)*push\b|\bmkfs|\bdd\s+if=|your own Chrome|\bon your desktop$|^See your desktop/im
+const ALWAYS_ASK = /\.ssh\b|\.gnupg|\.aws\b|\.netrc|\.env\b|credential|keyring|passw|\bsudo\b|\bdoas\b|\bpkexec\b|\bgit\s+(-\S+\s+\S+\s+)*push\b|\bmkfs|\bdd\s+if=|your own (?:Chrome|browser)|\bon your desktop$|^See your desktop/im
 /** Tools whose effect leaves the computer for good. */
 const ALWAYS_ASK_TOOLS = new Set(['browser_upload', 'browser_history', 'browser_devtools', 'browser_profile', 'browser_site_tool'])
 

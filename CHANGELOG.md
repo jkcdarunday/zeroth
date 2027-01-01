@@ -8,6 +8,7 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 - A folder that Zeroth makes for a project is a git repository from the start, so what the agent changes can be reviewed and undone. Folders you add stay as they are.
 - Removing a project can delete its folder too. It goes to the trash, after a list of what is saved nowhere else, such as commits that were never pushed. Folders that the system or another project needs are refused.
 - A project can have cookies and sign-ins of its own in the built-in browser, so that it can use other accounts than the rest: Settings, Projects, "Own browser data".
+- Fixed: with "Approve for me", the model could decide itself whether the agent may use a site in your own Chrome. That is always asked now.
 - Fixed: a removed project was back after a restart when its last thread was blank. Blank threads now go with their project, and Back does not lead to removed threads.
 - Fixed: closing a page that was still loading showed "Object has been destroyed".
 - Fixed: in the built-in browser, the first page of a site could be laid out for the wrong width, mostly on slower computers.
