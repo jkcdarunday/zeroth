@@ -15,7 +15,7 @@ button:disabled { opacity: .4; cursor: default; } button.danger { color: var(--b
 /* The box of the text goes from the top of the capitals to the baseline, so that these are centred whatever the font and the scale of the screen; the padding gives the line its height back. */
 .button-text { display: block; min-width: 0; overflow: inherit; text-overflow: inherit; text-box: trim-both cap alphabetic; padding-block: calc((1lh - 1cap) / 2); }
 /* Without weight, so that any place can lay it out differently. */
-:where(button:has(> svg):has(> .button-text)) { display: inline-flex; align-items: center; gap: 6px; }
+:where(button:has(> svg, > kbd):has(> .button-text)) { display: inline-flex; align-items: center; gap: 6px; }
 /* Next to a main button, the others have its shape. */
 :has(> button.primary:not(.round, .icon)) > button:has(> .button-text):not(.plain, .link, .flat, .entry) { border-radius: 20px; padding-inline: 14px; }
 button.primary { background: var(--text); border-color: transparent; color: var(--bg); font-weight: 500; } button.primary:not(.round, .icon) { border-radius: 20px; padding-inline: 14px; }
@@ -138,6 +138,7 @@ details summary { cursor: pointer; color: var(--dim); font-size: 13px; }
 .user { position: relative; } .user .edit { position: absolute; right: calc(100% + 8px); top: 8px; opacity: 0; padding: 1px 8px; font-size: 12px; } .user:hover .edit, .user .edit:focus-visible { opacity: 1; }
 .user.editing { margin-left: 0; width: 100%; max-width: 100%; display: flex; flex-direction: column; gap: 8px; } .user textarea { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px; width: 100%; resize: vertical; } .user small { color: var(--dim); }
 .msg-actions { display: flex; gap: 2px; margin-left: -6px; } .msg-actions svg.lucide { width: 14px; height: 14px; }
+.approval button kbd { background: none; padding: 0; font: inherit; font-size: .85em; color: inherit; opacity: .6; } @media (hover: none) { .approval button kbd { display: none; } }
 .approval form input { flex: 1; } .approval code { overflow: hidden; text-overflow: ellipsis; }
 .queued { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 8px; padding: 4px 6px 4px 12px; margin-bottom: 6px; color: var(--dim); font-size: 13px; }
 .queued span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .queued button, .notice button:last-child, .comment > button { background: none; border: 0; color: var(--dim); }

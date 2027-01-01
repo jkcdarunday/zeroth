@@ -236,7 +236,7 @@ export function Composer({ thread, editor, run, models, voice, talk, comments, h
   const room = thread.model && known && contextOf(thread.model, known, limits)
 
   return (
-    <div className="composer">
+    <div className="composer" data-empty={nothing}>
       {goal && (
         <div className={`goal ${goal.status}`}>
           <div>

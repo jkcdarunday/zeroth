@@ -200,9 +200,11 @@ function Worked({ label, children }: { label: string; children: ReactNode }) {
 
 /** Sits outside the scrolling timeline, so a waiting question is always in view. */
 export function Approvals({ approvals, current, onError }: { approvals: ApprovalRequest[]; current: string; onError(e: unknown): void }) {
+  // With several, the keys belong to the first.
+  const first = approvals.find((a) => !a.options)?.id
   return <div className="approvals">{approvals.map((a) => (a.options
     ? <Question key={a.id} a={a} onError={onError} />
-    : <Approval key={a.id} a={a} fromChild={a.threadId !== current} onError={onError} />))}</div>
+    : <Approval key={a.id} a={a} keys={a.id === first} fromChild={a.threadId !== current} onError={onError} />))}</div>
 }
 
 /** What a tool was asked to do, for people to read. */
@@ -248,11 +250,33 @@ function Question({ a, onError }: { a: ApprovalRequest; onError(e: unknown): voi
   )
 }
 
-function Approval({ a, fromChild, onError }: { a: ApprovalRequest; fromChild: boolean; onError(e: unknown): void }) {
+/** What lies over a thread and has the keys to itself. */
+const OVER = '.overlay, .menu-box, .viewer, .settings, [role=dialog]'
+/** Enter allows once and Escape denies, unless the keyboard is in use for something else, such as a message being written. */
+function useAnswerKeys(on: boolean, allow: () => void, deny: () => void) {
+  const card = useRef<HTMLDivElement>(null), press = useRef((_: KeyboardEvent) => {}), since = useRef(0)
+  press.current = (e) => {
+    const does = { Enter: allow, Escape: deny }[e.key], at = e.target as HTMLElement, chat = card.current?.closest('.chat')
+    if (!on || !does || !chat || e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || document.querySelector(OVER)) return
+    if (at === document.body ? chat.matches('.second') : !chat.contains(at)) return
+    if (at.matches('textarea') ? !at.closest('.composer[data-empty=true]') : at.closest('input, select, [contenteditable], .term') || (e.key === 'Enter' && at.closest('button, a, summary, [role=button]'))) return
+    e.preventDefault(); e.stopPropagation()
+    // A key that was meant for what was there a moment ago says nothing about this.
+    if (!e.repeat && Date.now() - since.current > 600) does()
+  }
+  useEffect(() => { if (on) since.current = Date.now() }, [on])
+  // Before the message box and the shortcuts hear of it.
+  useEffect(() => { const hear = (e: KeyboardEvent) => press.current(e); window.addEventListener('keydown', hear, true); return () => window.removeEventListener('keydown', hear, true) }, [])
+  return card
+}
+
+function Approval({ a, keys, fromChild, onError }: { a: ApprovalRequest; keys: boolean; fromChild: boolean; onError(e: unknown): void }) {
   const [denying, setDenying] = useState(false), covered = useCover()
   const answer = (...args: [ApprovalDecision, string?]) => api.resolveApproval(a.id, ...args).catch(onError)
+  const card = useAnswerKeys(keys && !denying, () => void answer('once'), () => void answer('deny'))
+  const once = { onClick: () => answer('once'), 'aria-keyshortcuts': keys ? 'Enter' : undefined, end: keys && <kbd aria-hidden translate="no">Enter</kbd> }
   return (
-    <div className="approval">
+    <div className="approval" ref={card}>
       <h3>{a.title}{fromChild && <small> (asked by a subagent)</small>}</h3>
       <pre>{covered(a.detail)}</pre>
       {denying ? (
@@ -263,13 +287,13 @@ function Approval({ a, fromChild, onError }: { a: ApprovalRequest; fromChild: bo
       ) : (
         <div className="row">
           {a.origin
-            ? <><Button kind="primary" onClick={() => answer('always')}>Allow {/^(app|android|site tool|developer tools|send) /.test(a.origin) ? 'this' : 'this site'} in this thread</Button><Button onClick={() => answer('once')}>Allow once</Button>{a.site && <Button title={`For ${a.site}, in all threads`} onClick={() => answer('site')}>Always allow</Button>}</>
-            : <Button kind="primary" onClick={() => answer('once')}>Allow once</Button>}
+            ? <><Button kind="primary" onClick={() => answer('always')}>Allow {/^(app|android|site tool|developer tools|send) /.test(a.origin) ? 'this' : 'this site'} in this thread</Button><Button {...once}>Allow once</Button>{a.site && <Button title={`For ${a.site}, in all threads`} onClick={() => answer('site')}>Always allow</Button>}</>
+            : <Button kind="primary" {...once}>Allow once</Button>}
           {a.rule && <button title="Commands starting like this will run in this project without a sandbox and without asking" onClick={() => answer('always')}>Always allow <code>{a.rule.join(' ').slice(0, 60)}</code></button>}
           {a.grant && <Button onClick={() => answer('always')}>Allow in this thread</Button>}
           {a.session && !a.origin && <Button onClick={() => answer('session')}>{a.session}</Button>}
           {a.mcpTool && <Button onClick={() => answer('always')}>Always allow this tool</Button>}
-          <Button onClick={() => setDenying(true)}>Deny…</Button>{a.site && <Button title={`No agent uses ${a.site} again`} onClick={() => answer('block')}>Block for good</Button>}
+          <Button title={keys ? 'Say what it should do instead. Esc denies at once' : undefined} onClick={() => setDenying(true)} end={keys && <kbd aria-hidden translate="no">Esc</kbd>}>Deny…</Button>{a.site && <Button title={`No agent uses ${a.site} again`} onClick={() => answer('block')}>Block for good</Button>}
         </div>
       )}
     </div>
