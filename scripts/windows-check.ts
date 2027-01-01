@@ -5,6 +5,7 @@ import { createServer } from 'node:http'
 import path from 'node:path'
 import { type Page, chromium } from 'playwright-core'
 import { openPane } from '../e2e/harness'
+import { projectStep } from './project-check'
 import { FakeModel } from '../e2e/fake-model.ts'
 
 const real = process.platform === 'win32'
@@ -152,6 +153,7 @@ try {
     return `${listed.includes(name) ? 'listed by itself' : `not listed: ${listed}`}`
   })
   await step('listens for editors', async () => { const l = JSON.parse(readFileSync(path.join(C, 'data/editor.json'), 'utf8')); need(l.address.startsWith('\\\\.\\pipe\\'), l.address); return l.address.slice(0, 20) })
+  await step('makes a project by its name, and deletes it into the trash', () => projectStep(page, (n) => page.screenshot({ path: path.join(out, `${n}.png`) })))
 } finally {
   await page!?.screenshot({ path: path.join(out, 'end.png') }).catch(() => {})
   // Only what was started here: this may be a computer that someone uses.

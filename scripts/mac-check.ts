@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import path from 'node:path'
 import { type Page, chromium } from 'playwright-core'
+import { projectStep } from './project-check'
 import { FakeModel } from '../e2e/fake-model'
 
 const root = process.env.ROOT!, out = path.join(root, 'out'), data = path.join(root, 'data'), work = path.join(root, 'work/app'), bundle = path.join(root, 'app/zeroth.app')
@@ -83,6 +84,7 @@ try {
     await say('behind'); await allowAll('Behind done.')
     need(readFileSync(note, 'utf8') === 'Behind ü\nline two' && /Finder/.test(front1), `${JSON.stringify(readFileSync(note, 'utf8'))} | ${front1} | ${last()}`)
   })
+  await step('makes a project by its name, and deletes it into the trash', () => projectStep(page, (n) => page.screenshot({ path: path.join(out, `${n}.png`) })))
 } finally {
   await page!?.screenshot({ path: path.join(out, 'end.png') }).catch(() => {})
   try { execFileSync('pkill', ['-f', `${bundle}/Contents`.replace(/[.]/g, '[.]')]) } catch {}

@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { cp, readFile, writeFile, stat } from 'node:fs/promises'
@@ -418,7 +419,13 @@ async function main() {
     trashProject: async (project) => {
       const refused = await refusal(project, around(project))
       if (refused) throw new Error(refused)
-      await shell.trashItem(project).catch((e: Error) => { throw new Error(`The folder could not be moved to the trash, so nothing was deleted. ${e.message}`) })
+      // Windows refuses while a program works in the folder, and what was just stopped there takes a moment to end.
+      for (let left = process.platform === 'win32' ? 20 : 0; ; left--) {
+        const wrong = await shell.trashItem(project).then(() => undefined, (e: Error) => e.message)
+        if (wrong === undefined) return
+        if (!left || !existsSync(project)) throw new Error(`The folder could not be moved to the trash, so nothing was deleted. ${process.platform === 'win32' ? 'A program may still have it open, such as a terminal or an editor. Close it and try again.' : wrong}`)
+        await new Promise((r) => setTimeout(r, 300))
+      }
     },
     openExternally: async (id, file) => {
       here(id)
