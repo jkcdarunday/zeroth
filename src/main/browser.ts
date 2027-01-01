@@ -593,6 +593,11 @@ export class AgentBrowser {
     const { cssVisualViewport: v } = await this.cdp<{ cssVisualViewport: { pageX: number; pageY: number } }>('Page.getLayoutMetrics')
     return (await this.cdp<{ data: string }>('Page.captureScreenshot', { format: 'png', clip: { x: v.pageX * zoom, y: v.pageY * zoom, width: w * zoom, height: h * zoom, scale: 1 / zoom } })).data
   }
+  /** For watching from elsewhere, again and again. A picture in another size than on the screen makes the page jump there for a moment, so this takes it as it is. */
+  async glance(): Promise<ImageData> {
+    const now = await this.driver.glance?.().catch(() => undefined)
+    return now && !now.isEmpty() ? { mime: 'image/jpeg', base64: now.toJPEG(85).toString('base64') } : (await this.screenshot()).image
+  }
   /** `sight` is that of the agent; without it the picture is for the user, and clicks do not refer to it. */
   async screenshot(sight?: Sight): Promise<{ image: ImageData; shown: Shown; /** As it was taken, in PNG. */ full: Buffer }> {
     await this.page('overlay(false)').catch(() => {})

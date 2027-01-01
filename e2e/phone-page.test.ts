@@ -1,0 +1,74 @@
+import { createServer } from 'node:http'
+import { type Browser, type Page, chromium } from 'playwright-core'
+import { afterAll, beforeAll, expect, it } from 'vitest'
+import { FakeModel } from './fake-model'
+import { type App, launch, newThread, openPane, send, snap, startDisplay, stopDisplay, waitIdle } from './harness'
+
+let a: App, b: Browser, p: Page, model: FakeModel
+beforeAll(async () => {
+  await startDisplay(); model = new FakeModel(); await model.start()
+  a = await launch({ ...model.settings(), remoteControl: { on: true, anywhere: false, address: '127.0.0.1', port: 47881, https: false, cert: '', key: '', may: ['files', 'browser'] } })
+  await newThread(a.page); model.script = ['```ts\nexport default defineConfig({ build: { outDir: "dist/app", emptyOutDir: true, sourcemap: "hidden" } })\n```']; await send(a.page, 'Say hello'); await waitIdle(a.page)
+  const link = await a.page.evaluate(async () => (await (window as any).zeroth.invoke('pairDevice', [])).value.url as string)
+  b = await chromium.launch({ executablePath: '/usr/bin/chromium' })
+  p = await (await b.newContext({ viewport: { width: 390, height: 800 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true })).newPage()
+  p.setDefaultTimeout(6000); a.page.setDefaultTimeout(6000); await p.goto(link); await p.reload(); await p.getByRole('button', { name: 'Pair this device' }).click(); await p.locator('.thread .open').first().waitFor()
+}, 60_000)
+afterAll(async () => { await b?.close(); await a?.close(); await stopDisplay() })
+
+/** A finger that goes from one place to another. `hold` is called before it is lifted. */
+async function swipe(x: number, y: number, dx: number, dy = 0, hold?: () => Promise<unknown>) {
+  const cdp = await p.context().newCDPSession(p), touch = (type: string, n: number) => cdp.send('Input.dispatchTouchEvent', { type: type as 'touchMove', touchPoints: type === 'touchEnd' ? [] : [{ x: x + dx * n, y: y + dy * n }] })
+  await touch('touchStart', 0); for (let i = 1; i <= 10; i++) { await touch('touchMove', i / 10); await p.waitForTimeout(12) }
+  await hold?.(); await touch('touchEnd', 1); await p.waitForTimeout(450)
+}
+const list = () => p.locator('.sidebar').isVisible(), pane = () => p.locator('.pane').isVisible()
+
+it('goes between list, thread and side panel with swipes', async () => {
+  await p.locator('.thread .open').first().tap(); await p.locator('.composer').waitFor(); await p.waitForTimeout(400); expect(await list()).toBe(false)
+  // Up and down only scrolls, and a short way is not far enough.
+  await swipe(200, 300, 20, 200); await swipe(100, 250, 60, 0, () => p.waitForTimeout(300)); expect(await list()).toBe(false)
+  // Code that is longer than the screen moves first.
+  const code = (await p.locator('.timeline pre').first().boundingBox())!
+  await swipe(300, code.y + code.height / 2, -200); expect(await pane()).toBe(false)
+  await swipe(60, 540, 260, 0, async () => { expect(await list()).toBe(true); await p.screenshot({ path: '.artifacts/mob/swipe.png' }) })
+  expect(await list()).toBe(true); expect(await p.locator('.composer').count()).toBe(0)
+  await swipe(300, 600, -220); await p.locator('.composer').waitFor()
+  await swipe(300, 540, -220); expect(await pane()).toBe(true); await swipe(60, 600, 260); expect(await pane()).toBe(false); expect(await list()).toBe(false)
+})
+
+it('has the cursor right behind the text', async () => {
+  await p.getByRole('textbox', { name: 'Message' }).fill('A message of some length to see')
+  const sizes = await p.evaluate(() => [...document.querySelectorAll('.typed > *')].map((e) => { const s = getComputedStyle(e); return `${s.font} ${s.letterSpacing} ${s.padding}` }))
+  expect(sizes).toHaveLength(2); expect(sizes[0]).toBe(sizes[1])
+  await p.screenshot({ path: '.artifacts/mob/typed.png' }); await p.getByRole('textbox', { name: 'Message' }).fill('')
+})
+
+it('closes a menu that is pulled down', async () => {
+  await p.getByRole('button', { name: 'Add', exact: true }).tap(); const box = p.locator('.menu-box'); await box.waitFor(); await p.waitForTimeout(300); await p.screenshot({ path: '.artifacts/mob/menu.png' })
+  const at = (await box.boundingBox())!; await swipe(200, at.y + 12, 0, 30, () => p.waitForTimeout(300)); expect(await box.count()).toBe(1)
+  await swipe(200, at.y + 12, 0, 260); expect(await box.count()).toBe(0)
+  await swipe(60, 540, 260); await p.screenshot({ path: '.artifacts/mob/list.png' })
+})
+
+it('taps and scrolls a page of the computer where the finger is', async () => {
+  const site = createServer((_q, r) => { r.setHeader('content-type', 'text/html'); r.end('<body style="margin:0;height:4000px"><button style="position:absolute;left:60%;top:300px;width:120px;height:60px" onclick="document.title=\'tapped\'">Tap</button>') })
+  await new Promise<void>((r) => site.listen(47898, '127.0.0.1', () => r()))
+  const inside = (js: string) => a.app.evaluate(({ webContents }, js) => webContents.getAllWebContents().find((w) => w.getURL().includes('47898'))!.executeJavaScript(js), js)
+  try {
+    await openPane(a.page, 'Browser')
+    await a.page.evaluate(async () => { const z = (window as any).zeroth, id = (await z.invoke('getState', [])).value.threads[0].id; await z.invoke('browserNavigate', [id, { url: 'http://127.0.0.1:47898/' }]) })
+    await p.locator('.thread .open').first().tap(); await p.locator('.composer').waitFor(); if (!(await pane())) await p.getByRole('button', { name: 'Show the side panel' }).tap()
+    await p.locator('.strip').getByText('127.0.0.1:47898').tap()
+    const img = p.locator('.far img'); await img.waitFor(); await p.waitForTimeout(2500); await p.screenshot({ path: '.artifacts/mob/far.png' })
+    const r = (await img.boundingBox())!, n = await img.evaluate((e: HTMLImageElement) => ({ w: e.naturalWidth, h: e.naturalHeight })), by = Math.min(r.width / n.w, r.height / n.h)
+    const at = await inside('(() => { const b = document.querySelector("button").getBoundingClientRect(); return [(b.x + 60) / innerWidth, (b.y + 30) / innerHeight] })()') as [number, number]
+    await p.touchscreen.tap(r.x + (r.width - n.w * by) / 2 + at[0] * n.w * by, r.y + at[1] * n.h * by)
+    await expect.poll(() => inside('document.title'), { timeout: 8000 }).toBe('tapped')
+    await swipe(r.x + r.width / 2, r.y + 200, 0, -150); await expect.poll(() => inside('scrollY'), { timeout: 8000 }).toBeGreaterThan(100)
+    // The same while the computer shows something else.
+    await a.page.getByRole('button', { name: 'Hide the side panel' }).click(); await p.waitForTimeout(2000)
+    const before = await img.getAttribute('src'); await inside('document.body.style.background = "green"'); await expect.poll(() => img.getAttribute('src'), { timeout: 8000 }).not.toBe(before)
+    await p.waitForTimeout(1600); await p.screenshot({ path: '.artifacts/mob/far.png' })
+  } catch (e) { await p.screenshot({ path: '.artifacts/mob/far.png' }); await a.page.screenshot({ path: '.artifacts/mob/desk.png' }); throw e } finally { site.close() }
+})

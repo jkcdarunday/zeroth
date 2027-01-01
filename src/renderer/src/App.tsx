@@ -10,6 +10,7 @@ import { ANDROID_OPTIONS } from './Android'
 import { api, bridge, isRemote } from './api'
 import { Away } from './Away'
 import { closeTop, inApp, phoneApp } from './phoneApp'
+import { useSwipes } from './swipe'
 import { inEditor } from './editorBridge'
 import { editorFor } from './editorContext'
 import { addressOf } from './address'
@@ -488,6 +489,15 @@ export function App() {
       return false
     },
   }
+  const last = useRef<string>(undefined)
+  if (thread) last.current = thread.id
+  useSwipes((way) => {
+    if (!isRemote) return undefined
+    if (place || pulls || scheduled || shelf) return way === 'right' ? { run: leave } : undefined
+    if (!thread) { const id = last.current; return way === 'left' && id ? { run: () => void openThread(id).catch(fail) } : undefined }
+    if (panels[thread.id]?.open) return way === 'right' ? { moves: '.pane', run: () => setPanel(thread.id, (p) => ({ ...p, open: false })) } : undefined
+    return way === 'right' ? { moves: '.stage', over: true, run: toList } : { run: () => actionOf.panel() }
+  })
   heard.current = (e) => {
     const s = state?.settings
     if (!s) return

@@ -60,7 +60,8 @@ kbd { font: inherit; font-size: .95em; background: var(--raised); border-radius:
 @media (max-width: 900px) { .settings > nav { width: 210px; } .settings > .body { padding: 24px 22px 60px; } }
 
 /* The message, coloured while it is written: the text field lies over it with invisible letters. */
-.typed { display: grid; } .typed > * { grid-area: 1 / 1; min-width: 0; } .typed > div { padding: 3px 8px; white-space: pre-wrap; overflow-wrap: break-word; overflow: hidden; max-height: 40vh; pointer-events: none; }
+.typed { display: grid; } /* The text that is seen and the field over it have to agree in every letter, or the cursor is beside the text. */
+.typed > * { grid-area: 1 / 1; min-width: 0; font-size: inherit; } .typed > div { padding: 3px 8px; white-space: pre-wrap; overflow-wrap: break-word; overflow: hidden; max-height: 40vh; pointer-events: none; }
 .box .typed textarea.over { color: transparent; caret-color: var(--text); } .box .typed textarea.over::placeholder { color: var(--dim); } .typed textarea.over::selection { background: color-mix(in srgb, var(--accent) 45%, transparent); color: transparent; }
 .typed .code { background: var(--raised); color: var(--code); border-radius: 4px; box-shadow: 0 0 0 1px var(--raised); } .typed .mark { color: var(--accent); } .typed .strong { text-shadow: .3px 0 currentColor; } .typed .quote { position: static; color: var(--dim); box-shadow: none; }
 .heard { margin: 0 8px 4px; color: var(--dim); }

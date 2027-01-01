@@ -516,7 +516,7 @@ async function main() {
     },
     chromeTabs: async () => (await ownChrome()).tabs(),
     chromeAttach: async (id, tab) => { const page = await (await ownChrome()).page(tab); browserFor(id).turn(browserFor(id).add(page)) },
-    browserShot: async (id) => (await browserFor(id).active.screenshot()).image,
+    browserShot: async (id) => browserFor(id).active.glance(),
     recordings: async (id) => listRecordings(filmsOf(id)),
     recordingFrame: async (id, recording, n) => recordingFrame(filmsOf(id), recording, n),
     saveAs: async (name, base64) => {

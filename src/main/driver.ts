@@ -34,6 +34,8 @@ export interface PageDriver {
   readonly gone: boolean
   /** Number of the embedded page, by which its downloads and requests are recognised. */
   readonly contentsId?: number
+  /** What is on the screen of it right now, without touching it. Empty while it is out of sight. */
+  glance?(): Promise<Electron.NativeImage>
   /** The embedded page itself. */
   readonly contents?: WebContents
   cdp<T = unknown>(method: string, params?: object, sessionId?: string): Promise<T>
@@ -160,6 +162,7 @@ export function embeddedPage(first: BrowserWindow, session: Session, /** Shows p
       info: () => ({ url: wc.getURL(), title: wc.getTitle(), loading: wc.isLoadingMainFrame(), canGoBack: nav.canGoBack(), canGoForward: nav.canGoForward(), error, muted: wc.isAudioMuted(), audible: wc.isCurrentlyAudible() }),
       trust: async () => { if (!error || !fault) return; trusted.set(fault.host, fault.print); await wc.loadURL(error.url).catch(() => {}) },
       size: (view) => { limit = view; place(rect) },
+      glance: () => wc.capturePage(undefined, { stayHidden: true }),
       go: async (where) => wish(() => { if (where === 'back') nav.goBack(); else if (where === 'forward') nav.goForward(); else if (where === 'reloadAll') wc.reloadIgnoringCache(); else wc.reload() }),
       closeKindly: (closed) => { wc.once('destroyed', closed); wish(() => wc.close({ waitForBeforeUnload: true })) },
       place: (r) => { rect = r; place(r) },

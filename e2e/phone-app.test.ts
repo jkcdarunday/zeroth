@@ -41,7 +41,7 @@ it.skipIf(!process.env.ANDROID_APP || !existsSync(apk))('pairs, shows a thread, 
     await page.waitForTimeout(6000); shot('paired')
     const thread = async () => (await ask('getThread', (await ask('getState')).threads[0].id)).thread.messages.map((m: any) => m.text)
     // Enter makes a new line on a phone, so this presses Ctrl as well.
-    const write = async (text: string, tap = true) => { if (tap) adb('shell', 'input tap 300 1090'); await page.waitForTimeout(1200); adb('shell', `input text ${text}`); adb('shell', 'input keycombination 113 66') }, front = (x = '') => adb('shell', `am start -n io.github.jkcdarunday.zeroth/zeroth.Main ${x}`)
+    const write = async (text: string, tap = true) => { if (tap) adb('shell', 'input tap 300 1020'); await page.waitForTimeout(1200); adb('shell', `input text ${text}`); adb('shell', 'input keycombination 113 66') }, front = (x = '') => adb('shell', `am start -n io.github.jkcdarunday.zeroth/zeroth.Main ${x}`)
     model.script = ['Heard you.', 'Still here.']; adb('shell', 'input tap 130 385'); await page.waitForTimeout(1500); await write('From%sthe%sphone')
     await expect.poll(thread, { timeout: 15_000 }).toContain('Heard you.'); expect(await thread()).toContain('From the phone'); shot('thread')
     // Out of sight and back.

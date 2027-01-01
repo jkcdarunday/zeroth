@@ -99,6 +99,8 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 - With full access switched off, projects set to it still started threads with it. Threads and projects that have it now go back to the default permissions.
 - “Show the context in use” did nothing while the status line showed it, which it does from the start.
 - The list of changed files showed a wrong folder for files at the top.
+- On phones, swipe right for the list of threads and left for the side panel, and pull menus down to close them. Text is larger, and the cursor stands right behind it.
+- Watching a page from a phone no longer makes it jump on the computer, and a finger scrolls it.
 
 ## 0.0.4 (2026-12-31)
 

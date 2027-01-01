@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import { Button } from './Button'
 import { useGiveBack } from './focus'
 import { onPhone } from './phoneApp'
+import { pullDown } from './swipe'
 
 export interface MenuItem {
   label: string; icon?: ReactNode; note?: string; /** A shortcut that works everywhere. */ keys?: string; /** A letter that picks it while the menu is open. */ letter?: string
@@ -55,6 +56,7 @@ export function Menu({ items, at, label, search, above, onClose, onBack }: { ite
     window.addEventListener('blur', onClose)
     return () => { window.removeEventListener('pointerdown', away, true); window.removeEventListener('blur', onClose) }
   }, [])
+  useEffect(() => (sheet ? pullDown(box.current!, onBack ?? onClose) : undefined), [])
   const close = () => { (onBack ?? onClose)(); if (back.current instanceof HTMLElement && back.current.isConnected) back.current.focus({ preventScroll: true }) }
   const pick = (e: MenuItem) => { if (e.items) return setOpen(list.indexOf(e)); onClose(); e.run?.() }
   const key = (e: KeyboardEvent) => {
