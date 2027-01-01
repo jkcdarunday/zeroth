@@ -26,6 +26,12 @@ it('scrolls faster with Shift, and sideways where there is something', async () 
   const slow = await turn(false), fast = await turn(true), more = await turn(true, 3)
   console.log('SCROLL', slow, fast, more)
   expect(slow).toBeGreaterThan(0); expect(fast / slow).toBeGreaterThan(4); expect(more / fast).toBeGreaterThan(2.8)
+  // It keeps moving from one notch to the next.
+  await box.evaluate((e) => { e.scrollTop = 1000; const seen: number[] = (window as any).seen = []; const look = () => { seen.push(e.scrollTop); if (seen.length < 120) requestAnimationFrame(look) }; look() })
+  x('keydown', 'shift'); x('click', '--repeat', 8, '--delay', 100, 5); x('keyup', 'shift'); await page.waitForTimeout(1500)
+  const seen = await page.evaluate(() => (window as any).seen as number[]), steps = seen.slice(1).map((v, i) => v - seen[i]!), begun = steps.findIndex((s) => s > 0), under = steps.slice(begun + 2, begun + 42)
+  console.log('STEPS', under.map(Math.round).join(' '), 'in all', seen.at(-1)! - 1000)
+  expect(Math.min(...under)).toBeGreaterThan(10); expect(seen.at(-1)! - 1000).toBe(8 * fast)
   // Wide code goes sideways instead.
   const code = page.locator('.timeline pre').first(); await code.scrollIntoViewIfNeeded(); await page.waitForTimeout(300)
   const c = (await code.boundingBox())!, was = await top()
