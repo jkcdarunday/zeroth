@@ -47,3 +47,22 @@ it('asks hooks around each request, and lists language servers and icons for act
   await page.getByRole('button', { name: 'Configuration', exact: true }).click()
   await page.getByText('Language servers', { exact: true }).first().scrollIntoViewIfNeeded(); await page.getByText('rust-analyzer').first().waitFor(); snap('language-servers')
 })
+
+it('keeps both answers, looks things up in a long attachment, and steps through findings', async () => {
+  a = await launch({ ...model.settings(), presets: [{ name: 'Terse', instructions: 'ONE WORD' }] }); const { page } = a; page.setDefaultTimeout(5000)
+  await newThread(page)
+  const long = Array.from({ length: 30_000 }, (_, i) => (i === 25_000 ? 'the heron stands here' : `line ${i}`)).join('\n')
+  await page.locator('input[type=file]').first().setInputFiles({ name: 'birds.txt', mimeType: 'text/plain', buffer: Buffer.from(long) })
+  await page.locator('.pill', { hasText: 'birds.txt' }).waitFor()
+  model.script = [(b) => { const at = /All of it lies in (\S+):/.exec(JSON.stringify(b.messages))![1]!; return [{ tool: 'search', args: { pattern: 'heron', path: at } }] }, 'First.']
+  await send(page, 'Where is the heron?'); await waitIdle(page)
+  expect(JSON.stringify(model.requests.at(-1).messages.at(-1))).toContain('the heron stands here')
+  model.script = ['Second.']; await page.getByRole('button', { name: 'Answer again' }).click(); await page.getByText('Second.').waitFor(); await waitIdle(page)
+  await page.getByText('2 of 2').waitFor(); snap('two-answers'); await page.getByRole('button', { name: 'Earlier answer' }).click(); await page.getByText('First.').waitFor()
+  await page.getByRole('button', { name: 'Add', exact: true }).click(); await page.getByRole('menuitem', { name: /^Preset/ }).hover(); await page.getByRole('menuitemradio', { name: 'Terse' }).click()
+  const finding = (line: number, severity: string) => ({ tool: 'report_finding', args: { file: 'README.md', line, severity, text: `Problem ${line}` } })
+  model.script = [[{ tool: 'write_file', args: { path: 'README.md', content: 'a\nb\nc\n' } }], 'Done.']; await send(page, 'write'); await waitIdle(page)
+  await page.evaluate(async (fs) => { const h = (window as any).zeroth, t = (await h.invoke('getState', [])).value.threads.find((x: any) => !x.empty); await h.invoke('updateThread', [t.id, { findings: fs }]) }, [1, 3].map((n) => ({ id: `f${n}`, ...finding(n, n === 3 ? 'high' : 'low').args })))
+  await page.getByText('2 findings').waitFor(); await page.getByRole('button', { name: 'Next finding' }).click(); await page.locator('.finding.now', { hasText: 'Problem 3' }).waitFor(); snap('findings-in-turn')
+  await page.getByRole('button', { name: 'Ask to fix all' }).click(); await page.getByText('2 comments will be sent').waitFor()
+})

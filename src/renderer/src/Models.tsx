@@ -24,7 +24,7 @@ function Meter({ icon, name, total, free, say = gib }: { icon: ReactNode; name: 
 export function Models({ setup, at, settings, shipped, onSave, onSettings, onUse, onChanged, onClose }: { /** Opened from the first start, which it leads back to. */ setup?: boolean; /** The server to begin with. */ at?: string; settings: Settings; shipped: ShippedExtension[]; /** A new thread with this model. */ onUse(ref: ModelRef): void; onSave(p: Partial<Settings>): Promise<void>; onSettings(): void; /** The lists of models are out of date. */ onChanged(): void; onClose(): void }) {
   const [state, setState] = useState<ModelsState>(), [problem, setProblem] = useState<string>(), [note, setNote] = useState<string>(), [busy, setBusy] = useState<string[]>([])
   const [tab, setTab] = useState<'mine' | 'get'>('mine'), [shop, setShop] = useState<string>(), [log, setLog] = useState<{ name: string; text: string }>(), [variant, setVariant] = useState<LlamaVariant>(), [newest, setNewest] = useState<string>(), [trying, setTrying] = useState<ModelRef>()
-  const asking = useRef(false)
+  const asking = useRef(false), [access, setAccess] = useState<Access>()
   const load = useCallback(async () => { if (asking.current) return; asking.current = true; try { setState(await api.modelsState()) } catch (e) { setProblem((e as Error).message) } finally { asking.current = false } }, [])
   useEffect(() => {
     void load()
@@ -99,6 +99,7 @@ export function Models({ setup, at, settings, shipped, onSave, onSettings, onUse
         : runHere || <p className="hint">None of your servers takes new models.</p>)}
       {tab === 'mine' && <>{(bare || offerQvac) && runHere}{state?.servers.filter((s) => !off(s)).map((s) => <Section key={s.id} title={<span translate="no" data-server={s.id}>{s.name}</span>} actions={<>
         {s.can.find && !off(s) && <Button icon={<Plus />} type="button" onClick={() => { setShop(s.id); setTab('get') }}>Get models</Button>}
+        {s.can.access && !setup && <Button type="button" title="For editors and scripts that speak the API of OpenAI" onClick={() => void api.serverAccess(s.id).then((a) => setAccess({ ...a, name: s.name, model: s.models[0]?.id }), (e: Error) => setProblem(e.message))}>Use elsewhere</Button>}
         {s.can.log && <Button type="button" onClick={() => void api.serverLog(s.id).then((text) => setLog({ name: s.name, text }), (e: Error) => setProblem(e.message))}>Log</Button>}
         </>}>
         {s.error && !(s.own && getting) && <Row label={s.own && !llama?.program ? 'llama.cpp is needed for this' : 'Not available'} bad={!(s.own && !llama?.program)} note={s.own && !llama?.program ? 'The program that runs the models, from the llama.cpp project' : s.error}>{s.own && !llama?.program && <>{kinds}<Button type="button" kind="primary" onClick={fetchLlama}>Fetch it</Button></>}</Row>}
@@ -119,9 +120,24 @@ export function Models({ setup, at, settings, shipped, onSave, onSettings, onUse
       </Section>}
       </>}
       {trying && <TrialSheet of={trying} onPoints={(points) => { const key = `${trying.providerId}/${trying.model}`; return onSave({ modelSettings: { ...settings.modelSettings, [key]: { ...settings.modelSettings[key], points } } }) }} onClose={() => { setTrying(undefined); void load() }} />}
+      {access && <AccessSheet of={access} onSettings={onSettings} onClose={() => setAccess(undefined)} />}
       {log && <Sheet title={`Log of ${log.name}`} onClose={() => setLog(undefined)}><pre className="server-log" translate="no">{log.text || 'Nothing yet.'}</pre></Sheet>}
     </Place>
   )
+}
+
+interface Access { name: string; url: string; key: string; model?: string }
+/** How other programs on this computer use the models of Zeroth. */
+function AccessSheet({ of: a, onSettings, onClose }: { of: Access; onSettings(): void; onClose(): void }) {
+  const [copied, setCopied] = useState<string>(), copy = (what: string, text: string) => void navigator.clipboard.writeText(text).then(() => setCopied(what), () => {})
+  const row = (what: string, text: string, note?: string, secret = false) => <Row label={what} note={<>{note && <span>{note}<br /></span>}<code translate="no">{secret ? '••••••••' : text}</code></>}><Button type="button" onClick={() => copy(what, text)}>{copied === what ? 'Copied' : 'Copy'}</Button></Row>
+  const example = `curl ${a.url}/chat/completions -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" -d '${JSON.stringify({ model: a.model ?? 'MODEL', messages: [{ role: 'user', content: 'Hello' }] })}'`
+  return <Sheet title={`Use ${a.name} in other programs`} onClose={onClose} actions={<Button type="button" onClick={onSettings}>Fixed port and key</Button>}>
+    {row('Address', a.url, 'Of the API of OpenAI, which most programs for models understand. Only this computer reaches it.')}
+    {row('Key', a.key, undefined, true)}{a.model && row('Model', a.model, 'Any other in the list works as well. It is read in when it is asked for.')}
+    {row('To try it', example)}
+    <p className="hint">It runs while Zeroth runs. Port and key change with each start, unless you set them in the settings of the server.</p>
+  </Sheet>
 }
 
 /** Whether a server has this size already; servers name what they fetched in their own ways. */
@@ -143,7 +159,7 @@ function Find({ setup, servers, from, onFrom, memory: mine, downloads, onGet, on
   // What this computer has says nothing about a server on another one.
   const memory = server.elsewhere ? undefined : mine
   const [words, setWords] = useState(''), [list, setList] = useState<OfferedFamily[]>(), [problem, setProblem] = useState<string>(), [tag, setTag] = useState<string>(), [open, setOpen] = useState<string>(), [every, setEvery] = useState(false), [asked, setAsked] = useState<Record<string, OfferedModel[] | string>>({})
-  const turn = useRef(0)
+  const turn = useRef(0), [order, setOrder] = useState<'' | 'downloads' | 'small' | 'large'>(''), [fitting, setFitting] = useState(false)
   useEffect(() => { setList(undefined); setTag(undefined); setOpen(undefined); setAsked({}) }, [server.id])
   useEffect(() => {
     if (none) return
@@ -182,11 +198,14 @@ function Find({ setup, servers, from, onFrom, memory: mine, downloads, onGet, on
     </div>
   }
   const tags = [...new Set(list?.flatMap((f) => f.tags ?? []))], shown = list?.filter((f) => !tag || !tags.includes(tag) || f.tags?.includes(tag))
-  const first = suggest(shown ?? [], memory), rest = shown?.filter((f) => !first.includes(f)) ?? []
+  const sizeOf = (f: OfferedFamily) => { const all = f.sizes ?? (Array.isArray(asked[f.id]) ? asked[f.id] as OfferedModel[] : undefined); return all && (best(all, memory) ?? all[0])?.bytes }
+  const first = order || fitting ? [] : suggest(shown ?? [], memory), rest = (shown ?? []).filter((f) => !first.includes(f) && !(fitting && memory && ((b) => b && fits(b, memory) === 'no')(sizeOf(f))))
+  if (order) rest.sort((a, b) => (order === 'downloads' ? (b.downloads ?? 0) - (a.downloads ?? 0) : order === 'small' ? (sizeOf(a) ?? Infinity) - (sizeOf(b) ?? Infinity) : (sizeOf(b) ?? 0) - (sizeOf(a) ?? 0)))
   return <div className="find-models">
     <div className="shops" role="radiogroup" aria-label="For which server">{servers.map((s) => <button type="button" key={s.id} role="radio" aria-checked={s === server && !none} disabled={off(s)} title={off(s) ? s.error : undefined} onClick={() => onFrom(s.id)}>
       <span>For <b translate="no">{s.name}</b></span><small>{off(s) ? 'Not running' : s.source ? <>From {s.source}</> : ''}</small></button>)}</div>
     {none ? <p className="hint">Start one of these servers to get models for it, or let Zeroth run models, under "Your models".</p> : <><label className="find-box"><Search /><input type="search" autoFocus aria-label="Find a model" placeholder="Find a model" value={words} onChange={(e) => setWords(e.target.value)} /></label>
+    {list && list.length > 1 && <div className="find-order">{memory && <label><input type="checkbox" checked={fitting} onChange={(e) => setFitting(e.target.checked)} /> Only what fits this computer</label>}<Pick label="Order" value={order} options={{ '': 'Suggested first', downloads: 'Most downloaded first', small: 'Smallest first', large: 'Largest first' }} onChange={(v) => setOrder(v as typeof order)} /></div>}
     {tags.length > 1 && <div className="chips"><Button type="button" aria-pressed={!tag || !tags.includes(tag)} onClick={() => setTag(undefined)}>All</Button>{tags.map((t) => <Button type="button" key={t} aria-pressed={t === tag} onClick={() => setTag(t)}>{t}</Button>)}</div>}
     <p className="hint">{!memory ? <>This server runs on <span translate="no">{server.elsewhere}</span>. Zeroth does not know its memory and disk, so check that a model fits there.</> : <span>{`${gb(memory.disk.free)} free on the disk.`}</span>}{memory && !memory.graphics.length && !memory.shared && <> Zeroth sees no graphics card here, so models run on the processor. Small ones are much quicker.</>}</p>
     {problem && <p className="bad" role="status">{problem}</p>}

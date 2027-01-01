@@ -1,7 +1,7 @@
 import { Copy, Play, RotateCcw, Square, TriangleAlert, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { AppState } from '../../shared/api'
-import type { CodeServer, ApprovalMode, HelperTool, Memory, ModelRef, ReasoningEffort, Settings, VoiceTake } from '../../shared/types'
+import type { CodeServer, Preset, ApprovalMode, HelperTool, Memory, ModelRef, ReasoningEffort, Settings, VoiceTake } from '../../shared/types'
 import type { ModelsByProvider } from './App'
 import { api } from './api'
 import { Button } from './Button'
@@ -97,6 +97,26 @@ export function Voice({ draft, set, onPage }: PageProps & { onPage(p: 'shortcuts
   )
 }
 
+const SAMPLING: [keyof Preset & ('temperature' | 'topP' | 'topK' | 'minP' | 'repeatPenalty'), string, string, number][] = [['temperature', 'Temperature', 'Higher is more varied', 2], ['topP', 'Top P', 'Leaves out unlikely words', 1], ['topK', 'Top K', 'How many words it chooses from', 1000], ['minP', 'Min P', 'Leaves out words far less likely than the best one', 1], ['repeatPenalty', 'Repeat penalty', '1 is none', 2]]
+/** Instructions and sampling under one name, to choose for a thread in its + menu. */
+function PresetsPart({ draft, set }: PageProps) {
+  const [open, setOpen] = useState<{ at: number; p: Preset }>(), [problem, setProblem] = useState<string>(), list = draft.presets
+  const edit = (p: Partial<Preset>) => { setProblem(undefined); setOpen((o) => o && { ...o, p: { ...o.p, ...p } }) }
+  const save = () => {
+    const { at, p } = open!, name = p.name.trim()
+    if (!name || list.some((x, i) => i !== at && x.name === name)) return setProblem(name ? 'There is one with this name.' : 'It needs a name.')
+    set({ presets: at < list.length ? list.with(at, { ...p, name }) : [...list, { ...p, name }] }); setOpen(undefined)
+  }
+  return <Section title="Presets" note="Instructions and sampling under one name. Choose one for a thread in its + menu; it holds from the next message on." actions={<Button type="button" onClick={() => setOpen({ at: list.length, p: { name: '' } })}>Add</Button>}>
+    {!list.length && <small className="nothing">None yet.</small>}
+    {list.map((p, i) => <Row key={p.name} label={<span translate="no">{p.name}</span>} note={<span translate="no">{p.instructions?.slice(0, 120)}</span>}><Button type="button" aria-label={`Change ${p.name}`} onClick={() => setOpen({ at: i, p })}>Change</Button></Row>)}
+    {open && <Sheet title="Preset" onClose={() => setOpen(undefined)} actions={<>{open.at < list.length && <Button type="button" kind="danger" onClick={() => { set({ presets: list.filter((_, i) => i !== open.at) }); setOpen(undefined) }}>Remove</Button>}{problem && <small className="bad grow">{problem}</small>}<Button type="button" kind="primary" onClick={save}>Save</Button></>}>
+      <Row label="Name"><input aria-label="Name of the preset" value={open.p.name} placeholder="Careful reviewer" onChange={(e) => edit({ name: e.target.value })} /></Row>
+      <Row below label="Instructions"><textarea rows={5} aria-label="Instructions of the preset" value={open.p.instructions ?? ''} placeholder="Answer in short sentences, and doubt what you read." onChange={(e) => edit({ instructions: e.target.value || undefined })} /></Row>
+      {SAMPLING.map(([k, label, note, max]) => <Row key={k} label={label} note={note}><Text number value={open.p[k] === undefined ? '' : String(open.p[k])} placeholder="As for the model" onChange={(t) => { const n = Number(t.trim().replace(',', '.')); edit({ [k]: t.trim() && Number.isFinite(n) ? Math.min(max, Math.max(0, n)) : undefined }) }} /></Row>)}
+    </Sheet>}
+  </Section>
+}
 function LanguageServersPart({ draft, set }: PageProps) {
   const [list, setList] = useState<CodeServer[]>([]), { on, off } = draft.codeServers
   useEffect(() => void api.codeServers().then(setList, () => {}), [])
@@ -160,7 +180,8 @@ export function Configuration({ draft, set, state, models }: PageProps & { state
           <Row label="Send timings to" note="A collector of your own that takes OpenTelemetry over http; nothing is sent without an address"><Text value={draft.telemetry.url} placeholder="http://localhost:4318" onChange={(url) => set({ telemetry: { ...draft.telemetry, url: url.trim() } })} /></Row>
           {draft.telemetry.url && <Row label="With contents" note="Also arguments and results of tools, and titles"><Switch on={draft.telemetry.content} onChange={(content) => set({ telemetry: { ...draft.telemetry, content } })} /></Row>}
         </Section>
-        <LanguageServersPart {...{ draft, set }} />
+        <PresetsPart {...{ draft, set }} />
+      <LanguageServersPart {...{ draft, set }} />
         <Section title="Programs for the agent">
           <Row label="Commands find Node.js and Python" note="Those that Zeroth fetched, if your computer has none"><Switch on={draft.helpers} onChange={(helpers) => set({ helpers })} /></Row>
           <Row label="Check these programs" note={busy === 'check' ? 'Looking…' : said ?? 'Looks for what agents often need'}><Button type="button" disabled={!!busy} onClick={() => act('check', check)}>Check</Button></Row>

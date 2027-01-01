@@ -62,7 +62,7 @@ export interface ModelInfo {
 }
 /** How the next word is picked. What is not set is left to the server. */
 export interface Sampling { temperature?: number; topP?: number; topK?: number; minP?: number; repeatPenalty?: number }
-export interface ModelSettings extends Sampling { contextWindow?: number; /** Which tools are described in every request. */ tools?: 'light' | 'full'; /** How it points in pictures. */ points?: CoordinateSpace; /** The largest pictures it gets to point into. */ pictureWidth?: number; pictureHeight?: number; /** The amounts of thinking to offer for it. */ efforts?: ReasoningEffort[] }
+export interface ModelSettings extends Sampling { contextWindow?: number; /** Which tools are described in every request. */ tools?: 'light' | 'full'; /** How it points in pictures. */ points?: CoordinateSpace; /** The largest pictures it gets to point into. */ pictureWidth?: number; pictureHeight?: number; /** The amounts of thinking to offer for it. */ efforts?: ReasoningEffort[]; /** Guesses ahead with this model of the same server, or from the 'text' so far. */ draft?: string }
 
 export interface ModelRef { providerId: string; model: string }
 
@@ -73,6 +73,9 @@ export interface ToolCall { id: string; name: string; args: Record<string, unkno
 export type Role = 'user' | 'assistant' | 'tool'
 /** A step that the model or the user decided about. */
 export interface Decision { what: string; /** The command, address or file. */ about: string; by: 'model' | 'user'; ok: boolean; /** Why the model did not decide for it. */ why?: string }
+export type Answer = Pick<Message, 'text' | 'reasoning' | 'thought' | 'createdAt'>
+/** Instructions and sampling under one name. */
+export interface Preset extends Sampling { name: string; instructions?: string }
 export interface Message {
   id: string
   role: Role
@@ -81,6 +84,9 @@ export interface Message {
   reasoning?: string
   /** Milliseconds of thinking. */
   thought?: number
+  /** Every answer to the same message, when it was asked for again, and which one stands here. */
+  answers?: Answer[]
+  answer?: number
   images?: ImageData[]
   toolCalls?: ToolCall[]
   toolCallId?: string
@@ -90,6 +96,8 @@ export interface Message {
   synthetic?: 'goal' | 'image' | 'summary' | 'repair' | 'plan' | 'hook' | 'moved' | 'subagent' | 'command' | 'wake'
   /** Extra text for the model that belongs to this message, such as the instructions of a skill. */
   context?: string
+  /** Where files that were too long for the message lie. */
+  kept?: string
   /** Names of text files sent along; their contents are in `context`. */
   attached?: string[]
   /** How the files were before the work on this message, as a git tree. */
@@ -371,6 +379,8 @@ export interface Thread {
   grants?: Grant[]
   /** The git branch at the last run. */
   branch?: string
+  /** The name of a preset from the settings. */
+  preset?: string
   /** Goes on by itself until nothing is left to do; as in the settings when empty. */
   persistent?: boolean
   /** The pull request that it works on. */
@@ -450,6 +460,7 @@ export interface Settings {
   /** "server/tool" names that run without asking. */
   mcpAllowed: string[]
   hooks: Hook[]
+  presets: Preset[]
   /** Language servers that the agent and the editor ask about code; `off` names those not to use. */
   codeServers: { on: boolean; off: string[] }
   projects: Record<string, ProjectSettings>

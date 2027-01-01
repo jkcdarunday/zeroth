@@ -1098,6 +1098,30 @@ it('looks once more after work in a thread that keeps going, also without a plan
   expect(t.messages.filter((m) => m.synthetic === 'goal')).toHaveLength(1)
 })
 
+it('keeps every answer to the same message, and goes back to one', async () => {
+  script = ['First.', 'Second.', 'Third.', 'Fine.']
+  const { t, done } = await run('say')
+  await done
+  for (let i = 0; i < 2; i++) { const over = idle(); await engine.retry(t.id); await over }
+  expect(t.messages).toHaveLength(2)
+  expect(t.messages[1]).toMatchObject({ text: 'Third.', answer: 2 })
+  expect(t.messages[1]!.answers!.map((a) => a.text)).toEqual(['First.', 'Second.', 'Third.'])
+  engine.chooseAnswer(t.id, 0)
+  const over = idle(); await engine.send(t.id, 'go on'); await over
+  expect(JSON.stringify(requests.at(-1)!.messages)).toContain('First.')
+  expect(JSON.stringify(requests.at(-1)!.messages.map((m) => m.text))).not.toContain('Third.')
+  expect(() => engine.chooseAnswer(t.id, 1)).toThrow()
+})
+
+it('takes instructions and sampling from a preset', async () => {
+  engine.settings.presets = [{ name: 'Terse', instructions: 'ONE WORD ONLY', temperature: 0.1 }]
+  const t = await engine.createThread(workspace)
+  engine.updateThread(t.id, { preset: 'Terse' })
+  script = ['Yes.']
+  const over = idle(); await engine.send(t.id, 'hi'); await over
+  expect(requests.at(-1)!.system).toContain('ONE WORD ONLY'); expect(requests.at(-1)!.sampling).toMatchObject({ temperature: 0.1 })
+})
+
 it('starts a side chat that knows the thread, only reads, and can become a thread', async () => {
   script = ['The word is heron.', 'Heron.', [{ tool: 'write_file', args: { path: 'x.txt', content: 'no' } }], 'I may not.']
   const { t, done } = await run('Tell me a word.')

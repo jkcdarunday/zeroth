@@ -42,7 +42,7 @@ async function dress(init: RequestInit, x: Extras): Promise<RequestInit> {
 }
 
 /** What extensions get to know of the app around them. */
-export interface Around { models: string; notes: string; contexts(providerId: string): Record<string, number> }
+export interface Around { models: string; notes: string; contexts(providerId: string): Record<string, number>; drafts?(providerId: string): Record<string, string> }
 const NOWHERE: Around = { models: path.join(tmpdir(), 'zeroth-models'), notes: tmpdir(), contexts: () => ({}) }
 
 export function createHost(timeoutMs: number, extras?: Extras, around: Around = NOWHERE, id = ''): ProviderHost {
@@ -55,7 +55,7 @@ export function createHost(timeoutMs: number, extras?: Extras, around: Around = 
     parseArgs,
     newCallId,
     models: around.models,
-    contexts: () => around.contexts(id),
+    contexts: () => around.contexts(id), drafts: () => around.drafts?.(id) ?? {},
     which: findProgram,
     run: (file, args, env) => runProgram(around.notes, file, args, env),
     fetchFile, hub,

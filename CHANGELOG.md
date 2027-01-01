@@ -50,6 +50,12 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 - In the settings of a project, one of its further folders can become the main one. Threads that have begun stay where they are.
 - The command palette can look in one project only, also without an open thread, and knows every model by name.
 - On a Mac the menu bar has File and View.
+- "Answer again" keeps the earlier answers, and arrows go back and forth between them.
+- Presets put instructions and sampling under one name, to choose for a thread in the + menu.
+- Attachments that are too long for the model are kept whole, and the agent searches them.
+- Findings of a review can be gone through one by one, and fixed or dismissed all at once.
+- A llama-server that Zeroth starts can guess ahead, with a smaller model or from the text so far, and other programs can use its models.
+- When getting models, you can sort them and leave out what does not fit this computer.
 
 ## 0.0.4 (2026-12-31)
 

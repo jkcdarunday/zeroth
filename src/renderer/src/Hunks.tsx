@@ -10,7 +10,7 @@ export interface LineTools { open(file: string): void; editor(file: string, line
 export interface FindingActions { fix(f: Finding): void; dismiss(f: Finding): void }
 export function FindingView({ f, actions, where }: { f: Finding; actions: FindingActions; where?: boolean }) {
   return (
-    <div className={`comment finding ${f.severity}`}>
+    <div className={`comment finding ${f.severity}`} data-finding={f.id}>
       <span><strong>{{ high: 'Serious', medium: 'Problem', low: 'Minor' }[f.severity]}</strong> {where && <code>{f.file}:{f.line} </code>}{f.text}</span>
       <span className="ops"><Button onClick={() => actions.fix(f)}>Ask to fix</Button><Button onClick={() => actions.dismiss(f)}>Dismiss</Button></span>
     </div>

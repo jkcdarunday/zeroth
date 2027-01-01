@@ -5,10 +5,10 @@ import { Circles, STUCK, stuckAt } from './circles'
 import { LOCAL_HOST } from './containerPorts'
 import { contextOf } from '../shared/context'
 import type { ContainerSpec, Containers, Inside } from './containers'
-import { readFile } from 'node:fs/promises'
+import { readFile, readdir, rm } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import path from 'node:path'
-import type { Decision, Judged, ContextUse, CoordinateSpace, AgentQuestion, ApprovalDecision, ApprovalRequest, EngineEvent, Finding, Goal, Grant, Hook, HookEvent, ImageData, McpServer, PackInfo, Message, ModelInfo, ModelRef, ModelSettings, RunStatus, Settings, TextFile, Thread, ThreadMeta, ThreadStart, ToolCall, SiteAction, SiteRule } from '../shared/types'
+import type { Answer, Preset, Decision, Judged, ContextUse, CoordinateSpace, AgentQuestion, ApprovalDecision, ApprovalRequest, EngineEvent, Finding, Goal, Grant, Hook, HookEvent, ImageData, McpServer, PackInfo, Message, ModelInfo, ModelRef, ModelSettings, RunStatus, Settings, TextFile, Thread, ThreadMeta, ThreadStart, ToolCall, SiteAction, SiteRule } from '../shared/types'
 import { type AgentRole, REVIEWER, loadRoles, roleAllows } from './agents'
 import { type HookOutput, runHooks } from './hooks'
 import { type Parcel, type RepoFacts, arrivingMode, carry, packFiles } from './move'
@@ -55,7 +55,8 @@ import { workspaceTools } from './tools/workspace'
 import { titleOf } from './title'
 
 type NewMessage = Omit<Message, 'id' | 'createdAt'>
-export type ThreadPatch = Partial<Pick<Thread, 'title' | 'model' | 'approvalMode' | 'effort' | 'pinned' | 'unread' | 'planning' | 'findings' | 'start' | 'profile' | 'grants' | 'recap' | 'follow' | 'persistent'>>
+const answerOf = ({ text, reasoning, thought, createdAt }: Message): Answer => ({ text, reasoning, thought, createdAt })
+export type ThreadPatch = Partial<Pick<Thread, 'title' | 'model' | 'approvalMode' | 'effort' | 'pinned' | 'unread' | 'planning' | 'findings' | 'start' | 'profile' | 'grants' | 'recap' | 'follow' | 'persistent' | 'preset'>>
 
 /** Keeps the time that a goal is active, whatever changes it. */
 function timed(was: Goal | undefined, goal: Goal): Goal {
@@ -112,6 +113,10 @@ export interface EngineDeps {
   /** Before and after an agent wrote a file. */
   onWrote?(threadId: string, abs: string): Promise<void>
   telemetry?: Telemetry
+  /** Puts a long text that was attached into a file, and says where. */
+  keepText?(name: string, text: string, folder: string): Promise<string>
+  /** Where those are. */
+  keptTexts?: string
   onRan?(thread: Thread, ms: number): void
   /** Notes from earlier threads, for the first message. */
   memories?(thread: Thread): string | undefined
@@ -392,6 +397,11 @@ export class Engine {
 
   /** Puts threads away that nobody needed for long, and packs the files of old ones. */
   async tidy(now = Date.now()) {
+    if (this.deps.keptTexts) {
+      // Forks share them, so they go when no thread has them any more.
+      const used = new Set([...this.threads.values()].flatMap((t) => t.messages.flatMap((m) => m.kept ?? [])))
+      for (const f of await readdir(this.deps.keptTexts).catch(() => [] as string[])) if (!used.has(f)) await rm(path.join(this.deps.keptTexts, f), { recursive: true, force: true })
+    }
     const { archiveAfter, compressHistory } = this.settings
     const quiet = (t: Thread, days: number) => now - t.updatedAt > days * 86_400_000 && !this.runs.has(t.id)
     for (const t of [...this.threads.values()]) {
@@ -488,13 +498,32 @@ export class Engine {
     const last = t.messages.at(-1)
     if (!last) throw new Error('There is nothing to do again.')
     // A finished answer is replaced; after a break the work goes on from the last result.
-    if (last.role === 'assistant' && !last.toolCalls?.length) {
+    const again = last.role === 'assistant' && !last.toolCalls?.length ? last : undefined
+    if (again) {
       const at = t.messages.length - 1
       t.messages.splice(at)
       this.patch(t, { usage: undefined, ...(at < t.compactedUpTo ? { compactedUpTo: 0, summary: undefined } : {}) })
       this.emit({ type: 'truncated', threadId: id, length: at })
     }
-    this.startRun(t, (r) => this.loop(t, r))
+    const length = t.messages.length
+    this.startRun(t, async (r) => { try { await this.loop(t, r) } finally { if (again?.text.trim()) this.keepAnswer(t, again, length) } })
+  }
+  /** Puts the earlier answers beside the new one, or the last one back when none came. */
+  private keepAnswer(t: Thread, before: Message, length: number) {
+    const now = t.messages.at(-1), all = before.answers ?? [answerOf(before)]
+    if (t.messages.length <= length) t.messages.push(before)
+    else if (now?.role === 'assistant' && now.text.trim() && !now.toolCalls?.length) Object.assign(now, { answers: [...all, answerOf(now)], answer: all.length })
+    else return
+    this.save(t)
+    this.emit({ type: 'message', threadId: t.id, message: { ...t.messages.at(-1)! } })
+  }
+  /** Goes back to another answer. Only the last one, as everything after it was written with the one that stood there. */
+  chooseAnswer(id: string, n: number) {
+    const t = this.getThread(id), m = t.messages.at(-1), a = m?.answers?.[n]
+    if (this.runs.has(id) || !m || !a) throw new Error('That answer cannot be chosen now.')
+    Object.assign(m, { reasoning: undefined, thought: undefined, ...a, answer: n })
+    this.save(t)
+    this.emit({ type: 'message', threadId: id, message: { ...m } })
   }
 
   /** Moves a thread and its changes between the project folder and a separate copy. */
@@ -809,7 +838,13 @@ export class Engine {
     const context: string[] = []
     if (opts.files?.length) {
       message.attached = opts.files.map((f) => f.name)
-      context.push(...opts.files.map((f) => `[Attached file ${JSON.stringify(f.name)}:]\n${clip(f.text, 100_000)}\n[End of file]`))
+      // A quarter of what the model can take in, at about four letters for a token.
+      const room = Math.max(8000, Math.min(100_000, await this.contextWindow(t).catch(() => 100_000)))
+      for (const f of opts.files) {
+        const kept = f.text.length > room && !f.source && !t.webOnly ? await this.deps.keepText?.(f.name, f.text, (message.kept ??= randomUUID())) : undefined
+        context.push(kept ? `[Attached file ${JSON.stringify(f.name)}. It is too long to stand here whole, with ${f.text.length} letters in ${f.text.split('\n').length} lines. All of it lies in ${kept}: look for words in it with the tool "search", and read parts of it with "read_file" and "offset". It begins like this:]\n${clip(f.text, room >> 2)}\n[End of the beginning]`
+          : `[Attached file ${JSON.stringify(f.name)}:]\n${clip(f.text, 100_000)}\n[End of file]`)
+      }
     }
     if (/[$/]\w/.test(text)) for (const { skill, args } of skillsIn(text, await this.skills(t))) context.push(`[The user chose the skill "${skill.name}". Follow its instructions:]\n\n${clip(fillArguments(await readSkill(skill), args), 40_000)}`)
     const asked = /^\/([\w-]+):([^\s]+)(?:\s+([\s\S]*))?$/.exec(text.trim()), given = asked && (await this.deps.mcp?.prompt(asked[1]!, asked[2]!, asked[3] ?? '', t.project))
@@ -1416,8 +1451,9 @@ export class Engine {
     const ref = this.modelFor(this.getThread(id))
     return sightOf(ref ? this.own(ref) : {}, usual)
   }
-  private sampling(ref: ModelRef): Pick<ChatRequest, 'sampling'> {
-    const { temperature, topP, topK, minP, repeatPenalty } = this.own(ref), sampling = { temperature, topP, topK, minP, repeatPenalty }
+  private presetOf = (t: Thread) => (t.preset ? this.settings.presets.find((p) => p.name === t.preset) : undefined)
+  private sampling(ref: ModelRef, preset?: Preset): Pick<ChatRequest, 'sampling'> {
+    const { temperature, topP, topK, minP, repeatPenalty } = { ...this.own(ref), ...(preset && Object.fromEntries(Object.entries(preset).filter(([, v]) => typeof v === 'number'))) } as ModelSettings, sampling = { temperature, topP, topK, minP, repeatPenalty }
     return Object.values(sampling).some((v) => v !== undefined) ? { sampling } : {}
   }
 
@@ -1442,7 +1478,7 @@ export class Engine {
     if (own) this.roleOf.set(t.id, own)
     else this.roleOf.delete(t.id)
     const skills = await this.skills(t)
-    const mcpServers = this.serverNames(t), wishes = [t.webOnly ? '' : this.settings.instructions.trim(), styleText({ ...this.settings, verbosity: this.settings.projects[t.project]?.verbosity ?? this.settings.verbosity }), !t.webOnly && this.settings.git.branchPrefix && `Names of new git branches start with "${this.settings.git.branchPrefix}".`].filter(Boolean).join('\n\n'), persona = this.deps.persona?.(t)
+    const mcpServers = this.serverNames(t), wishes = [t.webOnly ? '' : this.settings.instructions.trim(), t.webOnly ? '' : this.presetOf(t)?.instructions?.trim() ?? '', styleText({ ...this.settings, verbosity: this.settings.projects[t.project]?.verbosity ?? this.settings.verbosity }), !t.webOnly && this.settings.git.branchPrefix && `Names of new git branches start with "${this.settings.git.branchPrefix}".`].filter(Boolean).join('\n\n'), persona = this.deps.persona?.(t)
     const { room, light } = await this.room(t)
     // A long AGENTS.md may take a seventh of a small context.
     const limit = Math.min(this.settings.instructionLimit, light && room ? Math.floor(room / 2) : Infinity), browser = this.allTools(t).some((x) => x.name === 'browser_open')
@@ -1499,7 +1535,7 @@ export class Engine {
       const specs: ToolSpec[] = tools.map(({ name, description, parameters }) => ({ name, description, parameters }))
       const span = this.deps.telemetry?.start('model request', { model: ref.model, 'messages.count': messages.length, effort: t.effort }, run.span)
       counted = (o) => span?.end(o)
-      const stream = api.chat({ model: ref.model, system, messages, tools: specs, effort: t.effort, contextWindow, ...this.sampling(ref) }, AbortSignal.any([signal, enough.signal]))
+      const stream = api.chat({ model: ref.model, system, messages, tools: specs, effort: t.effort, contextWindow, ...this.sampling(ref, this.presetOf(t)) }, AbortSignal.any([signal, enough.signal]))
       let call: { at: number; args: string; told?: boolean } | undefined
       let first = 0, checked = 0, read: number | undefined, doing: string | undefined
       for await (const e of stream) {
@@ -1587,7 +1623,7 @@ export class Engine {
       threadId: t.id,
       webOnly: t.webOnly,
       workspace: t.workspace,
-      folders: this.folders(t),
+      folders: [...this.folders(t), ...(this.deps.keptTexts ? t.messages.flatMap((m) => (m.kept ? [path.join(this.deps.keptTexts!, m.kept)] : [])) : [])],
       mode: this.modeOf(t),
       access: (abs) => (t.webOnly && !ownFile(t.workspace, abs) ? 'none' : undefined) ?? accessOf(this.fileRules(t), t.workspace, abs) ?? (this.grants(t).some((g) => g.kind === 'folder' && !g.write && (abs === g.value || abs.startsWith(g.value + path.sep))) ? 'read' : undefined),
       inside: this.modeOf(t) !== 'read-only' && !!this.containerOf(t),

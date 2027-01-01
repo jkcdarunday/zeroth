@@ -82,7 +82,15 @@ export function Review({ git, onOpenThread, thread, running, comments, onComment
   const dismiss = (f: Finding) => void api.updateThread(thread.id, { findings: findings.filter((x) => x.id !== f.id) }).catch(onError)
   const actions: FindingActions = {
     dismiss,
-    fix: (f) => { onComments([...comments, { id: f.id, file: f.file, line: f.line, code: '', text: f.text }]); dismiss(f) },
+    fix: (f) => { onComments([...comments, asComment(f)]); dismiss(f) },
+  }
+  const [step, setStep] = useState(-1)
+  /** Goes through them one by one, the most serious first, and unfolds the file if need be. */
+  const toFinding = (by: number) => {
+    const ordered = findings.toSorted((a, b) => RANK[a.severity] - RANK[b.severity]), n = (Math.max(step, by < 0 ? 0 : -1) + by + ordered.length) % ordered.length, f = ordered[n]!, at = () => body.current?.querySelector<HTMLElement>(`[data-finding="${CSS.escape(f.id)}"]`)
+    setStep(n)
+    if (!at()) body.current?.querySelector<HTMLButtonElement>(`[data-file="${CSS.escape(full(f.file))}"] .name[aria-expanded=false]`)?.click()
+    requestAnimationFrame(() => { body.current?.querySelectorAll('.finding.now').forEach((x) => x.classList.remove('now')); at()?.classList.add('now'); at()?.scrollIntoView({ block: 'center' }) })
   }
   /** Looks through what is on the screen, so it finds only what is unfolded. */
   const find = (step: number, words = query ?? '') => {
@@ -152,6 +160,9 @@ export function Review({ git, onOpenThread, thread, running, comments, onComment
       {listed && paths.length > 1 && <nav className="diff-files" aria-label="Changed files">{paths.map(({ f, at }) => { const cut = f.path.lastIndexOf('/') + 1; return (
         <button key={at} title={at} onClick={() => body.current?.querySelector(`[data-file="${CSS.escape(at)}"]`)?.scrollIntoView({ block: 'start' })}><span translate="no">{f.path.slice(cut)}<small>{f.path.slice(0, cut - 1)}</small></span><span className="counts">{f.status === 'added' ? 'new' : f.status === 'deleted' ? 'gone' : <><i className="plus">+{f.adds}</i> <i className="minus">-{f.dels}</i></>}</span></button>) })}</nav>}
       <div className={`changes ${wrap ? '' : 'long'}`} ref={body}>
+        {findings.length > 1 && <div className="find findings-bar"><strong>{findings.length} findings</strong><small>{step >= 0 && `${Math.min(step, findings.length - 1) + 1} of ${findings.length}`}</small>
+          <button type="button" className="icon" aria-label="Previous finding" title="Previous" onClick={() => toFinding(-1)}><ArrowUp /></button><button type="button" className="icon" aria-label="Next finding" title="Next" onClick={() => toFinding(1)}><ArrowDown /></button>
+          <span className="grow" /><Button onClick={() => { onComments([...comments, ...findings.map(asComment)]); void api.updateThread(thread.id, { findings: [] }).catch(onError) }}>Ask to fix all</Button><Button onClick={() => void api.updateThread(thread.id, { findings: [] }).catch(onError)}>Dismiss all</Button></div>}
         {elsewhere.map((f) => <FindingView key={f.id} f={f} actions={actions} where />)}
         {!changes ? null : !repo ? <><p className="hint">{own.length ? 'This folder is not a git repository. These are the edits made in this thread, in their order.' : 'This folder is not a git repository, so there is nothing to compare against.'} <Button disabled={!!busy || running} onClick={() => act({ type: 'init' }, 'init')}>Make it one</Button></p>{own.map(([f, parts]) => <section className="file" key={f}><header><Button className="name" onClick={() => onFile(f)}>{f}</Button></header>{parts.map((p, i) => <pre className="own" key={i}><Diff text={p} lang={langOf(f)} /></pre>)}</section>)}</>
           : folder === ALL ? (groups.length ? groups.map((g) => <div key={g.folder} className="folder-group"><h3 translate="no">{folderName(g.folder || thread.project)}</h3>{g.files.map((f) => { const at = g.folder || undefined, whole = at ? `${at}/${f.path}` : f.path; return (
@@ -212,6 +223,7 @@ function BranchControl({ prefix, thread, branch, branches, busy, act }: { prefix
   )
 }
 
+const RANK = { high: 0, medium: 1, low: 2 }, asComment = (f: Finding): ReviewComment => ({ id: f.id, file: f.file, line: f.line, code: '', text: f.text })
 const FileView = memo(({ threadId, folder, full, folded, fixed, split, file, tools, scope, busy, comments, onComments, act, findings, actions }: {
   threadId: string; /** A further one of the project that it is in. */ folder?: string; full: string; folded?: boolean; fixed: boolean; split: boolean; findings: Finding[]; actions: FindingActions; tools: LineTools
   file: FileDiff; scope: ReviewScope; busy: boolean; comments: ReviewComment[]; onComments(c: ReviewComment[]): void; act(a: GitAction, l: string): Promise<void>

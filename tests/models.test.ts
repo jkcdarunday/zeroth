@@ -95,12 +95,12 @@ it.skipIf(process.platform === 'win32')('ends programs of its own, and what a cr
 
 /** LLAMA_SERVER is a llama-server, LLAMA_MODELS a folder with two small models. */
 it.skipIf(!process.env.LLAMA_SERVER)('starts llama-server, switches models, sizes them, and ends it', async () => {
-  const folder = path.join(dir, 'mine'), contexts: Record<string, number> = {}; mkdirSync(folder)
+  const folder = path.join(dir, 'mine'), contexts: Record<string, number> = {}, drafts: Record<string, string> = {}; mkdirSync(folder)
   const files = readdirSync(process.env.LLAMA_MODELS!).filter((f) => f.endsWith('.gguf')).slice(0, 1); expect(files).toHaveLength(1)
   for (const n of ['One', 'Two']) copyFileSync(path.join(process.env.LLAMA_MODELS!, files[0]!), path.join(folder, `${n}.gguf`))
-  const registry = new ProviderRegistry({ models: path.join(dir, 'models'), notes: path.join(dir, 'notes'), contexts: () => contexts })
+  const registry = new ProviderRegistry({ models: path.join(dir, 'models'), notes: path.join(dir, 'notes'), contexts: () => contexts, drafts: () => drafts })
   for (const e of builtinExtensions) registry.register(e)
-  const p = registry.get({ id: 'x', name: 'x', kind: 'llama-server', options: { run: 'start', program: process.env.LLAMA_SERVER, folder, context: 4096 } }, 60_000), m = p.manage!
+  const p = registry.get({ id: 'x', name: 'x', kind: 'llama-server', options: { run: 'start', key: 'for-others', program: process.env.LLAMA_SERVER, folder, context: 4096 } }, 60_000), m = p.manage!
   expect((await p.listModels()).map((x) => [x.id, x.contextWindow])).toEqual([['One', 4096], ['Two', 4096]])
   const say = async (model: string) => { const all = []; for await (const e of p.chat({ model, system: 'Be terse.', messages: [{ id: 'u', role: 'user', text: 'Say hello. /no_think', createdAt: 0 }], effort: 'default', contextWindow: 4096, maxOutputTokens: 30 }, AbortSignal.timeout(60_000))) all.push(e); return all }
   const said = await say('One')
@@ -109,7 +109,12 @@ it.skipIf(!process.env.LLAMA_SERVER)('starts llama-server, switches models, size
   expect(await states()).toEqual(['loaded', 'stored']); expect((await m.list())[0]!.memory).toBeGreaterThan(3e8)
   await say('Two'); expect(await states()).toEqual(['stored', 'loaded'])
   contexts.Two = 8192; expect((await p.listModels()).map((x) => x.contextWindow)).toEqual([4096, 8192]); expect(await states()).toEqual(['stored', 'stored'])
-  await m.load!('Two', {}); await m.unload!('Two'); expect(await states()).toEqual(['stored', 'stored'])
+  // With itself as the one that guesses, every guess is right.
+  drafts.Two = 'One'; await p.listModels(); expect((await say('Two')).some((e) => e.type === 'text')).toBe(true); expect(m.log!()).toMatch(/draft/i)
+  drafts.Two = 'text'; await p.listModels(); expect((await say('Two')).some((e) => e.type === 'text')).toBe(true)
+  const open = await m.access!(); expect(open.key).toBe('for-others')
+  expect((await fetch(`${open.url}/models`, { headers: { authorization: `Bearer ${open.key}` } })).status).toBe(200)
+  await m.unload!('Two'); await m.load!('Two', {}); await m.unload!('Two'); expect(await states()).toEqual(['stored', 'stored'])
   await m.remove!('Two'); expect((await m.list()).map((x) => x.id)).toEqual(['One']); expect(readdirSync(folder)).toEqual(['One.gguf'])
   expect(m.log!()).toContain('One')
   await registry.retain([]); expect(readdirSync(path.join(dir, 'notes'))).toEqual([])

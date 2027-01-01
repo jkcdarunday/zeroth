@@ -1,6 +1,6 @@
 import { contextOf } from '../../shared/context'
 import { ContextView } from './ContextView'
-import { ArrowUp, ArrowDown, AtSign, Bot, Code, Film, CornerDownRight, FileText, FolderOpen, Gauge, Lightbulb, LoaderCircle, Mic, Paperclip, PenLine, Pencil, Plus, Repeat, Slash, Square, Target, Terminal, X } from 'lucide-react'
+import { ArrowUp, ArrowDown, AtSign, Bot, Code, Film, CornerDownRight, FileText, FolderOpen, Gauge, Lightbulb, LoaderCircle, Mic, Paperclip, PenLine, Pencil, Plus, Repeat, SlidersHorizontal, Slash, Square, Target, Terminal, X } from 'lucide-react'
 import { draftOf, keepDraft } from './drafts'
 import { contextFile } from './editorContext'
 import { Fragment, type RefObject, useContext, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
@@ -354,6 +354,7 @@ export function Composer({ thread, editor, run, models, voice, talk, comments, h
             { label: 'Plan first', note: 'Nothing changes until you agree', icon: <Lightbulb />, on: !!thread.planning, run: () => void update({ planning: !thread.planning }) },
             { label: 'Set a goal', note: 'Works until it is met', icon: <Target />, run: () => { setText(`/goal ${text.trim()}`); input.current?.focus() } },
             { label: 'Work as an agent', note: thread.role ? `Now: ${thread.role}` : 'With the instructions and limits of an agent file', icon: <Bot />, off: run.status !== 'idle', run: () => void api.listRoles(thread.id).then(setAgents, onError) },
+            !thread.webOnly && { label: 'Preset', note: thread.preset ? `Now: ${thread.preset}` : 'Instructions and sampling under one name', icon: <SlidersHorizontal />, items: [{ label: 'None', on: !thread.preset, run: () => void update({ preset: undefined }) }, ...limits.presets.map((p) => ({ label: p.name, own: true, on: p.name === thread.preset, run: () => void update({ preset: p.name }) })), ...(around ? ['-' as const, { label: 'Change them', run: () => around.onSetUp('configuration') }] : [])] },
             !!onKeep && { label: 'Keep going', note: 'This thread goes on by itself until nothing is left to do', icon: <Repeat />, on: !!keep, run: () => onKeep(!keep) },
           ]} />
           <input ref={picker} type="file" multiple hidden onChange={(e) => { const chosen = [...e.target.files!]; e.target.value = ''; addFiles(chosen).catch(onError) }} />

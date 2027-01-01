@@ -11,7 +11,7 @@ export interface LlamaInfo {
 export interface ModelServer {
   id: string; name: string; kind: string; models: StoredModel[]; error?: string; /** Where new models come from. */ source?: string
   /** The computer it runs on, when that is another one: its memory and disk are unknown here. */ elsewhere?: string
-  can: { load: boolean; unload: boolean; remove: boolean; find: boolean; log: boolean }
+  can: { load: boolean; unload: boolean; remove: boolean; find: boolean; log: boolean; access?: boolean }
   /** A llama-server started by Zeroth, so it needs llama.cpp. */ own: boolean
 }
 export interface MemoryInfo { graphics: { name: string; total: number; free?: number }[]; /** Graphics and programs share it. */ shared: boolean; ram: { total: number; free: number }; disk: { total: number; free: number } }

@@ -20,13 +20,20 @@ export class OwnServer {
   private written = ''
   private shut = false
   private last?: Program
+  /** Where the models lie, as the server said last. */
+  private files = new Map<string, string>()
   readonly folder: string
   constructor(private options: Options, private host: ProviderHost) { this.folder = String(options.folder ?? '').trim() || host.models }
 
   private settings() {
     const usual = Number(this.options.context) || 32_768, slots = Math.max(1, Number(this.options.parallel) || 1)
     const own = Object.entries(this.host.contexts()).filter(([id, n]) => n > 0 && !/[\]\n]/.test(id))
-    return ['version = 1', '[*]', `c = ${usual * slots}`, ...own.flatMap(([id, n]) => [`[${id}]`, `c = ${n * slots}`]), ''].join('\n')
+    const sections = new Map(own.map(([id, n]) => [id, [`c = ${n * slots}`]]))
+    for (const [id, draft] of Object.entries(this.host.drafts?.() ?? {})) {
+      const file = this.files.get(draft), lines = draft === 'text' ? ['spec-type = ngram-mod'] : file && draft !== id && !/\n/.test(file) ? ['spec-type = draft-simple', `spec-draft-model = ${file}`] : []
+      if (lines.length && !/[\]\n]/.test(id)) sections.set(id, [...(sections.get(id) ?? []), ...lines])
+    }
+    return ['version = 1', '[*]', `c = ${usual * slots}`, ...[...sections].flatMap(([id, lines]) => [`[${id}]`, ...lines]), ''].join('\n')
   }
   private get file() { return path.join(this.host.models, 'settings.ini') }
 
@@ -43,7 +50,7 @@ export class OwnServer {
       if (!program || (path.isAbsolute(program) && !existsSync(program))) throw Object.assign(new Error(program ? `${program} does not exist.` : 'llama.cpp is not installed. Fetch it on the page Models, or name the program in the settings of this server.'), { code: 'NO_PROGRAM' })
       await mkdir(this.folder, { recursive: true }); await mkdir(this.host.models, { recursive: true })
       await writeFile(this.file, (this.written = this.settings()))
-      const port = await freePort(), key = randomBytes(24).toString('hex'), idle = Math.round(Number(this.options.idle ?? 15) * 60)
+      const port = Number(this.options.port) || await freePort(), key = String(this.options.key ?? '').trim() || randomBytes(24).toString('hex'), idle = Math.round(Number(this.options.idle ?? 15) * 60)
       const run = this.host.run(program, [
         '--host', '127.0.0.1', '--port', String(port), '--models-dir', this.folder, '--models-preset', this.file, '--models-max', '1',
         '--parallel', String(Math.max(1, Number(this.options.parallel) || 1)), ...(idle > 0 ? ['--sleep-idle-seconds', String(idle)] : []), ...words(String(this.options.args ?? '')),
@@ -83,10 +90,13 @@ export class OwnServer {
   }
 
   async models(signal?: AbortSignal): Promise<RouterModel[]> {
-    const { base, headers } = await this.ready(), wanted = this.settings(), changed = wanted !== this.written
+    const { base, headers } = await this.ready()
     // A setting keeps the name of a model in the list even when its file is gone.
     const get = async (query = '') => (await this.host.getJson<{ data: RouterModel[] }>(`${base}/models${query}`, { headers, signal })).data.filter((m) => m.can_remove || m.status?.args?.some((a) => a.startsWith('--hf-')) || existsSync(fileOf(m) ?? ''))
-    if (!changed) return get()
+    const now = await get()
+    for (const m of now) { const f = fileOf(m); if (f) this.files.set(m.id, f) }
+    const wanted = this.settings()
+    if (wanted === this.written) return now
     await writeFile(this.file, (this.written = wanted))
     // It lets go of models whose settings changed.
     return get('?reload=1')
@@ -173,6 +183,7 @@ export class OwnServer {
       await rename(temp, place)
       await this.reload()
     },
+    access: async () => { const { base, headers } = await this.ready(); return { url: `${base}/v1`, key: headers.authorization!.slice(7) } },
     log: () => this.last?.log() ?? '',
   }
 

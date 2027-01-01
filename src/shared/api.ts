@@ -34,7 +34,7 @@ export interface Api {
   projectInfo(project: string): Promise<RepoInfo | undefined>
   /** An empty project makes a chat without one. */
   createThread(project: string, opts?: NewThreadOptions): Promise<Thread>
-  updateThread(id: string, patch: Partial<Pick<Thread, 'memories' | 'title' | 'model' | 'approvalMode' | 'effort' | 'pinned' | 'unread' | 'planning' | 'findings' | 'start' | 'profile' | 'grants' | 'recap' | 'follow' | 'persistent'>>): Promise<void>
+  updateThread(id: string, patch: Partial<Pick<Thread, 'memories' | 'title' | 'model' | 'approvalMode' | 'effort' | 'pinned' | 'unread' | 'planning' | 'findings' | 'start' | 'profile' | 'grants' | 'recap' | 'follow' | 'persistent' | 'preset'>>): Promise<void>
   /** Goes on with a thread in another project. */
   moveTo(id: string, project: string): Promise<void>
   /** A conversation beside a thread, which knows it so far and does not interrupt it. */
@@ -56,6 +56,8 @@ export interface Api {
   /** Takes back a message and what followed, with `files` also the changes since. Returns its text. */
   rewind(id: string, messageId: string, files?: boolean): Promise<string>
   /** Has the model answer again, or go on after a break. */
+  /** Goes back to another of the answers to the same message. */
+  chooseAnswer(id: string, n: number): Promise<void>
   retry(id: string): Promise<void>
   /** Takes a waiting message out and returns it. */
   unqueue(id: string, messageId: string): Promise<QueuedMessage | undefined>
@@ -277,6 +279,8 @@ export interface Api {
   modelSizes(providerId: string, family: string): Promise<OfferedModel[]>
   getModel(providerId: string, model: string, name: string): Promise<void>
   stopDownload(key: string): Promise<void>
+  /** Address and key of a server that Zeroth started, for other programs. */
+  serverAccess(providerId: string): Promise<{ url: string; key: string }>
   serverLog(providerId: string): Promise<string>
   changeLlama(what: LlamaVariant | 'back' | 'remove'): Promise<void>
   newestLlama(): Promise<string>

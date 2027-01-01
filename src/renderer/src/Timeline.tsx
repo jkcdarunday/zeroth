@@ -1,7 +1,7 @@
 import DOMPurify from 'dompurify'
 import { Marked } from 'marked'
 import { math } from './math'
-import { ArrowDown, Check, ChevronRight, CircleAlert, Copy, Ellipsis, FileText, GitFork, Globe, LoaderCircle, RotateCcw, Undo2 } from 'lucide-react'
+import { ArrowDown, Check, ChevronLeft, ChevronRight, CircleAlert, Copy, Ellipsis, FileText, GitFork, Globe, LoaderCircle, RotateCcw, Undo2 } from 'lucide-react'
 import { Fragment, type ReactNode, memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Ticking } from './time'
 import { cover } from '../../shared/secrets'
@@ -88,6 +88,9 @@ export function Timeline({ thread, run, error, subagents, actions, onError, onOp
                 {m.text.trim() && !m.toolCalls?.length && run.status === 'idle' && (
                   <div className="msg-actions">
                     <button className="icon" aria-label="Copy" title="Copy" onClick={() => navigator.clipboard.writeText(m.text).catch(onError)}><Copy /></button>
+                    {i === thread.messages.length - 1 && !!m.answers && <span className="answers" role="group" aria-label="Answers">
+                      <button className="icon" aria-label="Earlier answer" title="Earlier answer" disabled={!m.answer} onClick={() => api.chooseAnswer(thread.id, m.answer! - 1).catch(onError)}><ChevronLeft /></button>{m.answer! + 1} of {m.answers.length}
+                      <button className="icon" aria-label="Later answer" title="Later answer" disabled={m.answer! + 1 >= m.answers.length} onClick={() => api.chooseAnswer(thread.id, m.answer! + 1).catch(onError)}><ChevronRight /></button></span>}
                     {i === thread.messages.length - 1 && <button className="icon" aria-label="Answer again" title="Answer again" onClick={() => api.retry(thread.id).catch(onError)}><RotateCcw /></button>}
                     <MenuButton icon={<Ellipsis />} className="icon" label="More for this answer" title="More" items={() => [
                       { label: 'Fork from here', note: 'Goes on in a new thread', icon: <GitFork />, run: () => void api.fork(thread.id, m.id).then((t) => onOpenThread(t.id)).catch(onError) },

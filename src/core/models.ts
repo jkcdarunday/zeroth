@@ -56,7 +56,7 @@ export class Models {
       try {
         const m = this.d.registry.get(p, this.d.settings().requestTimeoutSec * 1000).manage
         if (!m) return undefined
-        const can = { load: !!m.load, unload: !!m.unload, remove: !!m.remove, find: !!m.find && !!m.download, log: !!m.log }
+        const can = { load: !!m.load, unload: !!m.unload, remove: !!m.remove, find: !!m.find && !!m.download, log: !!m.log, access: !!m.access }
         try { return { ...of, source: m.source, can, models: (await m.list(AbortSignal.timeout(30_000))).toSorted((a, b) => Number(b.state !== 'stored') - Number(a.state !== 'stored') || (a.name ?? a.id).localeCompare(b.name ?? b.id)) } } catch (e) { return { ...of, source: m.source, can, models: [], error: (e as Error).message } }
       } catch (e) { return { ...of, can: { load: false, unload: false, remove: false, find: false, log: false }, models: [], error: (e as Error).message } }
     })
@@ -87,6 +87,7 @@ export class Models {
   }
   find = (id: string, words: string) => this.needs(id, 'find')(words.trim().slice(0, 100))
   sizes = (id: string, family: string) => this.needs(id, 'sizes')(family)
+  access = (id: string) => { const m = this.manager(id); if (!m.access) throw new Error('This server is not started by Zeroth.'); return m.access() }
   log = (id: string) => this.manager(id).log?.() ?? ''
 
   /** Some servers keep the list of their models in their options. */

@@ -127,6 +127,7 @@ export async function createHost(data: string, ui: HostUi): Promise<Host> {
   const registry = new ProviderRegistry({
     models: modelFolder, notes,
     contexts: (id) => Object.fromEntries(Object.entries(engine.settings.modelSettings).flatMap(([k, v]) => (k.startsWith(`${id}/`) && v.contextWindow ? [[k.slice(id.length + 1), v.contextWindow]] : []))),
+    drafts: (id) => Object.fromEntries(Object.entries(engine.settings.modelSettings).flatMap(([k, v]) => (k.startsWith(`${id}/`) && v.draft ? [[k.slice(id.length + 1), v.draft]] : []))),
   })
   for (const ext of ui.extensions ?? builtinExtensions) registry.register(ext)
   const extensionsDir = path.join(data, 'extensions')
@@ -152,6 +153,7 @@ export async function createHost(data: string, ui: HostUi): Promise<Host> {
   hideFromSandbox([data])
   const code = new LanguageServers(() => engine.settings.codeServers)
   const versions = new Versions(path.join(data, 'versions'))
+  const keptTexts = path.join(data, 'attached')
   const nets = new Nets(path.join(data, 'net')), telemetry = new Telemetry()
   /** Settings that something outside the engine depends on. */
   const applySettings = async (s: Settings) => {
@@ -206,7 +208,12 @@ export async function createHost(data: string, ui: HostUi): Promise<Host> {
     onSettings: settingsChanged,
     memories: (t) => memories.context(t),
     onUsage: (read, written) => stats.used(read, written),
-    nets, telemetry,
+    nets, telemetry, keptTexts,
+    keepText: async (name, text, folder) => {
+      const named = path.join(keptTexts, folder, path.basename(name).replace(/[^\w. -]+/g, '_').replace(/^\.+/, '') || 'text'), file = existsSync(named) ? path.join(path.dirname(named), `${randomUUID().slice(0, 4)}-${path.basename(named)}`) : named
+      await mkdir(path.dirname(file), { recursive: true }); await writeFile(file, text)
+      return file
+    },
     onWrote: (threadId, abs) => versions.keep(threadId, abs).catch((e: Error) => console.error('versions', e.message)),
     onRan: (t, ms) => stats.ran(t.title, ms),
   })
@@ -276,6 +283,7 @@ export async function createHost(data: string, ui: HostUi): Promise<Host> {
   const models = new Models({ registry, settings: () => engine.settings, save: async (s) => { await api.saveSettings(s); emit({ type: 'settings', settings: engine.settings }) }, emit, folder: data, context: (providerId, model) => engine.contextWindow({ model: { providerId, model } }).catch(() => undefined) })
   let changing = false
   const api: CoreApi = {
+    chooseAnswer: async (id, n) => engine.chooseAnswer(id, n),
     getState: async () => ({ settings: engine.settings, threads: engine.listThreads(), extensions: registry.list(), extensionsDir, shipped: await shippedExtensions(ui.shipped), dataDir: data, sandbox: await sandboxAvailable(), approvals: engine.pendingApprovals(), hosts: [], editors: [], unknown: store.unknown, problem: store.problem, managed: Object.keys(managed) }),
     getThread: async (id) => {
       // A copy that cannot come back must not keep the user from reading the conversation.
@@ -449,6 +457,7 @@ export async function createHost(data: string, ui: HostUi): Promise<Host> {
     modelSizes: (id, family) => models.sizes(id, family),
     getModel: async (id, model, name) => models.get(id, model, name),
     stopDownload: async (key) => models.stop(key),
+    serverAccess: async (id) => models.access(id),
     serverLog: async (id) => models.log(id),
     changeLlama: (what) => models.llama(what),
     newestLlama,

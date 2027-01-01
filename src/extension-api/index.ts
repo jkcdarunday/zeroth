@@ -83,6 +83,8 @@ export interface ModelManager {
   sizes?(family: string, signal?: AbortSignal): Promise<OfferedModel[]>
   /** May answer with options of the server that change with it. */
   download?(id: string, step: Step, signal: AbortSignal): Promise<void | Partial<Options>>
+  /** How other programs reach a server that Zeroth started; starts it if need be. */
+  access?(): Promise<{ url: string; key: string }>
   /** What a program that Zeroth started has said lately. */
   log?(): string
 }
@@ -123,6 +125,8 @@ export interface ProviderHost {
   models: string
   /** What the user set as context, by model. */
   contexts(): Record<string, number>
+  /** What the user chose for guessing ahead, by model: another model of the same server, or 'text' for what was said before. */
+  drafts?(): Record<string, string>
   /** Finds a program on the path, or among those that Zeroth fetched. */
   which(program: string): string | undefined
   /** Starts a program that ends together with Zeroth, also after a crash. */

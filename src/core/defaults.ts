@@ -20,7 +20,7 @@ export const DEFAULTS: Settings = {
   instructions: '', instructionNames: ['CLAUDE.md', 'GEMINI.md'], instructionLimit: 32_000, compactAt: 80, compactPrompt: '',
   mcpServers: [],
   mcpAllowed: [],
-  hooks: [], codeServers: { on: true, off: [] },
+  hooks: [], presets: [], codeServers: { on: true, off: [] },
   projects: {},
   tasks: [],
   trusted: {},

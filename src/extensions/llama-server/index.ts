@@ -16,6 +16,8 @@ const extension: ProviderExtension = {
     { key: 'context', label: 'Context', type: 'number', default: 32768, note: 'Tokens, for models without a setting of their own', when: { key: 'run', is: 'start' } },
     { key: 'idle', label: 'Free the memory after', type: 'number', default: 15, note: 'Minutes without a request; 0 is never', when: { key: 'run', is: 'start' } },
     { key: 'args', label: 'More options', type: 'text', placeholder: '--gpu-layers 99 --flash-attn on', note: 'As for llama-server on the command line', when: { key: 'run', is: 'start' } },
+    { key: 'port', label: 'Port', type: 'number', placeholder: 'Another one each time', note: 'For other programs that use this server too', when: { key: 'run', is: 'start' } },
+    { key: 'key', label: 'Key for other programs', type: 'secret', placeholder: 'Another one each time', when: { key: 'run', is: 'start' } },
     { key: 'parallel', label: 'Requests at once', type: 'number', default: 1 },
   ],
   create(options, host) {

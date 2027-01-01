@@ -95,3 +95,5 @@ html[data-motion=on] *, html[data-motion=on] *::before, html[data-motion=on] *::
 .server-log { max-height: 60vh; overflow: auto; font-size: .85em; white-space: pre-wrap; overflow-wrap: anywhere; }
 .models-page > .hint, .models-page > .warning { margin: 0; padding: 0; } .family > button.more-sizes { width: auto; margin: -6px 0 10px; color: var(--dim); font-size: .92em; }
 .sent-code { font: .92em/1.5 var(--mono); background: var(--raised); border-radius: 4px; padding: 1px 3px; } .sent-mark { color: var(--accent); } .sent-strong { font-weight: 600; } .sent-quote { color: var(--dim); }
+.find-order { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 0; } .find-order label { display: flex; align-items: center; gap: 7px; }
+.finding.now { outline: 2px solid var(--accent); } .findings-bar { position: sticky; top: 0; z-index: 2; }

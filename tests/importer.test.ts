@@ -24,7 +24,7 @@ it('keeps what was said and leaves out the rest', () => {
   expect(conversation(lines({ role: 'user', message: { content: [{ type: 'text', text: '<timestamp>x</timestamp><user_query>\nwhy\n</user_query>' }] } })).messages[0]!.text).toBe('why')
 })
 it('takes hooks over switched off, under our names', () => {
-  expect(otherHooks({ hooks: { PreToolUse: [{ matcher: 'Bash|Edit', hooks: [{ type: 'command', command: 'check' }] }], Unknown: [{ hooks: [{ command: 'x' }] }] } })).toEqual([{ event: 'before_tool', foreign: 'PreToolUse', command: 'check', enabled: false, tools: 'Bash|Edit' }])
+  expect(otherHooks({ hooks: { PreToolUse: [{ matcher: 'Bash|Edit', hooks: [{ type: 'command', command: 'check' }] }], Unknown: [{ hooks: [{ command: 'x' }] }] } })).toEqual([{ event: 'before_tool', foreign: 'PreToolUse', command: 'check', enabled: false, tools: 'Bash|Edit', timeout: 600 }])
 })
 it('finds and copies what the user chose', async () => {
   const home = mkdtempSync(path.join(tmpdir(), 'hk-home-')), data = mkdtempSync(path.join(tmpdir(), 'hk-data-')), project = path.join(home, 'work')
