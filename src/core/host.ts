@@ -48,7 +48,7 @@ import { Languages } from './languages'
 import { Memories, redact } from './memories'
 import { Recaps } from './recaps'
 import { installExtension, renewExtensions, shippedExtensions } from './providers/install'
-import { findServers, serverAt } from './findServers'
+import { findServers, serverAt, serversOn } from './findServers'
 import { newestLlama } from './llamaCpp'
 import { Models } from './models'
 import { endLeftovers, widenPath } from './providers/program'
@@ -69,13 +69,13 @@ import { locate } from './tools/paths'
 import { hideFromSandbox, sandboxAvailable, setSandboxEnv, setWindowsSandbox } from './tools/sandbox'
 import { type Tool, clip } from './tools/types'
 import { catalogue, forgetCatalogue, installFrom, look } from './catalogue'
-import { installSkills, newSkill, readSkill } from './skills'
+import { installSkills, newSkill, readSkill, saveRecipe } from './skills'
 import { Worktrees } from './worktrees'
 import { DEFAULTS } from './defaults'
 import { titleOf } from './title'
 
 /** What needs a window or a desktop. Without one, on another machine for example, these stay away. */
-export const DESKTOP_METHODS = ['ownUse', 'trace', 'androidState', 'androidOffer', 'androidSystems', 'androidTurn', 'androidTerminal', 'androidSetUp', 'androidCancel', 'androidStart', 'androidStop', 'androidRemove', 'androidWatch', 'androidDo', 'androidHear', 'androidInstall', 'androidArm', 'androidPut', 'androidShot', 'hush', 'showData', 'windowDo', 'diagnostics', 'savePdf', 'browserTeach', 'browserOver', 'licences', 'checkUpdate', 'updatedBy', 'getUpdate', 'installed', 'restart', 'computerProblem', 'pickFolder', 'remoteInfo', 'pairDevice', 'removeDevice', 'sshAliases', 'connectHost', 'disconnectHost', 'openExternally', 'openFolder', 'projectLoss', 'trashProject', 'showPage', 'takeLink', 'exportThread', 'showInEditor', 'chromeTabs', 'chromeAttach', 'browserShot', 'recordings', 'recordingFrame', 'saveAs', 'browserText', 'browserPlace', 'browserNavigate', 'browserTabs', 'browserPick', 'popOut', 'computerHistory', 'forgetHistory', 'pauseHistory', 'chromeCookies', 'takeCookies', 'quickChat', 'appshot', 'showMain', 'tinyWindow', 'browserPage', 'browserTouch', 'channelState', 'connectChannel', 'testChannel', 'placesFor', 'forwardPort', 'closePort', 'answerSsh', 'sshQuestions', 'historyPicture', 'sumUpDay', 'desktopTake', 'browserInfo', 'browserBookmarks', 'changeBookmarks', 'browserContacts', 'saveContacts', 'browserExtensions', 'pickExtension', 'passwordTools', 'unlockPasswords', 'browserCheck', 'browserStyle', 'browserHistory', 'browserForget', 'browserCookies', 'browserClearSite', 'browserClear', 'browserDownloads', 'showDownload', 'savedLogins', 'showPassword', 'changeLogins', 'importLogins'] as const satisfies (keyof Api)[]
+export const DESKTOP_METHODS = ['ownUse', 'trace', 'popOutPane', 'takeSelected', 'androidState', 'androidOffer', 'androidSystems', 'androidTurn', 'androidTerminal', 'androidSetUp', 'androidCancel', 'androidStart', 'androidStop', 'androidRemove', 'androidWatch', 'androidDo', 'androidHear', 'androidInstall', 'androidArm', 'androidPut', 'androidShot', 'hush', 'showData', 'windowDo', 'diagnostics', 'savePdf', 'browserTeach', 'browserOver', 'licences', 'checkUpdate', 'updatedBy', 'getUpdate', 'installed', 'restart', 'computerProblem', 'pickFolder', 'remoteInfo', 'pairDevice', 'removeDevice', 'sshAliases', 'connectHost', 'disconnectHost', 'openExternally', 'openFolder', 'projectLoss', 'trashProject', 'showPage', 'takeLink', 'exportThread', 'showInEditor', 'chromeTabs', 'chromeAttach', 'browserShot', 'recordings', 'recordingFrame', 'saveAs', 'browserText', 'browserPlace', 'browserNavigate', 'browserTabs', 'browserPick', 'popOut', 'computerHistory', 'forgetHistory', 'pauseHistory', 'chromeCookies', 'takeCookies', 'quickChat', 'appshot', 'showMain', 'tinyWindow', 'browserPage', 'browserTouch', 'channelState', 'connectChannel', 'testChannel', 'placesFor', 'forwardPort', 'closePort', 'answerSsh', 'sshQuestions', 'historyPicture', 'sumUpDay', 'desktopTake', 'browserInfo', 'browserBookmarks', 'changeBookmarks', 'browserContacts', 'saveContacts', 'browserExtensions', 'pickExtension', 'passwordTools', 'unlockPasswords', 'browserCheck', 'browserStyle', 'browserHistory', 'browserForget', 'browserCookies', 'browserClearSite', 'browserClear', 'browserDownloads', 'showDownload', 'savedLogins', 'showPassword', 'changeLogins', 'importLogins'] as const satisfies (keyof Api)[]
 export type CoreApi = Omit<Api, (typeof DESKTOP_METHODS)[number]>
 
 const ownRules = (text: string) => (text.trim() ? `\n\nWhat the user wants of these messages:\n${clip(text.trim(), 4000)}` : '')
@@ -359,6 +359,9 @@ export async function createHost(data: string, ui: HostUi): Promise<Host> {
     skillSource: async (name, id) => readFile(path.join(await ownSkill(name, id), 'SKILL.md'), 'utf8'),
     saveSkill: async (name, text, id) => { if (!name) return newSkill(skillDir, text); await writeFile(path.join(await ownSkill(name, id), 'SKILL.md'), text); return name },
     removeSkill: async (name) => { const dir = await ownSkill(name); if (path.dirname(dir) !== skillDir) throw new Error(`Only skills in ${skillDir} are removed here. This one is in ${dir}.`); await rm(dir, { recursive: true, force: true }) },
+    recipe: async (name) => { const s = (await engine.allSkills(data)).find((x) => x.name === name); if (!s?.file) throw new Error('That recipe is gone.'); return readFile(s.file, 'utf8') },
+    saveRecipe: (name, text) => saveRecipe(path.join(path.dirname(skillDir), 'workflows'), name, text),
+    removeRecipe: async (name) => { const at = path.join(path.dirname(skillDir), 'workflows', `${path.basename(name)}.md`); if (!existsSync(at)) throw new Error('Only recipes of your own are removed here.'); await rm(at) },
     installSkill: (source) => installSkills(skillDir, source),
     serverPrompts: async (id) => mcp.prompts(engine.getThread(id).project),
     suggested: async () => ({ servers: SERVERS, lists: LISTS }),
@@ -464,6 +467,7 @@ export async function createHost(data: string, ui: HostUi): Promise<Host> {
     tryModel: (ref) => models.try(ref, engine),
     stopTrial: async () => models.stopTrial(),
     serverAt: (address) => serverAt(registry, address),
+    serversOn: (host, address) => serversOn(registry, host, address),
     findServers: () => findServers(registry, engine.settings.providers, containers.ports.locals()),
     helperTools,
     changeHelpers: async (what) => { await (what === 'install' ? installHelpers() : removeHelpers()) },

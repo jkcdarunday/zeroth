@@ -86,6 +86,10 @@ same address inside the container.
 - `src/renderer/src/NewProject.tsx` the window that makes a project; a project is still its main folder, `folderFor` in `places.ts` names a new one
 - `src/core/followPulls.ts` passes failed checks and comments of a pull request on to its thread, only from people who may write; archives what was merged
 - `src/core/removal.ts` what would be gone with the folder of a project, and which folders must never go; `RemoveProject.tsx` asks. A folder only ever goes to the trash of the system, never deleted for good
+- `ProviderConfig.via` names a computer for ssh on which a model server runs; `wayTo` in `core/ssh.ts` carries its requests, and its address holds there. Whatever compares addresses has to compare `via` too
+- `src/renderer/src/Recipes.tsx` recipes: workflows with `fields`, which are asked for before they start
+- `src/renderer/src/PaneWindow.tsx` a part of the side panel in a window of its own. Pages of the browser move there (`home` in `browserTabs.ts`), and only the window that has them may place them
+- `src/main/selected.ts` what is selected in another program, for the quick chat
 - `src/renderer/src/PictureChange.tsx` pictures in the changes, before and after; both sides are read from git by the IDs in the diff (`sidesOf`, `pictureAt`)
 - `src/renderer/src/Boundary.tsx` keeps a fault in one part from emptying the window
 - `src/renderer/src/Place.tsx` full pages next to the sidebar; use it for new places instead of a dialog

@@ -1,4 +1,4 @@
-import { ArrowUp, Bell, Camera, Maximize2, Mic, Pin, Plus, X } from 'lucide-react'
+import { ArrowUp, Bell, Camera, Maximize2, Mic, Pin, Plus, X, Copy } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { AppState } from '../../shared/api'
 import type { ApprovalRequest, ImageData, RunStatus, SkillInfo, TextFile } from '../../shared/types'
@@ -13,7 +13,7 @@ import { markdownHtml } from './Timeline'
 import { type Take, record } from './voice'
 
 /** What every small window follows: threads, what they are doing, and the user's look. */
-function useZeroth() {
+export function useZeroth() {
   const [state, setState] = useState<AppState>()
   const [statuses, setStatuses] = useState<Record<string, { status: RunStatus; detail?: string }>>({})
   const [approvals, setApprovals] = useState<ApprovalRequest[]>([])
@@ -117,7 +117,20 @@ export function QuickChat() {
     if (box.current) watch.observe(box.current)
     return () => watch.disconnect()
   }, [!!state])
+  const [selected, setSelected] = useState('')
+  useEffect(() => {
+    const look = () => void api.takeSelected().then((s) => { if (!s) return; setFollow(undefined); setSaid(''); setSelected(s.text); setError(s.problem) }, () => {})
+    look()
+    return bridge.onEvent((e) => { if (e.type === 'quick-shown') look() })
+  }, [])
+  const ask = async (what: string) => {
+    const body = `${what}\n\n${selected.split('\n').map((l) => `> ${l}`).join('\n')}`
+    setError(undefined); setSelected(''); setText('')
+    try { const t = await api.createThread(''); setSaid(''); setFollow(t.id); await api.send(t.id, body, [], {}) } catch (e) { setError((e as Error).message) }
+  }
+  const language = new Intl.DisplayNames(['en'], { type: 'language' }).of((state?.settings.language || navigator.language).split('-')[0]!) ?? 'English'
   const send = useCallback(async () => {
+    if (selected) return void (text.trim() && ask(text.trim()))
     if (!text.trim() && !picture) return
     setError(undefined)
     try {
@@ -128,7 +141,7 @@ export function QuickChat() {
       setFiles([])
       setPicture(undefined)
     } catch (e) { setError((e as Error).message) }
-  }, [text, picture, follow, files])
+  }, [text, picture, follow, files, selected])
   if (!state) return null
   const pet = state.settings.pet
   return (
@@ -137,7 +150,8 @@ export function QuickChat() {
       <div className="box">
         {open && <div className="active">{active.map((t) => <button key={t.id} onClick={() => void api.showMain(t.id)}><i className={`dot ${waiting.has(t.id) ? 'waiting' : running(t.id) ? 'running' : 'unread'}`} /><span>{t.title}</span><small>{waiting.has(t.id) ? 'Needs you' : running(t.id) ? 'Working' : 'Finished'}</small></button>)}{!active.length && <small>Nothing is running or waiting for you.</small>}</div>}
         {error && <small className="bad">{error}</small>}
-        {follow && <div className="followed"><div className="row"><Button kind="plain" className="grow" title="Open it in the main window" onClick={() => void api.showMain(follow)}>{state.threads.find((t) => t.id === follow)?.title ?? 'Chat'}</Button><button className="icon" aria-label="New chat" title="New chat" onClick={() => { setFollow(undefined); setSaid('') }}><Plus /></button></div>{said ? <div className="last-said" translate="no" dangerouslySetInnerHTML={{ __html: markdownHtml(said) }} /> : <small>{running(follow) ? 'Working…' : ''}</small>}</div>}
+        {follow && <div className="followed"><div className="row"><Button kind="plain" className="grow" title="Open it in the main window" onClick={() => void api.showMain(follow)}>{state.threads.find((t) => t.id === follow)?.title ?? 'Chat'}</Button>{said && <button className="icon" aria-label="Copy the answer" title="Copy the answer" onClick={() => void navigator.clipboard.writeText(said)}><Copy /></button>}<button className="icon" aria-label="New chat" title="New chat" onClick={() => { setFollow(undefined); setSaid('') }}><Plus /></button></div>{said ? <div className="last-said" translate="no" dangerouslySetInnerHTML={{ __html: markdownHtml(said) }} /> : <small>{running(follow) ? 'Working…' : ''}</small>}</div>}
+        {selected && <><div className="row"><div className="picked-text grow" translate="no">{selected.slice(0, 2000)}</div><button className="icon" aria-label="Leave it out" title="Leave it out" onClick={() => setSelected('')}><X /></button></div><div className="chips">{([['Translate', `Translate this text into ${language}. If it is in ${language} already, translate it into English. Answer with the translation only.`], ['Explain', 'Explain this in simple words.'], ['Shorten', 'Sum this up in a few sentences, in its own language.'], ['Improve', 'Correct and improve this text, and keep its language, meaning and tone. Answer with the new text only.']] as const).map(([l, w]) => <Button key={l} onClick={() => void ask(w)}>{l}</Button>)}</div></>}
         {picture && <button className="picture" title="Remove" onClick={() => setPicture(undefined)}><img src={`data:${picture.mime};base64,${picture.base64}`} alt="Window that goes along" /></button>}
         {files.map((f, i) => <button key={i} className="plain" title="Remove" onClick={() => setFiles(files.filter((_, n) => n !== i))}><small>{f.name} ×</small></button>)}
         {offers.length > 0 && <div className="active" role="listbox" aria-label="Suggestions">{offers.map((o) => <button key={o.key} role="option" onClick={() => void pickOffer(o)}><span>{o.label}</span>{o.note && <small>{o.note.slice(0, 50)}</small>}</button>)}</div>}

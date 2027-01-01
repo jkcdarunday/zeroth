@@ -53,6 +53,8 @@ export interface PageDriver {
   /** Closes the page unless it wants to be asked first, see `leaving`. Calls back once it is closed. */
   closeKindly?(closed: () => void): void
   place(rect?: Rect): void
+  /** Moves it into another window. */
+  moveTo?(window: BrowserWindow): void
   /** Reports console messages that were not passed on as they came. */
   readConsole?(): Promise<void>
   show?(): Promise<void>
@@ -74,8 +76,9 @@ const chosen = new Map<string, number>()
 const DESKTOP = 1030
 export const fitFor = (width: number) => Math.min(1, Math.max(.5, width / DESKTOP))
 
-export function embeddedPage(window: BrowserWindow, session: Session, /** Shows pages smaller in a narrow panel, instead of as on a phone. */ wide: () => boolean = () => false) {
+export function embeddedPage(first: BrowserWindow, session: Session, /** Shows pages smaller in a narrow panel, instead of as on a phone. */ wide: () => boolean = () => false) {
   return (events: PageEvents): PageDriver => {
+    let window = first
     let error: BrowserTab['error'], fault: { host: string; print: string } | undefined, acted = 0, rect: Rect | undefined, limit: PageView = {}
     const view = new WebContentsView({ webPreferences: { session, preload: path.join(import.meta.dirname, '../preload/page.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false } })
     view.setBackgroundColor('#ffffff')
@@ -160,6 +163,7 @@ export function embeddedPage(window: BrowserWindow, session: Session, /** Shows 
       go: async (where) => wish(() => { if (where === 'back') nav.goBack(); else if (where === 'forward') nav.goForward(); else if (where === 'reloadAll') wc.reloadIgnoringCache(); else wc.reload() }),
       closeKindly: (closed) => { wc.once('destroyed', closed); wish(() => wc.close({ waitForBeforeUnload: true })) },
       place: (r) => { rect = r; place(r) },
+      moveTo: (to) => { if (to === window || to.isDestroyed()) return; if (!window.isDestroyed()) window.contentView.removeChildView(view); window = to; to.contentView.addChildView(view) },
       refit: () => refit(),
       zoom: (steps, to) => {
         const host = hostNow(), fit = wc.getZoomFactor() / (chosen.get(host) ?? 1)

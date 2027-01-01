@@ -45,6 +45,7 @@ import { computerTools, frontWindow } from './computer'
 import { ComputerHistory, historyFile } from './computerHistory'
 import { Installed } from './installed'
 import { Updates, updatedBy } from './updates'
+import { selectedText } from './selected'
 import { Windows } from './windows'
 import { openDesktop } from './desktop'
 import { printPage } from './print'
@@ -396,7 +397,7 @@ async function main() {
     remoteInfo: async () => ({ running: control.running, error: control.error, addresses: localAddresses(), ownAuthority: control.ownAuthority }),
     pairDevice: async () => control.pair(),
     removeDevice: (id) => setDevices(engine.settings.devices.filter((d) => d.id !== id)),
-    sshAliases: () => sshAliases(),
+    sshAliases: async () => [...new Set([...(await sshAliases()), ...engine.settings.sshHosts])],
     connectHost: (name) => remotes.connect(name),
     sshQuestions: async () => [...sshAsks].map(([id, a]) => ({ id, host: a.host, prompt: a.prompt })),
     disconnectHost: async (name) => remotes.disconnect(name),
@@ -522,9 +523,11 @@ async function main() {
       const { filePath } = await dialog.showSaveDialog(window, { defaultPath: name.replace(/[/\\:*?"<>|\0]/g, ' ').trim().slice(0, 100) || 'file' })
       if (filePath) await writeFile(filePath, Buffer.from(base64, 'base64'))
     },
-    browserPlace: async (id, rect) => {
-      for (const [key, b] of browsers) if (key !== id || !rect) b.place()
-      if (!rect) return
+    browserPlace: async (id, rect, ...rest: unknown[]) => {
+      const from = rest[0] as BrowserWindow
+      // Pages in a window of their own are placed by that window alone.
+      for (const [key, b] of browsers) if (b.at === from && (key !== id || !rect)) b.place()
+      if (!rect || browserFor(id).at !== from) return
       const round = { x: Math.round(rect.x), y: Math.round(rect.y), width: Math.round(rect.width), height: Math.round(rect.height) }
       browserFor(id).place(round)
     },
@@ -566,6 +569,13 @@ async function main() {
     forgetHistory: async (which) => history.forget(which),
     pauseHistory: async (paused) => { history.paused = paused; windows!.menu() },
     popOut: async (id) => windows!.popOut(id),
+    popOutPane: async (id, kind, of) => {
+      if (kind !== 'browser') { windows!.popOutPane(id, kind, of); return }
+      const b = browserFor(id)
+      // The pages go back before the window takes them with it.
+      b.home(windows!.popOutPane(id, kind, of, () => b.home()))
+    },
+    takeSelected: async () => { const s = selected; selected = undefined; return s },
     quickChat: async () => windows!.toggleQuick(),
     showMain: async (id) => windows!.showMain(id),
     // The window that asks is known only where the call comes in.
@@ -657,6 +667,7 @@ async function main() {
     },
   }
 
+  let selected: { text: string; problem?: string } | undefined
   /** The topmost window that is not Zeroth, as the user sees it. */
   const shotOfFront = async (here: boolean): Promise<ImageData | undefined> => {
     if (typeof desk === 'string') throw new Error(desk)
@@ -669,6 +680,7 @@ async function main() {
   }
   windows = new Windows({
     main: window, talk: () => emit({ type: 'talk' }), settings: () => engine.settings, threads: () => engine.listThreads(), busy: () => busy, openThread: (id) => emit({ type: 'open-thread', threadId: id }), newThread: () => emit({ type: 'new-thread' }), history: () => (engine.settings.history.on ? { paused: history.paused, toggle: () => { history.paused = !history.paused; windows!.menu() } } : undefined),
+    selected: () => void selectedText().then((text) => { selected = text ? { text } : { text, problem: 'Nothing is selected.' } }, (e: Error) => { selected = { text: '', problem: e.message } }).then(() => windows!.toggleQuick(false, true)),
     shot: () => void shotOfFront(false).catch((e: Error) => { window.show(); dialog.showErrorBox('The window could not be captured', e.message) }), quit: () => app.quit(), newer: () => replaced.info().version, restart: () => { const { threads, programs } = replaced.info(); if (threads || programs) window.show(); else replaced.restart('now') },
     told: () => { engine.setSettings({ ...engine.settings, trayTold: true }); emit({ type: 'settings', settings: engine.settings }); void host.api.saveSettings(engine.settings) },
     keepQuick: (quickAt) => { engine.setSettings({ ...engine.settings, quickAt }); emit({ type: 'settings', settings: engine.settings }) },
@@ -718,6 +730,7 @@ async function main() {
     if (!(event.sender === window.webContents || windows!.owns(event.sender.id)) || event.senderFrame !== event.sender.mainFrame || !known(method)) return { ok: false, error: 'Not allowed' }
     try {
       if (method === 'tinyWindow') return { ok: true, value: windows!.change(event.sender.id, args[0] as object) }
+      if (method === 'browserPlace') { await own.browserPlace(args[0] as string, args[1] as never, ...([BrowserWindow.fromWebContents(event.sender)] as unknown as [])); return { ok: true, value: undefined } }
       return { ok: true, value: await run(method, args) }
     } catch (e) {
       return { ok: false, error: (e as Error).message }

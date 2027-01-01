@@ -74,7 +74,7 @@ const extension: ProviderExtension = {
         load: async (model, { context, signal }) => { await host.getJson(`${await at()}/api/generate`, { method: 'POST', body: JSON.stringify({ model, stream: false, keep_alive: own ? own.keep : '15m', ...(context ? { options: { num_ctx: context } } : {}) }), signal }, 600_000) },
         unload: async (model) => { await host.getJson(`${await at()}/api/generate`, { method: 'POST', body: JSON.stringify({ model, stream: false, keep_alive: 0 }) }, 60_000) },
         async remove(model) {
-          const res = await fetch(`${await at()}/api/delete`, { method: 'DELETE', body: JSON.stringify({ model }) })
+          const res = await fetch((await host.reach?.(`${await at()}/api/delete`)) ?? `${await at()}/api/delete`, { method: 'DELETE', body: JSON.stringify({ model }) })
           if (!res.ok) throw new Error(`Ollama could not delete it (${res.status}).`)
         },
         async find(words, signal) {

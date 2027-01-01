@@ -348,6 +348,18 @@ export function App() {
   onStart.current = (first) => void (first ? create(first.settings.recentWorkspaces.find((p) => !hostName(p)) ?? '', {}, undefined, showThread) : start())
 
   const pending = (thread && comments[thread.id]) ?? []
+  // Parts of the panel in windows of their own share the comments, and say here what goes into the message.
+  useEffect(() => {
+    const hear = (e: StorageEvent) => {
+      if (e.key === 'comments') setComments((c) => { const now = saved<typeof c>('comments', {}), plain = (x: typeof c) => JSON.stringify(Object.entries(x).filter(([, l]) => l.length).map(([id, l]) => [id, l.map(({ image: _, ...r }) => r)])); return plain(now) === plain(c) ? c : now })
+      if (e.key !== 'to-main' || !e.newValue) return
+      const w = JSON.parse(e.newValue) as { thread: string; text?: string; quote?: string; file?: { name: string; text: string; source?: boolean } }
+      const put = () => { if (w.text) composer.current?.insert(w.text); if (w.quote) composer.current?.quote(w.quote); if (w.file) composer.current?.attachText(w.file.name, w.file.text, w.file.source) }
+      if (current.current === w.thread) put(); else void openThread(w.thread).then(() => setTimeout(put, 100), fail)
+    }
+    window.addEventListener('storage', hear)
+    return () => window.removeEventListener('storage', hear)
+  })
   const send = async (text: string, images: Parameters<typeof api.send>[2], queue?: boolean, files?: TextFile[]) => {
     if (!thread) return
     clearErrors()

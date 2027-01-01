@@ -10,6 +10,7 @@ import { getJson, streamLines } from '../../extension-api/http'
 import { openaiChat } from '../../extension-api/openai'
 import { ThinkSplitter, newCallId, parseArgs } from '../../extension-api/toolText'
 import type { ExtensionInfo, ProviderConfig } from '../../shared/types'
+import { wayTo } from '../ssh'
 import { shellArgv } from '../tools/sandbox'
 import { fetchFile } from './fetchFile'
 import { hub } from './hub'
@@ -45,12 +46,13 @@ async function dress(init: RequestInit, x: Extras): Promise<RequestInit> {
 export interface Around { models: string; notes: string; contexts(providerId: string): Record<string, number>; drafts?(providerId: string): Record<string, string> }
 const NOWHERE: Around = { models: path.join(tmpdir(), 'zeroth-models'), notes: tmpdir(), contexts: () => ({}) }
 
-export function createHost(timeoutMs: number, extras?: Extras, around: Around = NOWHERE, id = ''): ProviderHost {
-  const lines: ProviderHost['streamLines'] = async function* (url, init, signal) { yield* streamLines(url, await dress(init, extras), signal, timeoutMs) }
+export function createHost(timeoutMs: number, extras?: Extras, around: Around = NOWHERE, id = '', via?: string): ProviderHost {
+  const way = async (url: string) => (via ? wayTo(via, url) : url)
+  const lines: ProviderHost['streamLines'] = async function* (url, init, signal) { yield* streamLines(await way(url), await dress(init, extras), signal, timeoutMs) }
   return {
     timeoutMs,
     streamLines: lines,
-    getJson: async (url, init = {}, ms) => getJson(url, await dress(init, extras), ms),
+    getJson: async (url, init = {}, ms) => getJson(await way(url), await dress(init, extras), ms),
     openaiChat: (options, req, signal) => openaiChat(options, req, signal, lines),
     parseArgs,
     newCallId,
@@ -139,7 +141,7 @@ export class ProviderRegistry {
 
   /** Reuses the instance until its settings change, since an extension may hold a loaded model. */
   get(config: ProviderConfig, timeoutMs: number): ModelProvider {
-    const key = JSON.stringify([config.kind, config.options, config.request, timeoutMs])
+    const key = JSON.stringify([config.kind, config.options, config.request, config.via, timeoutMs])
     const current = this.live.get(config.id)
     if (current?.key === key) return current.provider
     const ext = this.extensions.get(config.kind)
@@ -148,7 +150,9 @@ export class ProviderRegistry {
       throw new Error(info?.error ? `The ${info.name} extension failed to load: ${info.error}` : `The "${config.kind}" extension is not installed or not enabled.`)
     }
     const defaults = Object.fromEntries(ext.options.map((o) => [o.key, o.default]))
-    const provider = ext.create({ ...defaults, ...config.options }, createHost(timeoutMs, config.request, this.around, config.id))
+    const provider = ext.create({ ...defaults, ...config.options }, createHost(timeoutMs, config.request, this.around, config.id, config.via))
+    // The same address on two computers is two servers.
+    if (config.via) provider.queueKey = `${config.via} ${provider.queueKey ?? config.id}`
     this.live.set(config.id, { key, provider })
     if (current) void this.disposeOne(current.provider)
     return provider

@@ -113,7 +113,7 @@ export class BrowserTabs implements TabHost {
 
   add(make?: (events: PageEvents) => PageDriver): AgentBrowser {
     if (this.tabs.length >= MAX_TABS) throw new Error(`There are already ${MAX_TABS} tabs. Close one first.`)
-    const tab = new AgentBrowser(make ?? embeddedPage(this.window, browserSession(this.profile), () => this.deps.settings().desktopWidth), this)
+    const tab = new AgentBrowser(make ?? embeddedPage(this.at, browserSession(this.profile), () => this.deps.settings().desktopWidth), this)
     tab.driver.contents?.on('found-in-page', (_e, r) => { this.found = { at: r.activeMatchOrdinal, of: r.matches }; this.changed() })
     if (this.deps.webOnly()) tab.driver.contents?.setWebRTCIPHandlingPolicy('disable_non_proxied_udp')
     tab.offerTools = this.deps.settings().siteTools
@@ -168,6 +168,16 @@ export class BrowserTabs implements TabHost {
     for (const t of this.tabs.splice(0)) t.destroy()
   }
 
+  /** The window that shows the pages: the main one, or one of their own. */
+  get at() { return this.apart && !this.apart.isDestroyed() ? this.apart : this.window }
+  private apart?: BrowserWindow
+  home(to?: BrowserWindow) {
+    if (this.apart === to) return
+    this.place()
+    this.apart = to
+    for (const t of this.tabs) t.driver.moveTo?.(this.at)
+    this.changed()
+  }
   place(rect?: Rect) {
     this.rect = rect
     if (rect && this.current) this.wake(this.current)
@@ -184,7 +194,7 @@ export class BrowserTabs implements TabHost {
     }
     const states = this.tabs.map((t) => t.state())
     this.deps.data.keepTabs(this.threadId, states.filter((t) => !t.external && isWebPage(t.url)).map(({ url, title }) => ({ url, title })))
-    this.deps.emit({ type: 'browser', threadId: this.threadId, state: { tabs: states, active: this.current?.id ?? 0, acting: this.agent?.id, dialog: this.current?.dialog, popup: this.popup, closed: !!this.closed.length, held: !!this.held, ...(this.taught && { taught: this.taught.steps.length }), signIn: this.signIn, found: this.found, save: this.unsaved && { origin: this.unsaved.origin, username: this.unsaved.username } } })
+    this.deps.emit({ type: 'browser', threadId: this.threadId, state: { tabs: states, active: this.current?.id ?? 0, acting: this.agent?.id, dialog: this.current?.dialog, popup: this.popup, closed: !!this.closed.length, ...(this.apart && { apart: true }), held: !!this.held, ...(this.taught && { taught: this.taught.steps.length }), signIn: this.signIn, found: this.found, save: this.unsaved && { origin: this.unsaved.origin, username: this.unsaved.username } } })
   }
 
   openTab(what: string | ((events: PageEvents) => PageDriver), from: AgentBrowser, asked = true) {
@@ -265,7 +275,7 @@ export class BrowserTabs implements TabHost {
     this.sought = text
   }
   key(key: string) {
-    this.window.webContents.focus()
+    this.at.webContents.focus()
     this.deps.emit({ type: 'browser-key', threadId: this.threadId, key })
   }
 
@@ -279,7 +289,7 @@ export class BrowserTabs implements TabHost {
         : p.selectionText.trim() ? [{ label: 'Quote in the message', click: select('quote') }, { label: 'Comment on this', click: select('comment') }, { label: 'Copy', click: () => wc.copy() }, line] : []),
       { label: 'Back', enabled: tab.driver.info().canGoBack, click: () => void tab.driver.go('back') }, { label: 'Forward', enabled: tab.driver.info().canGoForward, click: () => void tab.driver.go('forward') }, { label: 'Reload', click: () => void tab.driver.go('reload') },
     ]
-    Menu.buildFromTemplate(items).popup({ window: this.window })
+    Menu.buildFromTemplate(items).popup({ window: this.at })
   }
 
   // --- the user takes over ---

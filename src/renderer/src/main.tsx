@@ -7,6 +7,8 @@ import { Button } from './Button'
 import { loadLanguage } from './i18n'
 import { tr } from './i18n/words'
 import { QuickChat, ThreadWindow } from './Small'
+import type { PaneKind } from './panel'
+import { PaneWindow } from './PaneWindow'
 import './style.css'
 import './settings.css'
 import './shell.css'
@@ -50,7 +52,7 @@ function Remote() {
 }
 const ask = window.confirm.bind(window)
 window.confirm = (text) => ask(text && tr(text))
-const alone = !isRemote && /^#thread=([\w-]+)$/.exec(location.hash)?.[1], quick = !isRemote && location.hash === '#quick'
+const alone = !isRemote && /^#thread=([\w-]+)$/.exec(location.hash)?.[1], quick = !isRemote && location.hash === '#quick', pane = !isRemote && /^#pane=(.+)$/.exec(location.hash)?.[1], part = pane ? JSON.parse(decodeURIComponent(pane)) as [string, PaneKind, string | undefined | null] : undefined
 if (quick) document.documentElement.classList.add('clear')
 /** Draws the page once its language is there, and anew when the user picks another. */
 function InLanguage({ children }: { children: ReactNode }) {
@@ -63,4 +65,4 @@ function InLanguage({ children }: { children: ReactNode }) {
   }, [])
   return code ? <Fragment key={code}>{children}</Fragment> : null
 }
-createRoot(document.getElementById('root')!).render(<Boundary whole>{isRemote ? <Remote /> : <InLanguage>{quick ? <QuickChat /> : alone ? <ThreadWindow id={alone} /> : <App />}</InLanguage>}</Boundary>)
+createRoot(document.getElementById('root')!).render(<Boundary whole>{isRemote ? <Remote /> : <InLanguage>{quick ? <QuickChat /> : part ? <PaneWindow id={part[0]} kind={part[1]} of={part[2] ?? undefined} /> : alone ? <ThreadWindow id={alone} /> : <App />}</InLanguage>}</Boundary>)

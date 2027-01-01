@@ -1,4 +1,4 @@
-import { Monitor, FileDiff, FileText, FolderOpen, Globe, ListChecks, Megaphone, Maximize2, MessageCircle, Minimize2, PanelRightClose, Pin, PinOff, Plus, SlidersHorizontal, Search, Smartphone, SquareTerminal, X, Puzzle } from 'lucide-react'
+import { AppWindow, Monitor, FileDiff, FileText, FolderOpen, Globe, ListChecks, Megaphone, Maximize2, MessageCircle, Minimize2, PanelRightClose, Pin, PinOff, Plus, SlidersHorizontal, Search, Smartphone, SquareTerminal, X, Puzzle } from 'lucide-react'
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import type { AndroidHand } from '../../shared/android'
 import type { BrowserState, DesktopView, ImageData, Settings, TerminalInfo, Thread, ThreadMeta } from '../../shared/types'
@@ -14,6 +14,7 @@ import { type PaneItem, type PaneKey, type PaneKind, type Panel, close, itemAt, 
 import { PlanPane } from './PlanPane'
 import { Board } from './Board'
 import { Button } from './Button'
+import { Empty } from './Empty'
 import { type AppActions, McpApp } from './McpApp'
 import { TerminalPane } from './TerminalPane'
 import { FarBrowser } from './FarBrowser'
@@ -31,10 +32,11 @@ interface Props {
   comments: ReviewComment[]; onComments(c: ReviewComment[]): void; terminals: TerminalInfo[]; onMention(f: string): void
   onError(e: unknown): void; onOpenThread(id: string): void; onVisit(url: string): void
   onQuoteText(name: string, text: string, source?: boolean): void; onMark(image: ImageData): void; onRecordings(): void; onQuote(text: string): void; side(id: string): ReactNode
+  /** In a window of its own. */ alone?: boolean
   settings: Settings; onSettings(p: Partial<Settings>): void; wide: boolean; onWide(on: boolean): void; actions: AppActions
 }
 
-export function SidePane({ actions, jump, sides, members, panel: all, onPanel, onShow, onGoTo, keys, onQuoteText, onVisit, side, onOpenThread, settings, onSettings, onQuote, onMark, onRecordings, wide, onWide, thread, hidden, running, browser, desktop, androidHand, comments, onComments, terminals, onMention, onError }: Props) {
+export function SidePane({ alone, actions, jump, sides, members, panel: all, onPanel, onShow, onGoTo, keys, onQuoteText, onVisit, side, onOpenThread, settings, onSettings, onQuote, onMark, onRecordings, wide, onWide, thread, hidden, running, browser, desktop, androidHand, comments, onComments, terminals, onMention, onError }: Props) {
   const [width, setWidth] = useState(() => Math.max(420, Math.round(window.innerWidth * 0.46)))
   const [menu, setMenu] = useState<{ x: number; y: number; item: PaneItem }>()
   const pane = useRef<HTMLElement>(null), strip = useRef<HTMLDivElement>(null), dragged = useRef<string>(undefined)
@@ -70,7 +72,8 @@ export function SidePane({ actions, jump, sides, members, panel: all, onPanel, o
   const view = (x: PaneItem): ReactNode => (<>
     {x.kind === 'new' && <NewTab thread={thread} settings={settings} keys={keys} onShow={onShow} onVisit={onVisit} onError={onError} />}
     {x.kind === 'browser' && isRemote && <FarBrowser key={thread.id} thread={thread} state={browser} search={settings.browser.search} onError={onError} />}
-    {x.kind === 'browser' && !isRemote && <Browser key={thread.id} settings={settings} onSettings={onSettings} onQuote={onQuote} thread={thread} hidden={hidden || covered} running={running} state={browser} onMark={onMark} onRecordings={onRecordings} onComment={(c) => onComments([...comments, c])} onError={onError} />}
+    {x.kind === 'browser' && !isRemote && !alone && browser?.apart && <Empty icon={<AppWindow />} title="These pages are in a window of their own"><Button onClick={() => void api.popOutPane(thread.id, 'browser')}>Show it</Button></Empty>}
+    {x.kind === 'browser' && !isRemote && (alone || !browser?.apart) && <Browser alone={alone} key={thread.id} settings={settings} onSettings={onSettings} onQuote={onQuote} thread={thread} hidden={hidden || covered} running={running} state={browser} onMark={onMark} onRecordings={onRecordings} onComment={(c) => onComments([...comments, c])} onError={onError} />}
     {x.kind === 'changes' && <Review key={thread.id} git={settings.git} onOpenThread={onOpenThread} thread={thread} onFile={(f) => onShow('file', f)} running={running} comments={comments} onComments={onComments} onError={onError} />}
     {x.kind === 'files' && <Files usual={settings.projects[thread.project]?.editor ?? settings.editor} onEditor={(editor) => onSettings({ projects: { ...settings.projects, [thread.project]: { actions: [], ...settings.projects[thread.project], editor } } })} key={thread.id} onQuote={(n, t) => onQuoteText(n, t, true)} onComment={(c) => onComments([...comments, c])} thread={thread} onFile={(f, line) => (line ? onGoTo(f, line) : onShow('file', f))} onChanges={() => onShow('changes')} onMention={onMention} onError={onError} />}
     {x.kind === 'file' && <Files usual={settings.projects[thread.project]?.editor ?? settings.editor} onEditor={(editor) => onSettings({ projects: { ...settings.projects, [thread.project]: { actions: [], ...settings.projects[thread.project], editor } } })} onQuote={(n, t) => onQuoteText(n, t, true)} onComment={(c) => onComments([...comments, c])} thread={thread} file={x.of} line={jump?.file === x.of ? jump?.line : undefined} onFile={(f, line) => (line ? onGoTo(f, line) : onShow('file', f))} onChanges={() => onShow('changes')} onMention={onMention} onError={onError} />}
@@ -93,6 +96,7 @@ export function SidePane({ actions, jump, sides, members, panel: all, onPanel, o
     { label: 'Close those on the right', off: panel.items.at(-1)?.id === x.id, run: () => { for (const y of panel.items.slice(panel.items.indexOf(x) + 1)) shut(y) } },
     '-',
     { label: 'Reopen the last one closed', off: !panel.closed.length, run: () => onPanel(reopen) },
+    !alone && !isRemote && !inEditor && x.kind !== 'new' && { label: 'In a window of its own', icon: <AppWindow />, run: () => void api.popOutPane(thread.id, x.kind, x.of).then(() => { if (!['browser', 'terminal', 'android', 'desktop'].includes(x.kind)) onPanel((p) => close(p, x.id)) }, onError) },
     x.kind === 'side' && { label: 'Go on as a thread of its own', run: () => void api.fork(x.of!).then((t) => onOpenThread(t.id)).catch(onError) },
   ]
   return (
@@ -108,8 +112,8 @@ export function SidePane({ actions, jump, sides, members, panel: all, onPanel, o
         ))}</div>
         <button className="icon" aria-label="New tab" title={`New tab${keys('new') ? ` (${keys('new')})` : ''}`} onClick={() => onPanel((p) => show(p, itemOf('new')))}><Plus /></button>
         <span className="grow" />
-        <button className="icon" aria-label={wide ? 'Make narrow' : 'Make wide'} title={wide ? 'Show the thread again' : 'Use the whole window'} onClick={() => onWide(!wide)}>{wide ? <Minimize2 /> : <Maximize2 />}</button>
-        <button className="icon" aria-label="Hide the side panel" title="Hide the side panel" onClick={() => { onPanel((p) => ({ ...p, open: false })); onWide(false) }}><PanelRightClose /></button>
+        {!alone && <><button className="icon" aria-label={wide ? 'Make narrow' : 'Make wide'} title={wide ? 'Show the thread again' : 'Use the whole window'} onClick={() => onWide(!wide)}>{wide ? <Minimize2 /> : <Maximize2 />}</button>
+        <button className="icon" aria-label="Hide the side panel" title="Hide the side panel" onClick={() => { onPanel((p) => ({ ...p, open: false })); onWide(false) }}><PanelRightClose /></button></>}
       </div>
       <div className="grip" onPointerDown={(e) => {
         const grip = e.currentTarget

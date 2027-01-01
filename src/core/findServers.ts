@@ -4,6 +4,7 @@ import type { AskServer, Recognized } from '../extension-api'
 import { ownPorts } from '../extension-api/programs'
 import type { FoundServer, ProviderConfig } from '../shared/types'
 import { listening, LOCAL_HOST } from './containerPorts'
+import { peek } from './ssh'
 import type { ProviderRegistry } from './providers/registry'
 
 /** Asked even where the system does not tell what listens: Ollama, llama-server, LM Studio, vLLM, Jan, KoboldCpp, GPT4All. */
@@ -72,7 +73,7 @@ function asker(base: string): AskServer {
     return answer
   }
 }
-const portOf = (p: ProviderConfig) => { try { const u = new URL(String(p.options.baseUrl)); return p.options.run !== 'start' && LOCAL_HOST.test(u.hostname) ? Number(u.port) || (u.protocol === 'https:' ? 443 : 80) : undefined } catch { return undefined } }
+const portOf = (p: ProviderConfig) => { try { const u = new URL(String(p.options.baseUrl)); return !p.via && p.options.run !== 'start' && LOCAL_HOST.test(u.hostname) ? Number(u.port) || (u.protocol === 'https:' ? 443 : 80) : undefined } catch { return undefined } }
 
 /** What answers at an address, if a provider knows it. */
 async function recognizeAt(registry: ProviderRegistry, address: string): Promise<FoundServer | undefined> {
@@ -90,6 +91,15 @@ export async function serverAt(registry: ProviderRegistry, typed: string): Promi
   if (!/^https?:$/.test(url.protocol)) throw new Error('An address starts with http:// or https://.')
   const found = await recognizeAt(registry, url.origin + url.pathname.replace(/\/(v1\/?)?$/, ''))
   if (!found) throw new Error(`No model server answers at ${url.host}.`)
+  return found
+}
+
+/** What answers on the usual ports of a computer reached over SSH, or at the address given for there. */
+export async function serversOn(registry: ProviderRegistry, host: string, typed: string): Promise<FoundServer[]> {
+  const text = typed.trim(), url = text ? new URL(/^[a-z]+:\/\//i.test(text) ? text : /^\d+$/.test(text) ? `http://127.0.0.1:${text}` : `http://${text}`) : undefined
+  if (url && !LOCAL_HOST.test(url.hostname)) throw new Error(`Give the port on ${host}, such as 8080.`)
+  const found = (await peek(host, url ? [Number(url.port) || 80] : USUAL, async (local, port) => { const f = await recognizeAt(registry, `http://127.0.0.1:${local}`); return f && { ...f, address: `http://127.0.0.1:${port}`, via: host } })).filter((x) => !!x)
+  if (!found.length) throw new Error(url ? `No model server answers on port ${url.port || 80} of ${host}.` : `No model server answers on the usual ports of ${host}. Give its port.`)
   return found
 }
 

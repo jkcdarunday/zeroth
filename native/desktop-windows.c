@@ -250,6 +250,16 @@ static const char *run(char *line) {
     for (long i = 0; i < a[2]; i++) { if (!mouse(a[0] ? MOUSEEVENTF_HWHEEL : MOUSEEVENTF_WHEEL, a[1] * WHEEL_DELTA)) return HELD; Sleep(30); }
     return NULL;
   }
+  if (!strcmp(word, "copy")) {
+    // The keys of the shortcut may still be held. Control goes first, so that letting go of Alt opens no menu.
+    const WORD held[] = { VK_MENU, VK_SHIFT, VK_LWIN, VK_RWIN };
+    INPUT in[8];
+    int k = 0;
+    in[k++] = key(VK_CONTROL, 0, 0);
+    for (int i = 0; i < 4; i++) if (GetAsyncKeyState(held[i]) & 0x8000) in[k++] = key(held[i], 0, KEYEVENTF_KEYUP);
+    in[k++] = key('C', 0, 0); in[k++] = key('C', 0, KEYEVENTF_KEYUP); in[k++] = key(VK_CONTROL, 0, KEYEVENTF_KEYUP);
+    return give(in, k) ? NULL : HELD;
+  }
   if (!strcmp(word, "press") && n > 0 && n <= 8) {
     INPUT in[16];
     for (int i = 0; i < n; i++) { in[i] = key((WORD)a[i], 0, 0); in[2 * n - 1 - i] = key((WORD)a[i], 0, KEYEVENTF_KEYUP); }

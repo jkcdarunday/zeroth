@@ -270,6 +270,7 @@ export function Pets({ draft, set }: PageProps) {
     <>
       <Section title="Quick chat">
         <Row label="Quick chat from anywhere" note="Shows and hides the small window in every program. Backspace takes the keys away."><Button type="button" onClick={() => void api.quickChat()}>Show it</Button><GlobalKeys value={draft.quickKey} onChange={(quickKey) => set({ quickKey })} /></Row>
+        <Row label="Ask about selected text" note="Takes what you have selected in any program, to translate, explain, shorten or improve it"><GlobalKeys value={draft.selectKey} onChange={(selectKey) => set({ selectKey })} /></Row>
         <Row label="Send the window in front" note="Takes a picture of the program you are using and adds it to your message"><GlobalKeys value={draft.appshotKey} onChange={(appshotKey) => set({ appshotKey })} /></Row>
       </Section>
       <Section title="Companion" note="Sits on the quick chat and shows whether an agent is working, waiting for you or done.">

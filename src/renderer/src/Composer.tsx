@@ -11,6 +11,7 @@ import { officeKind, officeText } from '../../shared/office'
 import { api, bridge, isRemote } from './api'
 import { Button } from './Button'
 import { LOCAL_COMMANDS } from './commands'
+import { RecipeForm } from './Recipes'
 import { LookContext, enterSends } from './look'
 import { type Around, type Offer, mentionsFor, skillOffers } from './mentions'
 import { isMedia, takeMedia } from './media'
@@ -76,7 +77,7 @@ export function Composer({ thread, editor, run, models, voice, talk, comments, h
   const [offers, setOffers] = useState<Offer[]>([])
   const [index, setIndex] = useState(0)
   const slash = text.startsWith('/') && !/\s\S*\s|\n/.test(text)
-  const asks = slash || !!mention
+  const asks = slash || !!mention, [recipe, setRecipe] = useState<SkillInfo>()
   useEffect(() => { if (asks) api.getSkills(thread.id).then(setSkills, onError) }, [asks, thread.id])
   useEffect(() => { if (slash) api.serverPrompts(thread.id).then(setOffered, () => {}) }, [slash, thread.id])
   useEffect(() => {
@@ -109,7 +110,7 @@ export function Composer({ thread, editor, run, models, voice, talk, comments, h
       setMention(undefined)
       o.run?.()
       if (o.along) o.along().then((f) => setTexts((x) => [...x.filter((y) => y.name !== f.name), f]), onError)
-    } else setText(o.text!)
+    } else { const s = skills.find((x) => x.fields && o.text === `/${x.name} `); if (s) { setText(''); setRecipe(s) } else setText(o.text!) }
     setIndex(0)
     input.current?.focus()
   }
@@ -136,6 +137,8 @@ export function Composer({ thread, editor, run, models, voice, talk, comments, h
   const submit = async (queue = queues) => {
     if (nothing) return
     if (/^\/goal(\s+edit)?$/.test(text.trim()) && goal) { setText(''); return setEditing(goal.condition) }
+    const bare = /^\/([\w.-]+)$/.exec(text.trim())?.[1], asking = bare && (skills.length ? skills : await api.getSkills(thread.id).catch(() => [])).find((s) => s.name === bare && s.fields)
+    if (asking) { setText(''); return setRecipe(asking) }
     if (text.trim() === '/context') { setText(''); return setFilling(true) }
     const sent = { text, images, texts }
     if (!thread.temporary) keepPrompt(text)
@@ -377,6 +380,7 @@ export function Composer({ thread, editor, run, models, voice, talk, comments, h
         </div>
       </div>
       {statusLine.on && <StatusLine thread={thread} run={run} window={room ?? 0} onChange={onLine} onSettings={onLineSettings} onChanges={onChanges} onContext={() => setFilling(true)} />}
+      {recipe && <RecipeForm recipe={recipe} onClose={() => setRecipe(undefined)} onDone={(t) => { setRecipe(undefined); void onSend(t, []).catch(() => setText(t)) }} />}
       {filling && <ContextView thread={thread} window={room ?? 0} idle={!running} onCompact={() => onSend('/compact', [])} onClose={() => setFilling(false)} />}
     </div>
   )

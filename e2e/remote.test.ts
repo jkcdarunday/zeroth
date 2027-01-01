@@ -239,3 +239,21 @@ it('is used from a phone after pairing', async () => {
     await page.locator('.setting', { hasText: 'Android' }).getByRole('button', { name: 'Remove' }).or(button('Remove').first()).first().click()
   } catch (e) { await far?.screenshot({ path: '.artifacts/fail-phone.png' }).catch(() => {}); throw e } finally { await browser.close() }
 })
+
+it('uses a model server of another computer over SSH', async () => {
+  machine()
+  a = await launch({ ...model.settings(), sshHosts: ['farbox', 'nowhere'] })
+  const { page } = a, form = page.locator('.by-address')
+  page.setDefaultTimeout(8000)
+  await openSettings(page, 'Model providers')
+  await form.getByRole('combobox').selectOption('nowhere'); await form.getByRole('button', { name: 'Add' }).click(); await form.getByRole('status').waitFor()
+  await page.screenshot({ path: '.artifacts/tour/far-wrong.png' })
+  await form.getByRole('combobox').selectOption('farbox'); await form.getByLabel('Address of the server').fill(new URL(model.url).port); await form.getByRole('button', { name: 'Add' }).click()
+  await page.getByText(/^farbox: /).waitFor(); await page.screenshot({ path: '.artifacts/tour/far-model.png' })
+  await closeSettings(page); await newThread(page)
+  const { settings } = await page.evaluate(async () => { const r = await (window as any).zeroth.invoke('getState', []); return r.value }) as { settings: { providers: { id: string; via?: string }[] } }
+  const added = settings.providers.at(-1)!
+  expect(added.via).toBe('farbox')
+  await page.evaluate(async ({ id, name }) => { const z = (window as any).zeroth, r = (await z.invoke('getState', [])).value; await z.invoke('updateThread', [r.threads[0].id, { model: { providerId: id, model: name } }]) }, { id: added.id, name: model.name })
+  model.script = ['From afar.']; await send(page, 'Hello'); await page.getByText('From afar.').waitFor()
+})

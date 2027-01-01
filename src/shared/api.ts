@@ -88,6 +88,10 @@ export interface Api {
   /** Without a name, a new one is made in the user's own folder. */
   saveSkill(name: string | undefined, text: string, id?: string): Promise<string>
   removeSkill(name: string): Promise<void>
+  /** A recipe, which is a workflow of the user in one file, with what it asks for. */
+  recipe(name: string): Promise<string>
+  saveRecipe(name: string, text: string): Promise<void>
+  removeRecipe(name: string): Promise<void>
   /** Copies the skills found there to the user's own, and returns their names. */
   installSkill(source: string): Promise<string[]>
   serverPrompts(id: string): Promise<ServerPrompt[]>
@@ -319,6 +323,8 @@ export interface Api {
   /** Looks for model servers on this computer. */
   /** What kind of model server answers at an address. */
   serverAt(address: string): Promise<FoundServer>
+  /** Model servers on a computer reached over SSH: on its usual ports, or at one port. */
+  serversOn(host: string, address: string): Promise<FoundServer[]>
   findServers(): Promise<FoundServer[]>
   helperTools(): Promise<HelperTool[]>
   /** Fetches Node.js and Python, or removes them again. */
@@ -412,6 +418,10 @@ export interface Api {
   learnFrom(id: string): Promise<number>
   /** Shows a thread in a window of its own, or the main window again. */
   popOut(id: string): Promise<void>
+  /** One part of the side panel in a window of its own. */
+  popOutPane(id: string, kind: string, of?: string): Promise<void>
+  /** The text that was selected when the keys for it were pressed, once. */
+  takeSelected(): Promise<{ text: string; problem?: string } | undefined>
   quickChat(): Promise<void>
   showMain(id?: string): Promise<void>
   /** A picture of the window in front of Zeroth. It goes to the open thread, unless it is wanted here. */

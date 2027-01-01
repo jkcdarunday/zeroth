@@ -15,6 +15,8 @@ export interface ProviderConfig {
   /** Id of the provider extension that handles it. */
   kind: string
   options: Options
+  /** The computer it runs on, by its name for ssh. Its address holds there. */
+  via?: string
   /** Goes along with every request, whichever extension handles it. */
   request?: { headers?: Record<string, string>; /** Prints the key; asked again every five minutes. */ keyCommand?: string; /** Added to the body of chat requests. */ body?: Record<string, unknown> }
 }
@@ -160,7 +162,8 @@ export interface PlanDoc { text: string; status: 'waiting' | 'approved' }
 /** A problem reported by /review, shown at its line in the review pane. */
 export interface Finding { id: string; file: string; line: number; severity: 'high' | 'medium' | 'low'; text: string }
 
-export interface SkillInfo { name: string; description: string; source: 'builtin' | 'personal' | 'project'; /** A workflow: started by the user only. */ workflow?: boolean; title?: string; /** A first message to try. */ prompt?: string; /** Files it is meant for. */ paths?: string; /** MCP servers it needs. */ needs?: { name: string; url?: string; command?: string; note?: string }[]; /** The plugin it belongs to. */ plugin?: string }
+export interface RecipeField { key: string; label?: string; default?: string; options?: string[] }
+export interface SkillInfo { name: string; description: string; source: 'builtin' | 'personal' | 'project'; /** A workflow: started by the user only. */ workflow?: boolean; /** What a recipe asks for before it starts: the words like $TOPIC in its text. */ fields?: RecipeField[]; title?: string; /** A first message to try. */ prompt?: string; /** Files it is meant for. */ paths?: string; /** MCP servers it needs. */ needs?: { name: string; url?: string; command?: string; note?: string }[]; /** The plugin it belongs to. */ plugin?: string }
 /** A prompt that an MCP server offers. */
 export interface ServerPrompt { server: string; name: string; description: string; args: { name: string; description?: string; required?: boolean }[] }
 
@@ -230,7 +233,7 @@ export interface ContainerChoice {
   containerSetup?: string
 }
 /** A model server on this computer that is not in the settings yet. */
-export interface FoundServer { kind: string; name: string; address: string; models?: number; needsKey?: boolean }
+export interface FoundServer { kind: string; name: string; address: string; models?: number; needsKey?: boolean; via?: string }
 /** The lasting container of a folder. */
 export interface ContainerInfo { /** What makes containers here, if anything does. */ program?: 'podman' | 'docker'; state: 'none' | 'making' | 'running' | 'stopped'; image?: string; /** What is going on, or what went wrong. */ note?: string; /** That something listens on there. */ ports?: number[] }
 /** The SearXNG server that Zeroth runs. */
@@ -625,6 +628,8 @@ export interface Settings {
   importNot: Partial<Record<ImportSource, ImportItem['kind'][]>>
   /** Shortcuts that work in every program; empty is none. */
   quickKey: string
+  /** Takes the text selected in any program into the quick chat. */
+  selectKey: string
   appshotKey: string
   /** A companion on the desktop. */
   pet: '' | 'kestrel' | 'cat' | 'ghost' | 'fox' | 'frog' | 'robot' | `own:${string}`
@@ -834,6 +839,7 @@ export interface BrowserState {
   /** Number of steps recorded so far, while the user shows something. */
   taught?: number
   tabs: BrowserTab[]; active: number; held: boolean
+  /** Shown in a window of its own. */ apart?: boolean
   /** The tab in which the agent works, which can be another one than the user looks at. */
   acting?: number
   /** A page of the active tab waits for an answer. */

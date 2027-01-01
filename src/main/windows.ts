@@ -19,6 +19,8 @@ export interface WindowDeps {
   openThread(id: string): void
   newThread(): void
   shot(): void
+  /** Takes what is selected in the program in front. */
+  selected(): void
   /** The notes on what the user does, while they are switched on. */
   history(): { paused: boolean; toggle(): void } | undefined
   quit(): void
@@ -49,7 +51,7 @@ export class Windows {
     deps.main.on('closed', () => { for (const w of this.all()) w.destroy(); this.tray?.destroy() })
   }
 
-  all = () => [...this.threads.values(), ...(this.quick ? [this.quick] : [])].filter((w) => !w.isDestroyed())
+  all = () => [...this.threads.values(), ...this.panes.values(), ...(this.quick ? [this.quick] : [])].filter((w) => !w.isDestroyed())
   send(channel: string, e: unknown) { for (const w of this.all()) w.webContents.send(channel, e) }
   owns = (id: number) => this.all().some((w) => w.webContents.id === id)
   of = (id: number) => this.all().find((w) => w.webContents.id === id)
@@ -61,6 +63,17 @@ export class Windows {
     w.webContents.on('will-navigate', (e) => e.preventDefault())
     if (process.env.ELECTRON_RENDERER_URL) void w.loadURL(`${process.env.ELECTRON_RENDERER_URL}#${hash}`)
     else void w.loadFile(path.join(HERE, '../renderer/index.html'), { hash })
+    return w
+  }
+  private panes = new Map<string, BrowserWindow>()
+  popOutPane(id: string, kind: string, of?: string, closed?: () => void): BrowserWindow {
+    const key = JSON.stringify([id, kind, kind === 'browser' ? undefined : of]), there = this.panes.get(key)
+    if (there && !there.isDestroyed()) { there.show(); return there }
+    const w = this.open(`pane=${encodeURIComponent(JSON.stringify([id, kind, of]))}`, { width: 860, height: 760, minWidth: 380, minHeight: 300, autoHideMenuBar: true })
+    this.panes.set(key, w)
+    w.on('close', () => closed?.())
+    // A window whose page ended by itself is gone without having been closed.
+    w.on('closed', () => { this.panes.delete(key); closed?.() })
     return w
   }
   popOut(id: string) {
@@ -78,8 +91,8 @@ export class Windows {
     // On Wayland a new window gets the keyboard all the same, and it can only be taken back once it is there.
     w.once('focus', back); setTimeout(() => { if (!w.isDestroyed()) w.off('focus', back) }, 1000)
   }
-  toggleQuick(beside = false) {
-    if (this.quick?.isVisible() && this.quick.isFocused()) return this.quick.hide()
+  toggleQuick(beside = false, stay = false) {
+    if (!stay && this.quick?.isVisible() && this.quick.isFocused()) return this.quick.hide()
     if (!this.quick || this.quick.isDestroyed()) {
       const { workArea: a } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()), width = 420, height = 132, kept = this.deps.settings().quickAt, at = kept && screen.getAllDisplays().some(({ workArea: d }) => kept.x > d.x - width / 2 && kept.x < d.x + d.width - 60 && kept.y > d.y - 20 && kept.y < d.y + d.height - 60) ? kept : { x: a.x + a.width - width - 24, y: a.y + a.height - height - 24 }
       this.quick = this.open('quick', { width, height, ...at, frame: false, transparent: true, backgroundColor: '#00000000', resizable: false, skipTaskbar: true, alwaysOnTop: true, show: false, hasShadow: false })
@@ -121,7 +134,7 @@ export class Windows {
     const s = this.deps.settings(), taken: string[] = []
     for (const k of this.keys) globalShortcut.unregister(k)
     this.keys = []
-    for (const [key, run] of [[s.quickKey, () => this.toggleQuick()], [s.appshotKey, () => this.deps.shot()], [s.voice.hotkey, () => { this.showMain(); this.deps.talk() }]] as const) {
+    for (const [key, run] of [[s.quickKey, () => this.toggleQuick()], [s.appshotKey, () => this.deps.shot()], [s.selectKey, () => this.deps.selected()], [s.voice.hotkey, () => { this.showMain(); this.deps.talk() }]] as const) {
       if (!key) continue
       const name = key.replace(/\bCtrl\b/, 'CommandOrControl').replace(/\bArrow/, '')
       let ok = false

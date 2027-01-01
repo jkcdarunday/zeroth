@@ -1,3 +1,5 @@
+import { execFileSync } from 'node:child_process'
+import { createServer } from 'node:http'
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -92,4 +94,35 @@ it('lets an MCP server decide about a step, opens the window of an extension, an
   await page.getByText('Nests').first().waitFor(); snap('extension-window')
   await page.getByRole('button', { name: 'Help and more' }).click(); await page.getByRole('menuitem', { name: 'What’s new and troubleshooting' }).click(); await page.getByRole('dialog', { name: 'Help' }).getByRole('tab').last().click(); await page.getByRole('button', { name: 'Record', exact: true }).click(); await page.waitForTimeout(800)
   await page.getByRole('button', { name: 'Stop and save' }).click(); const at = (await page.getByText(/^Saved as /).innerText()).slice(9); expect(at).toMatch(/\.pftrace$/); expect(readFileSync(at).length).toBeGreaterThan(10_000)
+})
+
+it('asks for what a recipe needs, answers about selected text, and shows parts of the panel in windows of their own', async () => {
+  const pages = createServer((_, res) => res.setHeader('content-type', 'text/html').end('<title>Heronry</title><h1>Nine herons</h1>')); await new Promise<void>((ok) => pages.listen(0, '127.0.0.1', ok)); const at = `http://localhost:${(pages.address() as { port: number }).port}/`
+  try {
+    a = await launch({ ...model.settings(), selectKey: 'Ctrl+Alt+Y' }); const { page } = a; page.setDefaultTimeout(6000)
+    await newThread(page); await openSettings(page, 'Plugins')
+    await page.locator('.settings').getByRole('button', { name: 'Add', exact: true }).first().click(); await page.getByRole('menuitem', { name: 'New recipe' }).click()
+    await page.getByLabel('Name of the recipe').fill('compare'); await page.getByLabel('Task of the recipe').fill('Compare three $PRODUCT, and sort them by $ORDER.')
+    await page.getByLabel('Question for PRODUCT').fill('What kind of thing?'); await page.getByLabel('Choices for ORDER').fill('price, weight'); snap('recipe'); await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await page.getByRole('button', { name: 'Back to Zeroth' }).click()
+    await page.getByRole('textbox', { name: 'Message' }).fill('/compare'); await page.keyboard.press('Enter')
+    await page.getByLabel('What kind of thing?').fill('nest "boxes"'); await page.getByLabel('Order').selectOption('weight'); snap('recipe-form')
+    model.script = ['Box A.']; await page.getByRole('button', { name: 'Start', exact: true }).click(); await page.getByText('Box A.').waitFor(); await waitIdle(page)
+    expect(model.requests.at(-1).messages.map((m: { content: unknown }) => JSON.stringify(m.content).replaceAll('\\', '')).join()).toContain('Compare three nest "boxes", and sort them by weight.')
+    // Selected text, as another program would have it.
+    await a.app.evaluate(async ({ clipboard }) => { await clipboard.selection.writeText('Der Reiher steht im Wasser') })
+    execFileSync('xdotool', ['key', 'ctrl+alt+y'], { env: { ...process.env, DISPLAY: process.env.E2E_DISPLAY } })
+    await expect.poll(() => a.app.windows().some((w) => w.url().endsWith('#quick'))).toBe(true); const quick = a.app.windows().find((w) => w.url().endsWith('#quick'))!
+    await quick.getByText('Der Reiher steht im Wasser').waitFor(); await quick.screenshot({ path: '.artifacts/tour/selected.png' }); model.script = ['The heron stands in the water.']; await quick.getByRole('button', { name: 'Translate' }).click()
+    await quick.getByText('The heron stands in the water.').waitFor(); await quick.screenshot({ path: '.artifacts/tour/translated.png' }); await quick.getByRole('button', { name: 'Hide' }).click()
+    // Parts of the panel.
+    model.script = [[{ tool: 'write_file', args: { path: 'README.md', content: 'heron\n' } }], 'Written.']; await send(page, 'write'); await waitIdle(page)
+    const apart = async (tab: string, kind: string) => { await page.locator('.pane-tabs').getByRole('tab', { name: tab }).click({ button: 'right' }); await page.getByRole('menuitem', { name: 'In a window of its own' }).click(); const find = () => a.app.windows().find((w) => decodeURIComponent(w.url()).includes(`"${kind}"`)); await expect.poll(() => !!find()).toBe(true); return find()! }
+    await openPane(page, 'Changes'); const changes = await apart('Changes', 'changes'); await changes.getByText('+heron').waitFor(); await changes.screenshot({ path: '.artifacts/tour/apart-changes.png' })
+    await openPane(page, 'Browser'); await page.getByRole('textbox', { name: 'Address' }).fill(at); await page.keyboard.press('Enter'); await page.getByRole('tab', { name: 'Heronry' }).waitFor()
+    const browser = await apart('Heronry', 'browser'); await page.getByText('These pages are in a window of their own').waitFor()
+    const where = () => a.app.evaluate(({ BaseWindow, webContents }) => BaseWindow.getAllWindows().map((w) => w.contentView.children.some((v) => { const c = (v as Electron.WebContentsView).webContents; return c && c.getURL().includes('localhost') && v.getBounds().width > 200 })))
+    await page.waitForTimeout(1200); await browser.screenshot({ path: '.artifacts/tour/apart-page.png' }); execFileSync('scrot', ['-o', '.artifacts/tour/apart-browser.png'], { env: { ...process.env, DISPLAY: process.env.E2E_DISPLAY } })
+    await browser.close(); await expect.poll(async () => (await where()).filter(Boolean).length).toBe(1); await page.getByText('These pages are in a window of their own').waitFor({ state: 'hidden' })
+  } finally { pages.close() }
 })

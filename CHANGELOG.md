@@ -60,6 +60,10 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 - "Turn other programs down" works on Windows, macOS and in the quick chat too, and the volume comes back if Zeroth closes meanwhile.
 - The list of changed files no longer shows a wrong folder for files at the top.
 - Recordings of what is slow open in ui.perfetto.dev, as the help now says.
+- Recipes: a task with words like $TOPIC asks for them in a form before it starts. Write one under Settings, Plugins, and pass it on as a file.
+- Model servers of another computer of yours can be reached over SSH, without opening them to the network (Settings, Model providers).
+- A key of your choice takes the text selected in any program into the quick chat, to translate, explain, shorten or improve it (Settings, Quick chat and pets).
+- Every tab of the side panel can move into a window of its own, pages of the browser as well.
 
 ## 0.0.4 (2026-12-31)
 

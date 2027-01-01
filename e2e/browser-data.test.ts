@@ -229,4 +229,13 @@ it('uses tools of the page and the developer tools, after asking', async () => {
   expect(r[5]).toContain('reaches beyond this page')
   expect(r[6]).toContain('First byte')
   expect(r[7]).toContain('Orchard')
+  // Always, for the tools of this site: asked once, and the settings say so.
+  const basket = [{ tool: 'browser_site_tool', args: { name: 'add_to_basket', input: { fruit: 'plum' } } }]
+  model.script = [basket, basket, 'Twice.']
+  await send(page, 'Again')
+  await page.getByRole('button', { name: /^Always allow/ }).click()
+  await page.getByText('Twice.').waitFor(); await waitIdle(page)
+  expect(results().filter((x: string) => x === 'Added plum')).toHaveLength(2)
+  await openSettings(page, 'Browser'); await page.locator('.site-rules tr', { hasText: 'localhost' }).scrollIntoViewIfNeeded()
+  await page.screenshot({ path: '.artifacts/tour/site-tools-settings.png' })
 })

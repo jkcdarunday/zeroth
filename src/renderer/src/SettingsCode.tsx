@@ -2,7 +2,7 @@ import { USUAL } from '../../shared/picture'
 import { contextOf } from '../../shared/context'
 import { NAME } from '../../shared/brand'
 import { ContainerSettings } from './ContainerParts'
-import { FoundServers } from './FoundServers'
+import { AddByAddress, FoundServers } from './FoundServers'
 import { TrialSheet } from './Trial'
 import { Box, Server, Settings2, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -39,9 +39,10 @@ export function Models({ draft, set, state, models, onReload }: PageProps & { st
         {qvac && <Row className="server" label={<><Box /><span translate="no">QVAC</span><small className="tag">Suggested</small></>} note="Runs models inside Zeroth, without a server"><Button type="button" kind="primary" disabled={!!busy} onClick={() => pack(qvac.id, 'install')}>{busy === qvac.id ? 'Installing…' : `Install (${qvac.size})`}</Button></Row>}
         {said && <small className="nothing" role="status">{said}</small>}
         {!draft.providers.length && <small className="nothing">None yet.</small>}
-        {draft.providers.map((p) => { const s = models[p.id]; return <Row key={p.id} className="server" label={<><Server /><span translate="no">{p.name}</span></>} note={<span translate="no">{String(p.options.run === 'start' ? 'Started by Zeroth' : p.options.baseUrl ?? (p.kind === 'qvac' ? 'Inside Zeroth' : extensions.find((e) => e.id === p.kind)?.name ?? p.kind))}</span>}>
+        {draft.providers.map((p) => { const s = models[p.id]; return <Row key={p.id} className="server" label={<><Server /><span translate="no">{p.name}</span></>} note={<span translate="no">{p.via && `${p.via}: `}{String(p.options.run === 'start' ? 'Started by Zeroth' : p.options.baseUrl ?? (p.kind === 'qvac' ? 'Inside Zeroth' : extensions.find((e) => e.id === p.kind)?.name ?? p.kind))}</span>}>
           <span className={`state ${!s ? '' : s.error ? 'off' : 'on'}`} title={s?.error}>{say(p)}</span><button type="button" className="icon" aria-label={`Settings of ${p.name}`} title={`Settings of ${p.name}`} onClick={() => setOpen(p.id)}><Settings2 /></button></Row> })}
       </Section>
+      {!isRemote && <Section title="On another computer" note="By its address in your network, or over SSH. Over SSH, the server there can stay closed to everybody else."><AddByAddress {...{ extensions }} providers={draft.providers} onSave={(providers) => set({ providers })} /></Section>}
       {!isRemote && <FoundServers {...{ models, extensions }} providers={draft.providers} onSave={(providers) => set({ providers })} onReload={onReload} />}
       <Section title="Which model does what">
         <Row label="Subagents, reviews and checks"><ModelPick {...{ draft, models }} value={draft.subagentModel} onChange={(subagentModel) => set({ subagentModel })} /></Row>
@@ -63,6 +64,7 @@ export function Models({ draft, set, state, models, onReload }: PageProps & { st
         <Row label="Type"><Pick value={now.kind} options={[...(usable.some((e) => e.id === now.kind) ? [] : [[now.kind, `${now.kind} (unavailable)`] as [string, string]]), ...usable.map((k): [string, string] => [k.id, k.name])]} onChange={(kind) => change(now.id, { kind, options: defaults(extensions.find((x) => x.id === kind)) })} /></Row>
         {extensions.find((e) => e.id === now.kind)?.options.filter((o) => !o.when || (now.options[o.when.key] ?? extensions.find((e) => e.id === now.kind)?.options.find((x) => x.key === o.when!.key)?.default) === o.when.is).map((o) => <Field key={`${now.kind} ${o.key}`} field={o} value={now.options[o.key]} onChange={(v) => change(now.id, { options: { ...now.options, [o.key]: v } })} />)}
         {!isRemote && <Row label="Models" note="What is on the disk and in memory"><Button type="button" onClick={() => manageModels(now.id)}>Manage models</Button></Row>}
+        {now.via && <Row label="Computer" note="Its address holds there; Zeroth reaches it over SSH"><code translate="no">{now.via}</code></Row>}
         <Request key={now.id} of={now} onChange={(request) => change(now.id, { request })} />
         <small className={models[now.id]?.error ? 'bad' : ''} role="status">{say(now)}</small>
         {!!models[now.id]?.models.length && <small translate="no">{models[now.id]!.models.map((m) => `${m.id}${m.contextWindow ? ` (${Math.round(m.contextWindow / 1000)}k)` : ''}`).join(', ')}</small>}

@@ -23,7 +23,8 @@ export const RIGHTS: Record<SiteRight, { name: string; note?: string; rules: Par
 type Panel = 'menu' | 'site' | 'logins' | 'find' | 'chrome' | 'contacts' | 'view' | 'check'
 type Picked = { url: string; path: string; text: string; marked?: boolean; image?: ImageData; area?: boolean }
 
-export function Browser({ thread, hidden, running, state, settings, onSettings, onMark, onRecordings, onComment, onQuote, onError }: {
+export function Browser({ alone, thread, hidden, running, state, settings, onSettings, onMark, onRecordings, onComment, onQuote, onError }: {
+  /** In a window of its own. */ alone?: boolean
   thread: Thread; hidden: boolean; running: boolean; state?: BrowserState; settings: Settings; onSettings(p: Partial<Settings>): void
   onComment(c: ReviewComment): void; onQuote(text: string): void; onError(e: unknown): void; onMark(image: ImageData): void; onRecordings(): void
 }) {
@@ -42,7 +43,9 @@ export function Browser({ thread, hidden, running, state, settings, onSettings, 
   const slot = useRef<HTMLDivElement>(null), address = useRef<HTMLInputElement>(null), finder = useRef<HTMLInputElement>(null), fresh = useRef(false)
   const tab = state?.tabs.find((t) => t.id === state.active)
   const url = tab?.url === 'about:blank' ? '' : tab?.url ?? ''
-  const away = hidden || !!view || !!tab?.error || (!url && !tab?.loading)
+  // The view for menus above the pages belongs to the main window, so here the page makes room for them.
+  const covered = alone && (!!draft?.trim() || ['menu', 'site', 'logins', 'contacts', 'chrome'].includes(panel ?? ''))
+  const away = covered || (!alone && !!state?.apart) || hidden || !!view || !!tab?.error || (!url && !tab?.loading)
   const over = !!draft?.trim() || ['menu', 'site', 'logins', 'contacts', 'chrome'].includes(panel ?? '')
   // The page is a native view that floats above the DOM; keep it glued to this element.
   useLayoutEffect(() => {

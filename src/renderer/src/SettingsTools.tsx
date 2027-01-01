@@ -1,9 +1,10 @@
 import { ChevronDown, Plus, RefreshCw, Settings2, Trash2 } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { AppState } from '../../shared/api'
 import type { Catalogue, McpServer, McpStatus, PluginInfo, SkillInfo } from '../../shared/types'
 import { bridge, api } from './api'
 import { Button } from './Button'
+import { RecipeSheet } from './Recipes'
 import { MenuButton } from './Menu'
 import { Num, type PageProps, Pick, Row, Section, Sheet, Switch, Text } from './SettingsParts'
 import type { Page } from './settingsIndex'
@@ -12,7 +13,7 @@ import { NewPlugin, PluginIcon, PluginPage, Remove, SkillSheet } from './PluginP
 type Tab = 'plugins' | 'skills' | 'mcp'
 export function PluginPages({ draft, set, tab, onTab, threadId, state }: PageProps & { tab: Tab; onTab(p: Page): void; threadId?: string; state: AppState }) {
   const [plugins, setPlugins] = useState<PluginInfo[]>(), [skills, setSkills] = useState<SkillInfo[]>(), [query, setQuery] = useState('')
-  const [adding, setAdding] = useState<'plugin' | 'new' | 'list' | 'server' | 'skill' | 'skills'>(), [problem, setProblem] = useState<string>()
+  const [adding, setAdding] = useState<'plugin' | 'new' | 'list' | 'server' | 'skill' | 'skills' | 'recipe' | 'recipe-file'>(), [problem, setProblem] = useState<string>()
   const load = useCallback(() => Promise.all([api.listPlugins().then(setPlugins), api.allSkills(threadId).then(setSkills)]).then(() => {}, (e: Error) => setProblem(e.message)), [threadId])
   useEffect(() => { void load() }, [load])
   const act = (job: Promise<unknown>) => { setProblem(undefined); return job.then(load, (e: Error) => setProblem(e.message)) }
@@ -25,6 +26,7 @@ export function PluginPages({ draft, set, tab, onTab, threadId, state }: PagePro
         <input type="search" aria-label="Search this list" placeholder="Search" value={query} onChange={(e) => setQuery(e.target.value)} />
         <MenuButton arrow label="Add" className="primary" items={() => [
           { label: 'Plugin', note: 'From a folder, zip, repository or npm', run: () => { onTab('plugins'); setAdding('plugin') } }, { label: 'List of plugins or skills', note: 'A repository or folder', run: () => { onTab('plugins'); setAdding('list') } }, { label: 'New plugin', note: 'From skills of your own', run: () => { onTab('plugins'); setAdding('new') } }, '-',
+          { label: 'New recipe', note: 'A task that asks for what differs', run: () => { onTab('skills'); setAdding('recipe') } }, { label: 'Recipe from a file', note: 'One that somebody passed on', run: () => { onTab('skills'); setAdding('recipe-file') } },
           { label: 'New skill', note: 'Write one', run: () => { onTab('skills'); setAdding('skill') } }, { label: 'Skills from elsewhere', note: 'A folder, zip or repository', run: () => { onTab('skills'); setAdding('skills') } }, '-',
           { label: 'MCP server', run: () => { onTab('mcp'); setAdding('server') } },
         ]}>Add</MenuButton>
@@ -106,6 +108,11 @@ function CataloguePage({ source, installed, query, onInstall, onRemove, draft, s
 const FROM = { plugin: 'From plugins', builtin: 'Comes with Zeroth', personal: 'Yours', project: 'From this project' }
 function Skills({ draft, set, threadId, dataDir, list, act, adding, onAdded }: PageProps & { threadId?: string; dataDir: string; list?: SkillInfo[]; adding?: string; onAdded(): void; act(job: Promise<unknown>): Promise<unknown> }) {
   const [open, setOpen] = useState<{ skill: SkillInfo; text: string }>()
+  const [recipe, setRecipe] = useState<{ skill?: SkillInfo; text: string }>()
+  const mine = (s: SkillInfo) => !!s.workflow && s.source === 'personal' && !s.plugin
+  const edit = (skill: SkillInfo) => void api.recipe(skill.name).then((text) => setRecipe({ skill, text }), () => read(skill))
+  const file = useRef<HTMLInputElement>(null)
+  useEffect(() => { if (adding === 'recipe') { setRecipe({ text: '' }); onAdded() } if (adding === 'recipe-file') { file.current?.click(); onAdded() } }, [adding])
   const read = (skill: SkillInfo) => void api.readSkill(skill.name, threadId).then((text) => setOpen({ skill, text }), (e: Error) => setOpen({ skill, text: e.message }))
   const known = draft.mcpServers.map((m) => m.name)
   const add = (n: { name: string; url?: string; command?: string }) => { const [command, ...args] = splitArgs(n.command ?? ''); set({ mcpServers: [...draft.mcpServers, n.url ? { name: n.name, enabled: true, type: 'http', url: n.url } : { name: n.name, enabled: true, type: 'stdio', command, args }] }) }
@@ -113,11 +120,13 @@ function Skills({ draft, set, threadId, dataDir, list, act, adding, onAdded }: P
     <>
       {(['project', 'personal', 'plugin', 'builtin'] as const).map((from) => { const some = list?.filter((s) => (s.plugin ? 'plugin' : s.source) === from) ?? []; return some.length > 0 && <Section key={from} title={FROM[from]}>
         {some.map((s) => <Row key={s.name} label={<Button type="button" kind="plain" translate="no" onClick={() => read(s)}>{s.title ?? s.name}</Button>} note={<>{s.workflow && 'A workflow, started by you only. '}{s.plugin && <>From the plugin <span translate="no">{s.plugin}</span>. </>}{s.needs?.some((n) => !known.includes(n.name)) && 'Needs an MCP server that is not set up. '}<span translate="no">{s.description}</span></>}>
-          <Button type="button" onClick={() => read(s)}>{s.source === 'builtin' || s.plugin || s.workflow ? 'Read' : 'Edit'}</Button>{s.source === 'personal' && !s.plugin && !s.workflow && <Remove label={`Remove ${s.name}`} onClick={() => { if (confirm(`Delete the skill ${s.name} and its files?`)) void act(api.removeSkill(s.name)) }} />}<Switch label={`Use ${s.name}`} on={!draft.skillsOff.includes(s.name)} onChange={(on) => set({ skillsOff: on ? draft.skillsOff.filter((x) => x !== s.name) : [...draft.skillsOff, s.name] })} /></Row>)}</Section> })}
+          {mine(s) ? <Button type="button" onClick={() => edit(s)}>Edit</Button> : <Button type="button" onClick={() => read(s)}>{s.source === 'builtin' || s.plugin || s.workflow ? 'Read' : 'Edit'}</Button>}{s.source === 'personal' && !s.plugin && !s.workflow && <Remove label={`Remove ${s.name}`} onClick={() => { if (confirm(`Delete the skill ${s.name} and its files?`)) void act(api.removeSkill(s.name)) }} />}<Switch label={`Use ${s.name}`} on={!draft.skillsOff.includes(s.name)} onChange={(on) => set({ skillsOff: on ? draft.skillsOff.filter((x) => x !== s.name) : [...draft.skillsOff, s.name] })} /></Row>)}</Section> })}
       {list?.length === 0 && <small className="nothing">Nothing found.</small>}
       <Section title="Where they come from"><p className="prose">A skill is a folder with a SKILL.md. Zeroth finds them in <code>.agents/skills</code> of a project, and for all projects in <code>~/.agents/skills</code> and <code>{dataDir}/skills</code>. Subagent roles are Markdown files in <code>agents</code> folders in the same places, and workflows, prompts that you use often, in <code>workflows</code> folders. Type /create-skill in a thread to have a skill written.</p></Section>
       {open && <SkillSheet key={open.skill.name} name={open.skill.name} text={open.text} threadId={threadId} prompt={open.skill.prompt} needs={open.skill.needs} known={known} onAdd={add} onSaved={() => void act(Promise.resolve())} onClose={() => setOpen(undefined)}
         fixed={open.skill.source === 'builtin' ? 'Comes with Zeroth. A skill of your own with the same name replaces it.' : open.skill.plugin ? 'Belongs to a plugin.' : open.skill.workflow ? 'Change its file to edit it.' : undefined} />}
+      <input ref={file} type="file" hidden accept=".md" aria-label="Recipe file" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void f.text().then((text) => setRecipe({ skill: { name: f.name.replace(/\.md$/, '').replace(/[^\w.-]+/g, '-'), description: /^description:\s*"?(.*?)"?\s*$/m.exec(text)?.[1] ?? '', source: 'personal' }, text })) }} />
+      {recipe && <RecipeSheet recipe={recipe.skill} source={recipe.text} onSaved={() => void act(Promise.resolve())} onClose={() => setRecipe(undefined)} />}
       {adding === 'skill' && <SkillSheet text="" known={known} onAdd={add} onSaved={() => void act(Promise.resolve())} onClose={onAdded} />}
       {adding === 'skills' && <SourceSheet label="Where the skills are" button="Add" title="Add skills" note="Every folder with a SKILL.md found there is copied to your own skills." onClose={onAdded} onAdd={async (source) => { await api.installSkill(source); await act(Promise.resolve()) }} />}
     </>

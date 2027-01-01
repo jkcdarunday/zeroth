@@ -115,6 +115,8 @@ export interface ProviderHost {
   /** Streams response lines (SSE or NDJSON) with the idle timeout applied. */
   streamLines(url: string, init: RequestInit, signal: AbortSignal): AsyncGenerator<string>
   getJson<T>(url: string, init?: RequestInit, timeoutMs?: number): Promise<T>
+  /** Where an address is reached from here, for requests that a provider makes by itself. It differs when the server is on another computer. */
+  reach?(url: string): Promise<string>
   /** A complete Chat Completions client, for any runtime that serves that API. */
   openaiChat(options: OpenAIChatOptions, req: ChatRequest, signal: AbortSignal): AsyncIterable<StreamEvent>
   /** Lenient tool-argument parsing: accepts an object or a JSON string. */

@@ -1,6 +1,6 @@
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import type { SkillInfo } from '../shared/types'
+import type { RecipeField, SkillInfo } from '../shared/types'
 import { BUILTIN_SKILLS } from './builtinSkills'
 import { parseFrontmatter } from './frontmatter'
 import { repoRoot } from './git'
@@ -51,10 +51,25 @@ export async function loadSkills(workspace: string, globalDirs: string[], truste
         found.set(name, { name, description: description?.slice(1).find(Boolean) ?? 'Workflow script', source, workflow: true, script: path.join(place, entry), body: `Run the workflow script "${name}" with run_workflow and pass this as "input": $ARGUMENTS\nThen tell the user what came out.` })
         continue
       }
-      found.set(name, { name, description: parseFrontmatter(body).data.description ?? '', source, workflow: true, file: path.join(place, entry) })
+      found.set(name, { name, description: parseFrontmatter(body).data.description ?? '', source, workflow: true, ...fieldsOf(body), file: path.join(place, entry) })
     }
   }
   return [...found.values()].sort((a, b) => a.name.localeCompare(b.name))
+}
+
+/** What a recipe asks for. `fields:` in its head can say more about the words like $TOPIC in the text. */
+function fieldsOf(source: string): { fields?: RecipeField[] } {
+  const { body } = parseFrontmatter(source), head = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---/.exec(source)?.[1]
+  const told = ((head && (parseYaml(head) as { fields?: unknown } | undefined)?.fields) || {}) as Record<string, { label?: unknown; default?: unknown; options?: unknown } | undefined>
+  const text = (v: unknown) => (v === undefined || v === null ? undefined : String(v).slice(0, 2000))
+  const keys = [...new Set([...body.matchAll(/\$([A-Z_][A-Z0-9_]*)\b/g)].map((m) => m[1]!))].filter((k) => k !== 'ARGUMENTS').slice(0, 20)
+  return keys.length ? { fields: keys.map((key) => { const t = told[key]; return { key, label: text(t?.label), default: text(t?.default), ...(Array.isArray(t?.options) && { options: t.options.map(String).slice(0, 50) }) } }) } : {}
+}
+/** Writes a recipe of the user, or one that somebody passed on. */
+export async function saveRecipe(dir: string, name: string, text: string): Promise<void> {
+  if (!NAME.test(name)) throw new Error('A name has only letters, digits, dots and -.')
+  if (!parseFrontmatter(text).body.trim()) throw new Error('The recipe has no text.')
+  await mkdir(dir, { recursive: true }); await writeFile(path.join(dir, `${name}.md`), text)
 }
 
 const say = (v: unknown, max = 300) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : undefined)
