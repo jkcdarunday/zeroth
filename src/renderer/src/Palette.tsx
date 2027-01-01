@@ -1,4 +1,4 @@
-import { FileText, Folder, MessageSquare, TextSearch } from 'lucide-react'
+import { ArrowLeft, FileText, Folder, MessageSquare, TextSearch } from 'lucide-react'
 import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import type { TextHit } from '../../shared/api'
 import type { ThreadMeta } from '../../shared/types'
@@ -6,6 +6,7 @@ import { api } from './api'
 import { Button } from './Button'
 import { MenuButton } from './Menu'
 import { Overlay } from './Overlay'
+import { onPhone } from './phoneApp'
 
 export interface Command { label: string; hint?: string; keys?: string; icon?: ReactNode; /** Offered before anything is typed. */ quick?: boolean; run(): void }
 export type Filter = 'all' | 'threads' | 'actions' | 'files' | 'text'
@@ -70,6 +71,7 @@ export function Palette({ commands, threads: all, placeOf, threadId, recent, fir
   return (
     <Overlay className="top" onClose={onClose}>
       <div className="palette" role="dialog" aria-label="Command palette">
+        {onPhone() && <button className="icon leave" aria-label="Back" title="Back" onClick={onClose}><ArrowLeft /></button>}
         <input autoFocus aria-label="Command" placeholder="Search threads, actions and files" value={query}
           onChange={(e) => { setQuery(e.target.value); setIndex(0) }}
           onKeyDown={(e) => {

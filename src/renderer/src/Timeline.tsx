@@ -294,7 +294,7 @@ function Approval({ a, keys, fromChild, onError }: { a: ApprovalRequest; keys: b
             ? <><Button kind="primary" onClick={() => answer('always')}>Allow {/^(app|android|site tool|developer tools|send) /.test(a.origin) ? 'this' : 'this site'} in this thread</Button><Button {...once}>Allow once</Button>{a.site && <Button title={`For ${a.site}, in all threads`} onClick={() => answer('site')}>Always allow</Button>}</>
             : <Button kind="primary" {...once}>Allow once</Button>}
           {a.right && <Button title={`For ${a.right.host}, in all threads. Settings, Browser lists it.`} onClick={() => answer('site')}>Always allow {{ browse: 'this site', download: 'downloads', upload: 'uploads', tools: 'its tools' }[a.right.what]} here</Button>}
-          {a.rule && <button title="Commands starting like this will run in this project without a sandbox and without asking" onClick={() => answer('always')}>Always allow <code>{a.rule.join(' ').slice(0, 60)}</code></button>}
+          {a.rule && <Button title="Commands starting like this will run in this project without a sandbox and without asking" onClick={() => answer('always')}>Always allow <code>{a.rule.join(' ').slice(0, 60)}</code></Button>}
           {a.grant && <Button onClick={() => answer('always')}>Allow in this thread</Button>}
           {a.session && !a.origin && <Button onClick={() => answer('session')}>{a.session}</Button>}
           {a.mcpTool && <Button onClick={() => answer('always')}>Always allow this tool</Button>}

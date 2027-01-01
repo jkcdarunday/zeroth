@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { type Certificate, type ContextMenuParams, type DownloadItem, type Session, app, nativeImage, session } from 'electron'
+import { type Certificate, type ContextMenuParams, type DownloadItem, type Session, app, nativeImage, session, type NativeImage } from 'electron'
 import { type Shown, type Sight, fit, partOf, shareOf } from '../core/sight'
 import { USUAL } from '../shared/picture'
 import { framed } from './framed'
@@ -594,10 +594,10 @@ export class AgentBrowser {
     return (await this.cdp<{ data: string }>('Page.captureScreenshot', { format: 'png', clip: { x: v.pageX * zoom, y: v.pageY * zoom, width: w * zoom, height: h * zoom, scale: 1 / zoom } })).data
   }
   /** For watching from elsewhere, again and again. A picture in another size than on the screen makes the page jump there for a moment, so this takes it as it is. */
-  async glance(): Promise<ImageData> {
+  async glance(): Promise<NativeImage> {
     // A page that is not drawn may never answer.
     const now = await Promise.race([this.driver.glance?.().catch(() => undefined), sleep(1500).then(() => undefined)])
-    return now && !now.isEmpty() ? { mime: 'image/jpeg', base64: now.toJPEG(85).toString('base64') } : (await this.screenshot()).image
+    return now && !now.isEmpty() ? now : nativeImage.createFromBuffer(Buffer.from((await this.screenshot()).image.base64, 'base64'))
   }
   /** `sight` is that of the agent; without it the picture is for the user, and clicks do not refer to it. */
   async screenshot(sight?: Sight): Promise<{ image: ImageData; shown: Shown; /** As it was taken, in PNG. */ full: Buffer }> {
@@ -698,10 +698,19 @@ export class AgentBrowser {
     await sleep(400)
   }
 
-  /** Scrolls what lies at that place, at once and without the pointer. Both are parts of what is in sight. */
-  async wheel(by: { x: number; y: number }, at: { x: number; y: number }) {
-    const { w, h } = await this.size(), zoom = this.driver.zoom?.() ?? 1, part = (n: number) => Math.max(0, Math.min(.999, n)), way = (n: number) => Math.max(-3, Math.min(3, n))
+  /** Moves the page along with a finger of somebody who watches. Both are parts of what is in sight; `fresh` is a new touch. */
+  async drag(by: { x: number; y: number }, at: { x: number; y: number }, fresh: boolean) {
+    const way = (n: number) => Math.max(-5, Math.min(5, Number(n) || 0)), part = (n: number) => Math.max(0, Math.min(.999, Number(n) || 0))
+    if (await this.page<boolean>(`drag(${part(at.x)},${part(at.y)},${way(by.x)},${way(by.y)},${fresh})`)) return
+    const { w, h } = await this.size(), zoom = this.driver.zoom?.() ?? 1
     await this.cdp('Input.dispatchMouseEvent', { type: 'mouseWheel', x: part(at.x) * w, y: part(at.y) * h, deltaX: way(by.x) * w * zoom, deltaY: way(by.y) * h * zoom })
+  }
+  /** A tap of somebody who watches, at once and without the pointer on its way there. */
+  async tap(at: { x: number; y: number }) {
+    const { w, h } = await this.size(), event = { x: Math.round(at.x * w), y: Math.round(at.y * h) }
+    await this.cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', ...event })
+    await this.unlessDialog(this.cdp('Input.dispatchMouseEvent', { type: 'mousePressed', buttons: 1, button: 'left', clickCount: 1, ...event }))
+    await this.unlessDialog(this.cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', button: 'left', clickCount: 1, ...event }))
   }
   /** Selects whole words between two places, given as parts of what is in sight. */
   async selectText(from: { x: number; y: number }, to: { x: number; y: number }, done: boolean): Promise<string | undefined> {

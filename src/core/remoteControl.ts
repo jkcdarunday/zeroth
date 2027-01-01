@@ -14,7 +14,7 @@ import { ownCertificate } from './certificate'
 /** What a paired device may ask for: follow the work, talk to the agent, answer it. Nothing that changes
  *  settings, runs commands directly or writes files, so that a lost phone cannot widen its own rights. */
 const ALLOWED = ['dots', 'pages', 'readPage', 'createPage', 'writePage', 'changePage', 'pageVersions', 'pageVersion', 'addPagePicture', 'pagePicture', 'askPage', 'stopPageAsk', 'getState', 'getThread', 'projectInfo', 'createThread', 'updateThread', 'sideChat', 'rewind', 'retry', 'transcript', 'setArchived', 'fork', 'editMessage', 'unqueue', 'arrangeQueue', 'goalLimits', 'keepFile', 'search', 'send', 'approvePlan', 'aside', 'getSkills', 'listRoles', 'setRole',
-  'findFiles', 'readFile', 'listDir', 'threadFolders', 'terminalReplay', 'getChanges', 'pictureAt', 'contextUse', 'stop', 'hurry', 'resolveApproval', 'listModels', 'listPulls', 'viewPull', 'projectPack', 'browserShot', 'recordings',
+  'findFiles', 'readFile', 'listDir', 'threadFolders', 'terminalReplay', 'getChanges', 'pictureAt', 'contextUse', 'stop', 'hurry', 'resolveApproval', 'listModels', 'listPulls', 'viewPull', 'projectPack', 'browserShot', 'browserSeen', 'recordings',
   'recordingFrame', 'taskTimes', 'connectHost', 'takeLink', 'transcribe', 'speak', 'language'] as const satisfies (keyof Api)[]
 /** What the user can open to devices as well. */
 const RIGHTS: Record<DeviceRight, (keyof Api)[]> = {
@@ -61,6 +61,8 @@ export interface RemoteControlOptions {
   setDevices(d: Device[]): Promise<void>
   /** Whether the user sits at this computer and sees it there, so that a phone need not say it too. */
   there?(): boolean
+  /** Sends the pages of a thread as pictures until what it returns is called. Only where there is a browser. */
+  watchPage?(thread: string, as: string, width: number, send: (data: Buffer) => void): () => void
   /** Meeting points for phones from anywhere, in tests. */
   bootstrap?: unknown[]
 }
@@ -74,6 +76,7 @@ export class RemoteControl {
   private watching = new Map<ServerResponse, string>()
   /** Phones with the page closed, which want to know only when something needs the user. */
   private news = new Map<ServerResponse, string>()
+  private pages = new Map<ServerResponse, string>()
   private busy = new Set<string>()
   private authority?: string
   private beat?: ReturnType<typeof setInterval>
@@ -98,7 +101,7 @@ export class RemoteControl {
     const { on, anywhere, address, port, https, cert, key } = this.o.settings().remoteControl
     const at = on ? `${https ? 'https' : 'http'}://${address}:${port}` : '', print = `${at} ${cert} ${key} ${on && anywhere}`
     const known = new Set(this.o.settings().devices.map((d) => d.id))
-    for (const [res, id] of [...this.watching, ...this.news]) if (!known.has(id)) res.destroy()
+    for (const [res, id] of [...this.watching, ...this.news, ...this.pages]) if (!known.has(id)) res.destroy()
     this.anywhere.check()
     if (print === this.print) return
     await this.stop()
@@ -213,6 +216,17 @@ export class RemoteControl {
       list.set(res, device.id)
       res.on('close', () => list.delete(res))
       res.on('error', () => {})
+      return
+    }
+    if (url.pathname === '/page') {
+      const device = this.device(req), thread = url.searchParams.get('thread') ?? '', as = url.searchParams.get('as') ?? ''
+      if (!device) return json(401, {})
+      if (!this.o.watchPage || !thread || !/^[\w-]{16,64}$/.test(as)) return json(404, {})
+      res.writeHead(200, { 'content-type': 'application/octet-stream', 'cache-control': 'no-store', 'x-accel-buffering': 'no' })
+      req.socket.setNoDelay?.(true)
+      const end = this.o.watchPage(thread, as, Number(url.searchParams.get('width')), (b) => res.write(b))
+      this.pages.set(res, device.id)
+      res.on('close', () => { this.pages.delete(res); end() }); res.on('error', () => {})
       return
     }
     const plain = (type: string, data: string | Buffer) => { res.writeHead(200, { 'content-type': type, 'cache-control': 'no-cache' }); res.end(data) }

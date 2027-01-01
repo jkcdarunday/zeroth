@@ -1,45 +1,71 @@
 import { ArrowLeft, ArrowRight, ChevronDown, ChevronUp, RotateCw, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import type { BrowserState, ImageData, Thread } from '../../shared/types'
+import type { BrowserState, Thread } from '../../shared/types'
 import { addressOf } from './address'
 import { api } from './api'
 import { Button } from './Button'
-import { useFinger } from './farFinger'
+import { type Point, useFinger } from './farFinger'
+import { type Frame, watchPage } from './webBridge'
 
 /** The page on the computer as a picture, with taps and keys passed on. */
 export function FarBrowser({ thread, state, search, onError }: { thread: Thread; state?: BrowserState; search: string; onError(e: unknown): void }) {
-  const [image, setImage] = useState<ImageData>(), [address, setAddress] = useState(''), [text, setText] = useState(''), url = state?.tabs.find((t) => t.id === state.active)?.url ?? ''
-  const [chosen, setChosen] = useState('')
-  const id = thread.id, alive = useRef(true), looking = useRef(false), lively = useRef(0)
-  /** Takes pictures one after the other while something moves, otherwise now and then. */
-  const look = async () => {
-    if (looking.current || document.hidden) return
-    looking.current = true
-    do await api.browserShot(id, true).then((x) => { if (alive.current) setImage(x) }, () => new Promise((r) => setTimeout(r, 300))); while (alive.current && Date.now() < lively.current)
-    looking.current = false
+  const [there, setThere] = useState(false), [address, setAddress] = useState(''), [text, setText] = useState(''), [chosen, setChosen] = useState(''), url = state?.tabs.find((t) => t.id === state.active)?.url ?? ''
+  const empty = !url || url === 'about:blank', id = thread.id, canvas = useRef<HTMLCanvasElement>(null)
+  /** The finger is ahead of the picture by as much as the computer has not shown yet. The picture is moved by that, so that it follows at once. */
+  const way = useRef<{ as: string; n: number; to: Point; done: Point; /** Requests on their way. */ open: number; sent?: Point }>({ as: '', n: 0, to: { x: 0, y: 0 }, done: { x: 0, y: 0 }, open: 0 })
+  const place = () => {
+    const c = canvas.current, { to, done } = way.current
+    if (!c?.width) return
+    const by = Math.min(c.clientWidth / c.width, c.clientHeight / c.height), ahead = (a: number, b: number) => Math.max(-1, Math.min(1, b - a))
+    c.style.transform = to.x === done.x && to.y === done.y ? '' : `translate(${ahead(to.x, done.x) * c.width * by}px, ${ahead(to.y, done.y) * c.height * by}px)`
   }
-  const watch = (ms: number) => { lively.current = Math.max(lively.current, Date.now() + ms); void look() }
-  useEffect(() => { alive.current = true; watch(1500); const t = setInterval(() => void look(), 1500); return () => { alive.current = false; clearInterval(t) } }, [id, state?.active])
+  useEffect(() => {
+    let next: Frame | undefined, drawing = false, seen = 0, told = 0, telling = 0, over = false
+    /** One says it for all before, so a few at once are enough. A browser has six connections for all of this. */
+    const tell = async () => { if (telling >= 2) return; telling++; while (told !== seen && !over) { told = seen; await api.browserSeen(way.current.as, told).catch(() => {}) } telling-- }
+    const draw = async () => {
+      if (drawing) return
+      drawing = true
+      while (next && !over) {
+        const f = next, as = way.current.as; next = undefined
+        const picture = await createImageBitmap(f.data).catch(() => undefined), c = canvas.current
+        if (picture && c && !over && as === way.current.as) {
+          if (c.width !== picture.width || c.height !== picture.height) { c.width = picture.width; c.height = picture.height }
+          c.getContext('2d')!.drawImage(picture, 0, 0); picture.close(); c.dataset.n = String(f.n)
+          way.current.done = f.done; place(); setThere(true)
+        }
+        seen = f.n; void tell()
+      }
+      drawing = false
+    }
+    const stop = watchPage(id, () => { seen = told = 0; next = undefined; way.current = { as: crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join(''), n: 0, to: { x: 0, y: 0 }, done: { x: 0, y: 0 }, open: 0 }; return way.current.as }, innerWidth * devicePixelRatio, (f) => { next = f; void draw() })
+    return () => { over = true; stop() }
+  }, [id])
   useEffect(() => setAddress(url === 'about:blank' ? '' : url), [url])
-  type Touch = Parameters<typeof api.browserTouch>[1]
-  const touch = (what: Touch) => { setChosen(''); void api.browserTouch(id, what).then(() => watch(800)).catch(onError) }
-  const go = (a: Parameters<typeof api.browserNavigate>[1]) => { setChosen(''); void api.browserNavigate(id, a).then(() => watch(1500)).catch(onError) }
-  // One at a time: what the finger does meanwhile goes along with the next.
-  const next = useRef<Touch>(undefined), sending = useRef(false)
-  const send = async (what: Touch) => {
-    const n = next.current
-    next.current = n && 'move' in n && 'move' in what ? { move: { x: n.move.x + what.move.x, y: n.move.y + what.move.y }, at: what.at } : what
-    watch(600)
-    if (sending.current) return
-    sending.current = true
-    try { while (next.current) { const now = next.current; next.current = undefined; const said = await api.browserTouch(id, now); if ('select' in now && now.done) setChosen(said ?? '') } } catch (e) { next.current = undefined; onError(e) } finally { sending.current = false }
+  const touch = (what: Parameters<typeof api.browserTouch>[1]) => { setChosen(''); void api.browserTouch(id, what).catch(onError) }
+  const go = (a: Parameters<typeof api.browserNavigate>[1]) => { setChosen(''); void api.browserNavigate(id, a).catch(onError) }
+  /** The whole way is sent each time, so a few may be on their way at once. */
+  const drag = (at: Point) => {
+    const w = way.current
+    if (w.open >= 2) return
+    w.open++; const n = ++w.n
+    void api.browserTouch(id, { drag: { ...w.to }, at, as: w.as, n }).catch(onError).finally(() => { if (w !== way.current) return; w.open--; if (w.sent !== undefined && (w.sent.x !== w.to.x || w.sent.y !== w.to.y)) drag(at) })
+    w.sent = { ...w.to }
   }
-  const finger = useFinger({ tap: (click) => touch({ click }), scroll: (move, at) => void send({ move, at }), select: (from, to, done) => void send({ select: { from, to }, done }) })
+  const marking = useRef<{ next?: { from: Point; to: Point; done: boolean }; on?: boolean }>({})
+  const select = async (from: Point, to: Point, done: boolean) => {
+    const m = marking.current
+    m.next = { from, to, done }
+    if (m.on) return
+    m.on = true
+    try { while (m.next) { const { done, ...select } = m.next; m.next = undefined; const said = await api.browserTouch(id, { select, done }); if (done) setChosen(said ?? '') } } catch (e) { m.next = undefined; onError(e) } finally { m.on = false }
+  }
+  const finger = useFinger({ tap: (click) => touch({ click }), scroll: (by, at) => { const w = way.current; w.to = { x: w.to.x + by.x, y: w.to.y + by.y }; place(); drag(at) }, select: (from, to, done) => void select(from, to, done) })
   return <div className="far">
     <form className="bar" onSubmit={(e) => { e.preventDefault(); if (address.trim()) go({ url: addressOf(address.trim(), search) }) }}>
       <button type="button" className="icon" aria-label="Back" title="Back" onClick={() => go('back')}><ArrowLeft /></button><button type="button" className="icon" aria-label="Forward" title="Forward" onClick={() => go('forward')}><ArrowRight /></button><button type="button" className="icon" aria-label="Reload" title="Reload" onClick={() => go('reload')}><RotateCw /></button>
       <input className="grow" aria-label="Address" inputMode="url" autoCapitalize="off" value={address} onChange={(e) => setAddress(e.target.value)} /></form>
-    {image ? <img alt="The page on the computer" draggable={false} src={`data:${image.mime};base64,${image.base64}`} {...finger} /> : <p className="hint">Nothing to see yet. Give an address above.</p>}
+    <div className="sight"><canvas ref={canvas} hidden={empty} width={0} height={0} role="img" aria-label="The page on the computer" {...finger} />{(!there || empty) && <p className="hint">{empty ? 'Nothing to see yet. Give an address above.' : 'One moment…'}</p>}</div>
     {chosen && <div className="bar chosen"><span className="grow" translate="no">{chosen}</span><Button kind="primary" onClick={() => void navigator.clipboard.writeText(chosen).then(() => setChosen(''), onError)}>Copy</Button><button type="button" className="icon" aria-label="Close" title="Close" onClick={() => setChosen('')}><X /></button></div>}
     <form className="bar" onSubmit={(e) => { e.preventDefault(); touch(text ? { type: text } : { key: 'Enter' }); setText('') }}>
       <input className="grow" aria-label="Text to type into the page" placeholder="Tap a field above, then type here" value={text} onChange={(e) => setText(e.target.value)} />

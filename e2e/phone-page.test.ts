@@ -32,9 +32,18 @@ it('goes between list, thread and side panel with swipes', async () => {
   const code = (await p.locator('.timeline pre').first().boundingBox())!
   await swipe(300, code.y + code.height / 2, -200); expect(await pane()).toBe(false)
   await swipe(60, 540, 260, 0, async () => { expect(await list()).toBe(true); await p.screenshot({ path: '.artifacts/mob/swipe.png' }) })
-  expect(await list()).toBe(true); expect(await p.locator('.composer').count()).toBe(0)
-  await swipe(300, 600, -220); await p.locator('.composer').waitFor()
-  await swipe(300, 540, -220); expect(await pane()).toBe(true); await swipe(60, 600, 260); expect(await pane()).toBe(false); expect(await list()).toBe(false)
+  expect(await list()).toBe(true); expect(await p.locator('.composer').isVisible()).toBe(false)
+  // Both come along while the finger is still down, and go back when it turns round.
+  const left = (of: string) => p.locator(of).evaluate((e) => Math.round(e.getBoundingClientRect().left))
+  await swipe(330, 600, -200, 0, async () => { const x = await left('.stage'); expect(x).toBeGreaterThan(150); expect(x).toBeLessThan(250); await p.screenshot({ path: '.artifacts/mob/back.png' }) }); await p.locator('.composer').waitFor(); expect(await left('.stage')).toBe(0)
+  await swipe(330, 540, -100, 0, async () => { expect(await left('.pane')).toBeGreaterThan(250); await p.waitForTimeout(200) }); expect(await pane()).toBe(false)
+  await swipe(300, 540, -220, 0, async () => { const x = await left('.pane'); expect(x).toBeGreaterThan(120); expect(x).toBeLessThan(250); await p.screenshot({ path: '.artifacts/mob/pane.png' }) }); expect(await pane()).toBe(true); expect(await left('.pane')).toBe(0); await swipe(60, 600, 260); expect(await pane()).toBe(false); expect(await list()).toBe(false)
+})
+
+it('has no text that is smaller than in other apps', async () => {
+  const small = () => p.evaluate(() => [...document.querySelectorAll<HTMLElement>('.app *')].filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim()) && e.checkVisibility({ visibilityProperty: true }) && parseFloat(getComputedStyle(e).fontSize) < 14).map((e) => `${getComputedStyle(e).fontSize} ${e.textContent!.slice(0, 30)}`))
+  expect(await small()).toEqual([]); await swipe(60, 540, 260); expect(await small()).toEqual([])
+  expect(await p.locator('.thread .button-text').first().evaluate((e) => parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(16); await swipe(330, 600, -260); await p.locator('.composer').waitFor()
 })
 
 it('has the cursor right behind the text', async () => {
@@ -60,8 +69,8 @@ it('taps and scrolls a page of the computer where the finger is', async () => {
     await a.page.evaluate(async () => { const z = (window as any).zeroth, id = (await z.invoke('getState', [])).value.threads[0].id; await z.invoke('browserNavigate', [id, { url: 'http://127.0.0.1:47898/' }]) })
     await p.locator('.thread .open').first().tap(); await p.locator('.composer').waitFor(); if (!(await pane())) await p.getByRole('button', { name: 'Show the side panel' }).tap()
     await p.locator('.strip').getByText('127.0.0.1:47898').tap()
-    const img = p.locator('.far img'); await img.waitFor(); await p.waitForTimeout(2500); await p.screenshot({ path: '.artifacts/mob/far.png' })
-    const r = (await img.boundingBox())!, n = await img.evaluate((e: HTMLImageElement) => ({ w: e.naturalWidth, h: e.naturalHeight })), by = Math.min(r.width / n.w, r.height / n.h)
+    const img = p.locator('.far canvas'); await img.waitFor(); await p.waitForTimeout(2500); await p.screenshot({ path: '.artifacts/mob/far.png' })
+    const r = (await img.boundingBox())!, n = await img.evaluate((e: HTMLCanvasElement) => ({ w: e.width, h: e.height })), by = Math.min(r.width / n.w, r.height / n.h)
     const at = await inside('(() => { const b = document.querySelector("button").getBoundingClientRect(); return [(b.x + 60) / innerWidth, (b.y + 30) / innerHeight] })()') as [number, number]
     await p.touchscreen.tap(r.x + (r.width - n.w * by) / 2 + at[0] * n.w * by, r.y + at[1] * n.h * by)
     await expect.poll(() => inside('document.title'), { timeout: 8000 }).toBe('tapped')
@@ -78,10 +87,10 @@ it('taps and scrolls a page of the computer where the finger is', async () => {
     await swipe(r.x + r.width / 2, r.y + 200, 0, -150); await expect.poll(() => inside('scrollY'), { timeout: 8000 }).toBeGreaterThan(100)
     // The same while the computer shows something else.
     await a.page.getByRole('button', { name: 'Hide the side panel' }).click(); await p.waitForTimeout(2000)
-    const before = await img.getAttribute('src'); await inside('document.body.style.background = "green"'); await expect.poll(() => img.getAttribute('src'), { timeout: 8000 }).not.toBe(before)
+    const before = await img.getAttribute('data-n'); await inside('document.body.style.background = "green"'); await expect.poll(() => img.getAttribute('data-n'), { timeout: 8000 }).not.toBe(before)
     await p.waitForTimeout(1600); await p.screenshot({ path: '.artifacts/mob/far.png' })
     await a.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.hide()); await p.waitForTimeout(2000)
-    const hidden = await img.getAttribute('src'); await inside('document.body.style.background = "blue"'); await expect.poll(() => img.getAttribute('src'), { timeout: 9000 }).not.toBe(hidden)
+    const hidden = await img.getAttribute('data-n'); await inside('document.body.style.background = "blue"'); await expect.poll(() => img.getAttribute('data-n'), { timeout: 9000 }).not.toBe(hidden)
     const was = await inside('scrollY') as number; await swipe(r.x + r.width / 2, r.y + 100, 0, 200); expect(await inside('scrollY')).toBeLessThan(was - 100)
     // After a restart the computer only remembers the page until somebody looks at it.
     await a.restart(); await p.waitForTimeout(1000); await p.reload()

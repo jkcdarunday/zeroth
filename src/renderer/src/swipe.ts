@@ -1,13 +1,13 @@
 import { useEffect, useRef } from 'react'
 import { onPhone } from './phoneApp'
 
-/** What a swipe leads to. With `moves` that part of the page goes along with the finger. */
-export interface Swipe { moves?: string; /** Shows what lies under it meanwhile. */ over?: boolean; run(): void }
+/** What a swipe leads to. `part` goes along with the finger, out of sight, or into it when it `enters`. */
+export interface Swipe { part: string; enters?: boolean; /** Puts the part there, when the finger sets off. */ begin?(): void; /** It went back instead. */ cancel?(): void; run?(): void }
 export type Way = 'left' | 'right'
 
 /** Whether something between the finger and the page can still be scrolled that way, or needs the finger for itself. */
 function taken(from: Element, way: Way): boolean {
-  if (from.closest('textarea, input, select, .far img, canvas, .overlay, .menu-box, .menu-veil, .viewer, [role=dialog], .settings')) return true
+  if (from.closest('textarea, input, select, .sight, canvas, .overlay:not(.whole), .menu-box, .menu-veil, .viewer, .settings')) return true
   for (let e: Element | null = from; e && e !== document.body; e = e.parentElement) {
     if (e.scrollWidth <= e.clientWidth + 1 || !/auto|scroll/.test(getComputedStyle(e).overflowX)) continue
     if (way === 'right' ? e.scrollLeft > 0 : e.scrollLeft < e.scrollWidth - e.clientWidth - 1) return true
@@ -20,9 +20,12 @@ export function useSwipes(to: (way: Way) => Swipe | undefined) {
   const find = useRef(to)
   find.current = to
   useEffect(() => {
-    let start: { x: number; y: number; at: number; on: Element } | undefined, swipe: Swipe | undefined, part: HTMLElement | null = null, way: Way = 'right', by = 0
-    const app = () => document.querySelector<HTMLElement>('.app')
-    const clean = () => { part?.style.removeProperty('transform'); part?.style.removeProperty('transition'); app()?.removeAttribute('data-swipe') }
+    let start: { x: number; y: number; at: number; on: Element } | undefined, swipe: Swipe | undefined, way: Way = 'right', by = 0, speed = 0, last = { x: 0, at: 0 }
+    const app = () => document.querySelector<HTMLElement>('.app'), part = () => (swipe ? [...document.querySelectorAll<HTMLElement>(swipe.part)].at(-1) : undefined)
+    const clean = (p?: HTMLElement) => { p?.style.removeProperty('transform'); p?.style.removeProperty('transition'); app()?.removeAttribute('data-swipe') }
+    const put = (x: number, how = 'none') => { const p = part(); if (p) { p.style.transition = how; p.style.transform = `translateX(${x}px)` } }
+    /** Where it is while the finger is there. */
+    const at = () => (swipe?.enters ? (way === 'left' ? innerWidth : -innerWidth) : 0) + by
     const begin = (e: TouchEvent) => {
       const t = e.touches[0]!
       start = e.touches.length === 1 && !swipe && onPhone() && getSelection()?.isCollapsed !== false ? { x: t.clientX, y: t.clientY, at: e.timeStamp, on: e.target as Element } : undefined
@@ -38,23 +41,26 @@ export function useSwipes(to: (way: Way) => Swipe | undefined) {
         // Mostly up or down is scrolling.
         swipe = Math.abs(x) > Math.abs(y) * 1.4 && !taken(start.on, way) ? find.current(way) : undefined
         if (!swipe) { start = undefined; return }
-        part = swipe.moves ? document.querySelector<HTMLElement>(swipe.moves) : null
-        if (part && swipe.over) app()?.setAttribute('data-swipe', '')
+        app()?.setAttribute('data-swipe', ''); last = { x: t.clientX, at: e.timeStamp }; speed = 0
+        // From here on, so that nothing jumps by the way that it took to tell.
+        start.x = t.clientX
+        swipe.begin?.()
       }
       e.preventDefault()
-      by = way === 'right' ? Math.max(0, x) : Math.min(0, x)
-      if (part) { part.style.transition = 'none'; part.style.transform = `translateX(${by}px)` }
+      by = way === 'right' ? Math.max(0, t.clientX - start.x) : Math.min(0, t.clientX - start.x)
+      if (e.timeStamp > last.at) { speed = speed * .3 + (t.clientX - last.x) / (e.timeStamp - last.at) * .7; last = { x: t.clientX, at: e.timeStamp } }
+      put(at())
     }
     const end = (e: TouchEvent) => {
-      const s = swipe, from = start
+      const s = swipe
+      if (!s || !start) { start = undefined; return }
       start = undefined
-      if (!s || !from) return
-      const fast = Math.abs(by) / Math.max(1, e.timeStamp - from.at) > .45 && Math.abs(by) > 30
-      const go = e.type === 'touchend' && (fast || Math.abs(by) > (part ? innerWidth * .35 : 70))
-      const done = () => { swipe = undefined; if (go) s.run(); requestAnimationFrame(() => { if (!swipe) clean() }) }
-      if (!part) return done()
-      part.style.transition = 'transform .18s ease-out'; part.style.transform = go ? `translateX(${way === 'right' ? '100%' : '-100%'})` : 'translateX(0)'
-      setTimeout(done, 190)
+      const along = way === 'right' ? speed : -speed, still = e.timeStamp - last.at > 90
+      // A flick is enough, and one back takes it back.
+      const go = e.type === 'touchend' && (!still && Math.abs(along) > .35 ? along > 0 : Math.abs(by) > innerWidth * .4)
+      const out = (way === 'right' ? 1 : -1) * innerWidth * (s.enters ? -1 : 1)
+      put(go === !!s.enters ? 0 : out, 'transform .2s ease-out')
+      setTimeout(() => { const p = part(); if (go) s.run?.(); else s.cancel?.(); swipe = undefined; requestAnimationFrame(() => { if (!swipe) clean(p) }) }, 200)
     }
     window.addEventListener('touchstart', begin, { passive: true }); window.addEventListener('touchmove', move, { passive: false }); window.addEventListener('touchend', end); window.addEventListener('touchcancel', end)
     return () => { clean(); window.removeEventListener('touchstart', begin); window.removeEventListener('touchmove', move); window.removeEventListener('touchend', end); window.removeEventListener('touchcancel', end) }

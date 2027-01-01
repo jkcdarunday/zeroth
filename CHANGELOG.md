@@ -102,6 +102,8 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 - On phones, swipe right for the list of threads and left for the side panel, and pull menus down to close them. Text is larger, and the cursor stands right behind it.
 - Watching a page from a phone no longer makes it jump on the computer, and a finger scrolls it.
 - On a phone, pages of the computer follow the finger and glide on, holding selects text to copy, and pages that the computer has not loaded yet open as well.
+- Pages of the computer are much quicker on a phone: pictures are pushed instead of asked for one by one, and the page moves with the finger at once.
+- On phones, the thread and the side panel come along with the finger in both directions, text is larger everywhere, tabs keep their names, and search has a way back.
 
 ## 0.0.4 (2026-12-31)
 

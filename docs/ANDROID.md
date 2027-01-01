@@ -9,7 +9,7 @@ The phone finds the computer by a key, over [HyperDHT](https://github.com/holepu
 
 **Several computers:** tap the name of the computer above the list of threads. Each is paired on its own.
 
-**Notifications:** tap "Notify on this phone" below the list. The app then stays connected while it is closed, since there is no server in between that could wake it. Android shows a silent entry for that, and it takes some battery. Nothing is sent to the phone while you are using Zeroth on the computer.
+**Notifications:** tap "Notify me" below the list. The app then stays connected while it is closed, since there is no server in between that could wake it. Android shows a silent entry for that, and it takes some battery. Nothing is sent to the phone while you are using Zeroth on the computer.
 
 ## When no connection comes about
 

@@ -1,3 +1,4 @@
+import { PageStream } from './pageStream'
 import { existsSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -184,6 +185,7 @@ async function main() {
     })))
     return b
   }
+  const stream = new PageStream((id) => browserFor(id).awake)
   const profileOf = (id: string): Profile => {
     if (remotes.hostOf(id)) return undefined
     const { webOnly, project } = engine.getThread(id)
@@ -410,13 +412,13 @@ async function main() {
     testChannel: (id) => channels.test(id),
     browserTouch: async (id, what) => {
       const b = browserFor(id).awake
-      if ('move' in what) return b.wheel(what.move, what.at)
-      if ('select' in what) return b.selectText(what.select.from, what.select.to, what.done)
-      if ('click' in what) { const s = await b.size(); await b.click(Math.round(what.click.x * s.w), Math.round(what.click.y * s.h)) }
+      if ('drag' in what) return stream.drag(what.as, what.drag, what.at, what.n)
+      if ('select' in what) return b.selectText(what.select.from, what.select.to, what.done).finally(() => stream.stir(id))
+      if ('click' in what) await b.tap(what.click)
       else if ('type' in what) await b.type(what.type.slice(0, 5000), false, AbortSignal.timeout(30_000))
       else if ('key' in what) await b.key(what.key)
       else await b.scroll(Math.max(-3000, Math.min(3000, what.scroll)))
-      b.hideCursor()
+      b.hideCursor(); stream.stir(id)
     },
     computerProblem: async () => { await listenForStop?.(); return { problem: typeof desk === 'string' ? desk : undefined, stopKey } },
     pickFolder: async () => (await dialog.showOpenDialog(window, { properties: ['openDirectory', 'createDirectory'] })).filePaths[0],
@@ -518,7 +520,8 @@ async function main() {
     },
     chromeTabs: async () => (await ownChrome()).tabs(),
     chromeAttach: async (id, tab) => { const page = await (await ownChrome()).page(tab); browserFor(id).turn(browserFor(id).add(page)) },
-    browserShot: async (id, watching) => { const b = browserFor(id).awake; return watching ? b.glance() : (await b.screenshot()).image },
+    browserShot: async (id) => (await browserFor(id).awake.screenshot()).image,
+    browserSeen: async (as, n) => stream.seen(as, n),
     recordings: async (id) => listRecordings(filmsOf(id)),
     recordingFrame: async (id, recording, n) => recordingFrame(filmsOf(id), recording, n),
     saveAs: async (name, base64) => {
@@ -705,7 +708,7 @@ async function main() {
     emit({ type: 'settings', settings: engine.settings })
   }
   const control = new RemoteControl({
-    files: path.join(import.meta.dirname, '../renderer'), settings: () => engine.settings, setDevices, call: run, data, icon,
+    files: path.join(import.meta.dirname, '../renderer'), settings: () => engine.settings, setDevices, call: run, data, icon, watchPage: (thread, as, width, send) => stream.start(thread, as, width, send),
     // Zeroth in front says nothing by itself: the user may have left it so and gone.
     there: () => window.isFocused() && powerMonitor.getSystemIdleTime() < 60,
     projects: () => [...engine.settings.recentWorkspaces, ...remotes.projects()],

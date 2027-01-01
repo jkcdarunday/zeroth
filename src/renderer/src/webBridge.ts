@@ -66,6 +66,40 @@ export const webBridge: Bridge = {
   },
 }
 
+/** What a picture of a page says about itself: its number, and how far the page had come along with the finger. */
+export interface Frame { n: number; done: { x: number; y: number }; data: Blob }
+/** The pages of a thread as pictures, pushed by the computer, for as long as somebody looks. */
+export function watchPage(thread: string, as: () => string, width: number, fn: (f: Frame) => void): () => void {
+  let stop = new AbortController(), ended = false
+  const run = async () => {
+    const mine = stop = new AbortController()
+    while (!mine.signal.aborted) {
+      try {
+        const r = await fetch(`${home()}/page?${new URLSearchParams({ thread, as: as(), width: String(width) })}`, { headers: key(), signal: mine.signal })
+        if (r.ok) {
+          const reader = r.body!.getReader()
+          let rest = new Uint8Array(0)
+          for (;;) {
+            const { value, done } = await reader.read()
+            if (done) break
+            const all = new Uint8Array(rest.length + value.length); all.set(rest); all.set(value, rest.length); rest = all
+            for (; rest.length >= 8;) {
+              const v = new DataView(rest.buffer, rest.byteOffset), meta = v.getUint32(0), size = v.getUint32(4), end = 8 + meta + size
+              if (rest.length < end) break
+              fn({ ...(JSON.parse(new TextDecoder().decode(rest.subarray(8, 8 + meta))) as Omit<Frame, 'data'>), data: new Blob([rest.slice(8 + meta, end)], { type: 'image/jpeg' }) })
+              rest = rest.slice(end)
+            }
+          }
+        }
+      } catch {}
+      if (!mine.signal.aborted) await new Promise((r) => setTimeout(r, 1000))
+    }
+  }
+  const look = () => { stop.abort(); if (!document.hidden && !ended) void run() }
+  look(); document.addEventListener('visibilitychange', look)
+  return () => { ended = true; stop.abort(); document.removeEventListener('visibilitychange', look) }
+}
+
 export const notifies = () => localStorage.getItem('notify') === 'on' && 'Notification' in window && Notification.permission === 'granted'
 export async function switchNotifies(on: boolean): Promise<boolean> {
   if (on && (await Notification.requestPermission()) !== 'granted') throw new Error('The browser does not allow notifications for this page.')

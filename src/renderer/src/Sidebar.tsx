@@ -144,9 +144,9 @@ export function Sidebar({ threads: all, second, statuses, approvals, hosts, doin
 /** Phones show notifications only over https, and only when asked by a tap. */
 function NotifyHere({ onError }: { onError(e: unknown): void }) {
   const [on, setOn] = useState(() => (inApp ? !!phoneApp.state().notify : notifies()))
-  if (inApp) return <Button icon={<Bell />} className="entry" aria-pressed={on} onClick={() => setOn(!!phoneApp.notify(!on).notify)}>{on ? 'Notifications are on' : 'Notify on this phone'}</Button>
+  if (inApp) return <Button icon={<Bell />} className="entry" aria-pressed={on} onClick={() => setOn(!!phoneApp.notify(!on).notify)}>{on ? 'Notifies you' : 'Notify me'}</Button>
   if (!('Notification' in window) || !navigator.serviceWorker) return <small className="hint">Notifications need https, see Settings, Connections on the computer.</small>
-  return <Button icon={<Bell />} className="entry" aria-pressed={on} onClick={() => void switchNotifies(!on).then(setOn).catch(onError)}>{on ? 'Notifications are on' : 'Notify on this device'}</Button>
+  return <Button icon={<Bell />} className="entry" aria-pressed={on} onClick={() => void switchNotifies(!on).then(setOn).catch(onError)}>{on ? 'Notifies you' : 'Notify me'}</Button>
 }
 
 /** Which entries stand at the top, and in which order. */

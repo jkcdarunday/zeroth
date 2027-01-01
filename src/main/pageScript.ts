@@ -131,6 +131,8 @@ export function pageAgent() {
     return { kind: 'send', name: button ? words(button) : 'the form' }
   }
 
+  /** What a finger of somebody who watches moves, from its touch on. */
+  const held: { under?: Element[] } = {}
   g.__hk = {
     snapshot(max: number) {
       refs = []
@@ -393,6 +395,25 @@ export function pageAgent() {
     },
     overlay(show: boolean) {
       if (host) host.style.display = show ? '' : 'none'
+    },
+    /** Scrolls what lies there, all in parts of the window. False when only the browser can do it. */
+    async drag(x: number, y: number, dx: number, dy: number, fresh: boolean) {
+      if (fresh || !held.under) {
+        let e: Element | null = document.elementFromPoint(x * innerWidth, y * innerHeight)
+        while (e?.shadowRoot) { const inner: Element | null = e.shadowRoot.elementFromPoint(x * innerWidth, y * innerHeight); if (!inner || inner === e) break; e = inner }
+        if (e && /^(iframe|frame|embed|object|canvas)$/i.test(e.tagName)) { held.under = undefined; return false }
+        const found: Element[] = []
+        for (; e; e = e.parentElement ?? ((e.getRootNode() as ShadowRoot).host ?? null)) if (e !== document.documentElement && e !== document.body && /auto|scroll|overlay/.test(getComputedStyle(e).overflow) && (e.scrollHeight > e.clientHeight || e.scrollWidth > e.clientWidth)) found.push(e)
+        held.under = [...found, document.scrollingElement ?? document.documentElement]
+      }
+      for (const e of held.under) {
+        const { scrollLeft, scrollTop } = e
+        e.scrollBy({ left: dx * innerWidth, top: dy * innerHeight, behavior: 'instant' })
+        if (e.scrollLeft !== scrollLeft || e.scrollTop !== scrollTop) break
+      }
+      // Until it is drawn. A page out of sight may not get to that.
+      await Promise.race([new Promise((r) => requestAnimationFrame(r)), new Promise((r) => setTimeout(r, 30))])
+      return true
     },
     /** Words between two places, given as parts of the window. */
     selectText(x1: number, y1: number, x2: number, y2: number) {

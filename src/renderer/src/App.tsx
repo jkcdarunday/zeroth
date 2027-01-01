@@ -204,7 +204,8 @@ export function App() {
   const [trail, setTrail] = useState<{ ids: string[]; at: number }>({ ids: [], at: -1 })
 
   /** On a phone the list and the thread take turns. */
-  const toList = () => { current.current = undefined; setThread(undefined) }
+  const [listed, setListed] = useState(false)
+  const toList = () => { current.current = undefined; if (innerWidth <= 760) setListed(true); else setThread(undefined) }
   /** Back to the thread from the library, the scheduled tasks and so on. */
   const leave = () => { setPlace(undefined); setPulls(false); setScheduled(false); setShelf(false) }
   /** Puts a thread into the window, and leaves alone what is open over it: for what the app does by itself. */
@@ -213,6 +214,7 @@ export function App() {
     const { thread: t, status, terminals: open } = await api.getThread(id)
     if (current.current !== id) return
     setThread(t)
+    setListed(false)
     localStorage.setItem('last', JSON.stringify(id))
     setOpenTabs((x) => (x.includes(id) ? x : [...x, id].slice(-MAX_TABS)))
     if (!moving) setTrail((x) => (x.ids[x.at] === id ? x : { ids: [...x.ids.slice(0, x.at + 1), id].slice(-50), at: Math.min(x.at + 1, 49) }))
@@ -483,20 +485,21 @@ export function App() {
     back: () => {
       if (closeTop()) return true
       if (place || pulls || scheduled || shelf) { leave(); return true }
-      if (thread && panels[thread.id]?.open) { setPanel(thread.id, (p) => ({ ...p, open: false })); return true }
+      if (!thread || listed) return false
+      if (panels[thread.id]?.open) { setPanel(thread.id, (p) => ({ ...p, open: false })); return true }
       if (summary) { setSummary(false); return true }
-      if (thread) { toList(); return true }
-      return false
+      toList()
+      return true
     },
   }
-  const last = useRef<string>(undefined)
-  if (thread) last.current = thread.id
   useSwipes((way) => {
-    if (!isRemote) return undefined
-    if (place || pulls || scheduled || shelf) return way === 'right' ? { run: leave } : undefined
-    if (!thread) { const id = last.current; return way === 'left' && id ? { run: () => void openThread(id).catch(fail) } : undefined }
-    if (panels[thread.id]?.open) return way === 'right' ? { moves: '.pane', run: () => setPanel(thread.id, (p) => ({ ...p, open: false })) } : undefined
-    return way === 'right' ? { moves: '.stage', over: true, run: toList } : { run: () => actionOf.panel() }
+    if (!isRemote || innerWidth > 760) return undefined
+    const close = () => { if (thread) setPanel(thread.id, (p) => ({ ...p, open: false })) }
+    if (place || pulls || scheduled || shelf) return way === 'right' ? { part: '.overlay.whole', run: leave } : undefined
+    if (!thread) return undefined
+    if (listed) return way === 'left' ? { part: '.stage', enters: true, run: () => { setListed(false); void openThread(thread.id).catch(fail) } } : undefined
+    if (panels[thread.id]?.open) return way === 'right' ? { part: '.pane', run: close } : undefined
+    return way === 'right' ? { part: '.stage', run: toList } : { part: '.pane', enters: true, begin: () => actionOf.panel(), cancel: close }
   })
   heard.current = (e) => {
     const s = state?.settings
@@ -735,7 +738,7 @@ export function App() {
   const actions = (thread && state.settings.projects[thread.project]?.actions.filter((a) => a.name && a.command)) || []
 
   const top = new Map(state.threads.map((t) => [t.id, t.parentId ?? t.id]))
-  const gone = (id: string) => { leaveOut([id]); if (id === second) setSecond(undefined); if (current.current === id) { current.current = undefined; setThread(undefined) } }
+  const gone = (id: string) => { leaveOut([id]); if (id === second) setSecond(undefined); if (current.current === id) current.current = undefined; setThread((t) => (t?.id === id ? undefined : t)) }
   const recent = [...new Set([...state.settings.recentWorkspaces, ...state.threads.filter((t) => !t.loose && !t.parentId && !t.archived).map((t) => t.project)])].filter((w) => !hostName(w) || state.hosts.some((h) => h.status === 'on' && h.name === hostName(w)))
   const places = (
     <>
@@ -750,7 +753,7 @@ export function App() {
     </>
   )
   const doings: Doings = {
-    settings: state.settings, projects: recent, current: thread?.id, fail, say: setNotice, save: (p) => { noteSettings(state.settings, p); return saveSettings(p) }, removed: gone, start: (p) => { narrow(); void start(p) }, add: () => setPrompting({}),
+    settings: state.settings, projects: recent, current: listed ? undefined : thread?.id, fail, say: setNotice, save: (p) => { noteSettings(state.settings, p); return saveSettings(p) }, removed: gone, start: (p) => { narrow(); void start(p) }, add: () => setPrompting({}),
     open: (id) => { narrow(); if (id === second) setSecond(undefined); openThread(id).catch(fail) }, beside: setSecond, rename: (id) => setRenaming(id), configure: (p) => { setConfiguring(p); openSettings('projects') }, remove: setRemoving, pull: (project, number) => { leave(); setPulls({ project, number }) },
   }
   const said = notice && <div className="aside"><div><span className="lines">{notice}</span><button className="icon" aria-label="Dismiss" title="Dismiss" onClick={() => setNotice(undefined)}><X /></button></div></div>
@@ -770,7 +773,7 @@ export function App() {
   const appActions = { onText: (x: string) => composer.current?.insert(x), onContext: (n: string, x: string) => composer.current?.attachText(n, x), aside: panel.items.flatMap((x) => (x.kind === 'app' && x.of ? [x.of] : [])), onAside: (call: string) => { if (thread) setPanel(thread.id, (p) => showItem(p, itemOf('app', call))) } }
   return (
     <LookContext value={{ ...lookOf(state.settings, !!finding), contained: !!contained }}>
-    <div className={`app ${wide && panel.open && thread ? 'wide' : ''} ${isRemote ? 'remote' : ''} ${thread ? '' : 'none-open'} ${state.settings.layout}`}>
+    <div className={`app ${wide && panel.open && thread ? 'wide' : ''} ${isRemote ? 'remote' : ''} ${thread && !listed ? '' : 'none-open'} ${state.settings.layout}`}>
       {!isRemote && <TopBar bare={setup} open={openTabs} threads={state.threads} current={thread?.id} statuses={statuses} waiting={new Set(approvals.map((a) => top.get(a.threadId) ?? a.threadId))}
         back={trail.at > 0} forward={trail.at < trail.ids.length - 1} onBack={() => walk(-1)} onForward={() => walk(1)} onSidebar={() => setSidebar(!sidebar)}
         onSelect={(id) => void openThread(id).catch(fail)} onClose={closeTab} onNew={() => void start()}

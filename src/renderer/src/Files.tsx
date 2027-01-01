@@ -8,6 +8,7 @@ import { Button } from './Button'
 import { langOf, paintLines } from './code'
 import { MenuButton } from './Menu'
 import { folderName } from './places'
+import { onPhone } from './phoneApp'
 import { CommentForm } from './PlanPane'
 import { Preview, Readable, readable } from './Preview'
 import type { ReviewComment } from './Review'
@@ -178,7 +179,7 @@ function Tree({ thread, file, changed, onFile, onError }: { thread: Thread; file
   const list = only ? [...changed.keys()].filter((f) => f.toLowerCase().includes(query.trim().toLowerCase())) : hits
   return (
     <div className="tree" role="navigation" aria-label="Files">
-      <label className="tree-find"><Search /><input type="search" aria-label="Find a file" placeholder="Find a file" autoFocus={!file} value={query} onChange={(e) => setQuery(e.target.value)} /></label>
+      <label className="tree-find"><Search /><input type="search" aria-label="Find a file" placeholder="Find a file" autoFocus={!file && !onPhone()} value={query} onChange={(e) => setQuery(e.target.value)} /></label>
       {changed.size > 0 && <div className="chips"><Button aria-pressed={!only} onClick={() => setOnly(false)}>All files</Button><button aria-pressed={only} onClick={() => setOnly(true)}>Changed<small>{changed.size}</small></button></div>}
       {list ? <ul>{list.map((f) => <li key={f}><button className={f === file ? 'on' : ''} title={f} aria-label={f} onClick={() => onFile(f)}>{fileIcon(f)}<span>{folderName(f)}</span><small>{f.slice(0, -folderName(f).length)}</small></button></li>)}{!list.length && <p className="hint">No file matches.</p>}</ul>
         : <Branch threadId={thread.id} dir="" file={file} changed={changed} onFile={onFile} onError={onError} />}
