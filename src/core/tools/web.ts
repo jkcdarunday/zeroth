@@ -11,10 +11,12 @@ async function askExa(query: string, signal: AbortSignal): Promise<string> {
     method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' }, signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)]),
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'web_search_exa', arguments: { query, numResults: 8 } } }),
   })
-  if (res.status === 429) throw new Error('Exa allows no more searches for now. Use the browser instead.')
+  const full = 'Exa allows no more free searches for now. Use the browser instead.'
+  if (res.status === 429) throw new Error(full)
   if (!res.ok) throw new Error(`Exa answered ${res.status}. Use the browser instead.`)
   const body = await res.text(), said = JSON.parse(/^data:\s*(.+)$/m.exec(body)?.[1] ?? body) as { error?: { message?: string }; result?: { isError?: boolean; content?: { text?: string }[] } }
   const text = said.result?.content?.map((c) => c.text ?? '').join('\n').trim() ?? ''
+  if ((said.error || said.result?.isError) && /rate limit/i.test(said.error?.message ?? text)) throw new Error(full)
   if (said.error || said.result?.isError) throw new Error(`Exa could not search: ${(said.error?.message ?? text).slice(0, 300)}`)
   return text.split(/\n+---\n+/).map((part, i) => `${i + 1}. ${part.trim().slice(0, 700)}`).join('\n\n').slice(0, 7000) || 'Nothing found.'
 }

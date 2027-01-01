@@ -7,7 +7,7 @@ import { type PageProps, Pick, Row, Text } from './SettingsParts'
 const WORDS = { none: 'Not set up', making: 'Being set up', running: 'Running', stopped: 'Starts with the next search' }
 const NOTES = {
   browser: 'The agent opens a search page in its browser. That is slower and fills more of its context.',
-  exa: 'Works at once, without an account. The words of each search go to the company Exa, which limits how many there are.',
+  exa: 'Works at once, without an account. The words of each search go to the company Exa, which allows only a few for free in a while. After that the agent uses its browser.',
   here: 'SearXNG asks several search engines at once, without an account. The words of a search go to them.',
   server: 'The address of a SearXNG server. It has to allow json under search.formats.',
 }
