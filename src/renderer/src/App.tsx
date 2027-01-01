@@ -433,7 +433,7 @@ export function App() {
       }
       case 'cd': { const to = rest && recent.find((p) => p === rest || projectName(state!.settings, p).toLowerCase() === rest.toLowerCase()); if (!to) throw new Error(`Write /cd and one of your projects: ${recent.map((p) => projectName(state!.settings, p)).join(', ')}.`); return start(to) }
       case 'theme': { const to = ['dark', 'light', 'system'].find((x) => x === rest.toLowerCase()) as Settings['theme'] | undefined; if (!to) throw new Error('Write /theme and dark, light or system.'); return saveSettings({ theme: to }) }
-      case 'pet': return saveSettings({ pet: state!.settings.pet ? '' : 'kestrel' })
+      case 'pet': { const { pet } = state!.settings; if (pet) localStorage.setItem('pet-last', pet); return saveSettings({ pet: pet ? '' : (localStorage.getItem('pet-last') ?? 'kestrel') as Settings['pet'] }) }
       case 'reasoning': {
         const level = (Object.entries(EFFORTS) as [Thread['effort'], string][]).find(([k, name]) => k === rest || name.toLowerCase() === rest.toLowerCase())?.[0]
         if (!level) throw new Error(`Write /reasoning and one of: ${state!.settings.efforts.join(', ')}.`)

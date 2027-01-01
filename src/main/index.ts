@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { cp, readFile, writeFile, stat } from 'node:fs/promises'
+import { cp, mkdir, readFile, writeFile, stat } from 'node:fs/promises'
 import { homedir, release, userInfo } from 'node:os'
 import { randomUUID } from 'node:crypto'
 import path from 'node:path'
@@ -445,7 +445,16 @@ async function main() {
       return `${PAGE}://${id}/`
     },
     hush: (quiet) => hush.set(quiet),
-    showData: async (which) => {
+    showData: async (which, project) => {
+      if (which === 'settings' && project) {
+        if (!engine.settings.recentWorkspaces.includes(project) && !engine.settings.projects[project]) throw new Error('That project is unknown.')
+        const own = path.join(project, '.agents', 'settings.json')
+        await mkdir(path.dirname(own), { recursive: true })
+        await writeFile(own, '{\n  "rules": [],\n  "files": []\n}\n', { flag: 'wx' }).catch((e: NodeJS.ErrnoException) => { if (e.code !== 'EEXIST') throw e })
+        const problem = await shell.openPath(own)
+        if (problem) throw new Error(problem)
+        return
+      }
       // Out of the package, because a browser has to read it.
       if (which === 'extension') await cp(path.join(import.meta.dirname, '../browser-extension'), path.join(data, 'browser-extension'), { recursive: true })
       const at = { extension: path.join(data, 'browser-extension'), settings: path.join(data, 'settings.json'), data, copies: engine.settings.copies.folder || path.join(data, 'worktrees'), logs: path.dirname(log.file) }[which]

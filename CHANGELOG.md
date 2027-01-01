@@ -32,6 +32,10 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 - Pull requests: merge as soon as the checks pass, put a suggested change into the files, and see the threads about one. Viewed files stay marked until they change.
 - A thread can follow its pull request: failed checks and new comments go to the agent, from people who may write to the repository. A setting archives threads whose pull request was merged.
 - The start of branch names in the settings also holds for branches that the agent makes.
+- New threads can start with one of your profiles, in general or for a project. A project can also have its own length of answers, and its settings file opens from the settings.
+- Enter can send single lines while several lines need `Ctrl+Enter`; the box for editing a message follows the same rule. While the agent works, `Ctrl+Enter` sends the other way than usual.
+- The sizes of the interface and of code reach more places and go in half pixels. Light and dark can have their own fonts.
+- Three more pets, and `/pet` brings back the one you had. Smart punctuation knows arrows and signs. Spoken languages are chosen from a list.
 
 ## 0.0.4 (2026-12-31)
 

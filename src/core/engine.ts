@@ -690,7 +690,12 @@ export class Engine {
   // --- models ---
 
   /** What a new thread in this project starts with. */
-  private defaults = (project: string, s = this.settings) => { const own = s.projects[project]; return { model: own?.model ?? s.defaultModel, approvalMode: withoutFull(own?.approvalMode ?? stricter(this.ownFile(project).approvalMode, s.defaultApprovalMode), s), effort: own?.effort ?? this.ownFile(project).effort ?? s.defaultEffort } }
+  private defaults = (project: string, s = this.settings) => {
+    const own = s.projects[project], strict = this.ownFile(project).approvalMode
+    // A profile holds unless the project says something of its own.
+    const wanted = own?.profile ?? (own?.approvalMode || strict ? undefined : s.defaultProfile), profile = s.profiles.find((p) => p.id === wanted)
+    return { model: own?.model ?? s.defaultModel, approvalMode: withoutFull(profile?.mode ?? own?.approvalMode ?? stricter(strict, s.defaultApprovalMode), s), profile: profile?.id, effort: own?.effort ?? this.ownFile(project).effort ?? s.defaultEffort }
+  }
 
   setSettings(settings: Settings) {
     const before = this.settings
@@ -700,7 +705,7 @@ export class Engine {
       if (t.messages.length || t.parentId) continue
       const was = this.defaults(t.project, before), now = this.defaults(t.project), next: Partial<typeof now> = {}
       if (same(t.model, was.model) && !same(now.model, was.model)) next.model = now.model
-      if (t.approvalMode === was.approvalMode && now.approvalMode !== was.approvalMode) next.approvalMode = now.approvalMode
+      if (t.approvalMode === was.approvalMode && t.profile === was.profile && (now.approvalMode !== was.approvalMode || now.profile !== was.profile)) Object.assign(next, { approvalMode: now.approvalMode, profile: now.profile })
       if (t.effort === was.effort && now.effort !== was.effort) next.effort = now.effort
       if (Object.keys(next).length) this.patch(t, next)
     }
@@ -1421,7 +1426,7 @@ export class Engine {
     if (own) this.roleOf.set(t.id, own)
     else this.roleOf.delete(t.id)
     const skills = await this.skills(t)
-    const mcpServers = this.serverNames(t), wishes = [t.webOnly ? '' : this.settings.instructions.trim(), styleText(this.settings), !t.webOnly && this.settings.git.branchPrefix && `Names of new git branches start with "${this.settings.git.branchPrefix}".`].filter(Boolean).join('\n\n'), persona = this.deps.persona?.(t)
+    const mcpServers = this.serverNames(t), wishes = [t.webOnly ? '' : this.settings.instructions.trim(), styleText({ ...this.settings, verbosity: this.settings.projects[t.project]?.verbosity ?? this.settings.verbosity }), !t.webOnly && this.settings.git.branchPrefix && `Names of new git branches start with "${this.settings.git.branchPrefix}".`].filter(Boolean).join('\n\n'), persona = this.deps.persona?.(t)
     const { room, light } = await this.room(t)
     // A long AGENTS.md may take a seventh of a small context.
     const limit = Math.min(this.settings.instructionLimit, light && room ? Math.floor(room / 2) : Infinity), browser = this.allTools(t).some((x) => x.name === 'browser_open')

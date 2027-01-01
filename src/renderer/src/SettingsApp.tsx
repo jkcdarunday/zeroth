@@ -9,7 +9,7 @@ import { EFFORTS } from './Composer'
 import { names } from './i18n'
 import { PRESETS, type Theme, colourMode, readTheme } from './look'
 import { Pet } from './Pet'
-import { modesFor } from './Pickers'
+import { ModeDefault } from './SettingsParts'
 import { FolderPick, GlobalKeys, Num, type PageProps, Pick, Row, Section, Segments, Sheet, Slider, Switch, Text } from './SettingsParts'
 import { GROUPS, SHORTCUTS, type ShortcutId, combosOf, comboOf } from './shortcuts'
 import { SOUNDS, play } from './sounds'
@@ -41,7 +41,7 @@ export function General({ draft, set, state }: PageProps & { state: AppState }) 
     <>
       <Section title="Permissions">
         <Row label="Default permissions" note={full ? 'New threads ask for nothing at the moment.' : 'Other than the projects with a choice of their own. You can change it in each thread.'}>
-          <Pick value={draft.defaultApprovalMode} options={modesFor(draft, draft.defaultApprovalMode)} onChange={(defaultApprovalMode: ApprovalMode) => set({ defaultApprovalMode })} /></Row>
+          <ModeDefault {...{ draft }} mode={draft.defaultApprovalMode} profile={draft.defaultProfile} onChange={(m, defaultProfile) => set({ defaultProfile, ...(m && { defaultApprovalMode: m }) })} /></Row>
         <Row label="Full access" note="Offers a choice in threads that lets the agent run anything on this computer, with the network and without asking. Files can be lost or leak that way. Switched off, threads and projects that have it go back to the default.">
           <Switch on={draft.fullAccess} onChange={(fullAccess) => set({ fullAccess, ...(!fullAccess && full && { defaultApprovalMode: 'review' }) })} /></Row>
       </Section>
@@ -77,8 +77,8 @@ export function General({ draft, set, state }: PageProps & { state: AppState }) 
         <Row label="Suggest what to say next" note="After each run, which keeps the model busy for a moment. Tab takes the suggestion."><Switch on={draft.suggestions.followUp} onChange={(followUp) => set({ suggestions: { ...draft.suggestions, followUp } })} /></Row>
         <Row label="Plain message box" note="Leaves code and Markdown uncoloured while you write"><Switch on={!draft.formatted} onChange={(plain) => set({ formatted: !plain })} /></Row>
         <Row label="Show the context in use" note="How close a thread is to its limit"><Switch on={contextShown(draft)} onChange={(showContext) => set({ showContext, ...(!showContext && { statusLine: { ...draft.statusLine, items: draft.statusLine.items.filter((i) => i !== 'context') } }) })} /></Row>
-        <Row label="Send messages with" note="The other one starts a new line"><Pick value={draft.sendWith} options={{ enter: 'Enter', mod: 'Ctrl+Enter' }} onChange={(sendWith: Settings['sendWith']) => set({ sendWith })} /></Row>
-        <Row label="A message while the agent works" note="Waits for the end of the run, or is read right away. Alt+Enter does the other one."><Segments value={draft.followUp} options={[['queue', 'Wait'], ['steer', 'Read now']]} onChange={(followUp) => set({ followUp })} /></Row>
+        <Row label="Send messages with" note="The other one starts a new line"><Pick value={draft.sendWith} options={{ enter: 'Enter', lines: 'Enter, or Ctrl+Enter for several lines', mod: 'Ctrl+Enter' }} onChange={(sendWith: Settings['sendWith']) => set({ sendWith })} /></Row>
+        <Row label="A message while the agent works" note="Waits for the end of the run, or is read right away. Ctrl+Enter or Alt+Enter does the other one."><Segments value={draft.followUp} options={[['queue', 'Wait'], ['steer', 'Read now']]} onChange={(followUp) => set({ followUp })} /></Row>
       </Section>
       <Section title="Toys"><Row label="Confetti" note="Lets the agent throw some when you ask for it"><Switch on={draft.confetti} onChange={(confetti) => set({ confetti })} /></Row></Section>
       {levels && <Sheet title="Reasoning levels on offer" note="“Default” leaves it to the model server." onClose={() => setLevels(false)}>
@@ -168,14 +168,15 @@ export function Appearance({ draft, set }: PageProps) {
         {!a.separate && <ColourRows base={base} value={a} onChange={(c, b) => set({ ...(b && { theme: b }), appearance: { ...a, accent: c.accent, background: c.background, text: c.text, contrast: c.contrast } })} />}
         <Row label="Font" note="For menus and controls. It has to be installed on this computer."><FontPick kind="text" value={a.font} usual="System" onChange={(font) => put({ font })} /></Row>
       </Section>
-      {a.separate && (['light', 'dark'] as const).map((k) => <Section key={k} title={k === 'light' ? 'Light mode' : 'Dark mode'}><ColourRows base={k} value={a[k] ?? {}} onChange={(c) => put({ [k]: c })} /></Section>)}
+      {a.separate && (['light', 'dark'] as const).map((k) => <Section key={k} title={k === 'light' ? 'Light mode' : 'Dark mode'}><ColourRows base={k} value={a[k] ?? {}} onChange={(c) => put({ [k]: c })} />
+        {([['font', 'Font', 'text'], ['contentFont', 'Font of conversations', 'text'], ['codeFont', 'Code font', 'code']] as const).map(([f, label, kind]) => <Row key={f} label={label}><FontPick kind={kind} value={a.fonts?.[k]?.[f]} usual="As for both" onChange={(v) => put({ fonts: { ...a.fonts, [k]: { ...a.fonts?.[k], [f]: v } } })} /></Row>)}</Section>)}
       <Section title={<Button type="button" kind="plain" aria-expanded={more} onClick={() => setMore(!more)}>Advanced</Button>}>
         {more && <>
-          <Row label="Size of the interface" note="Of menus and controls"><Num min={11} max={20} unit="px" value={a.uiSize ?? 13} onChange={(n) => put({ uiSize: n === 13 ? undefined : n })} /></Row>
+          <Row label="Size of the interface" note="Of menus and controls"><Num min={11} max={20} unit="px" value={a.uiSize ?? 13.5} step={0.5} onChange={(n) => put({ uiSize: n === 13.5 ? undefined : n })} /></Row>
           <Row label="Text size in threads" note="Also with Ctrl and plus or minus"><Num min={11} max={22} unit="px" value={a.size ?? 14} onChange={(n) => put({ size: n === 14 ? undefined : n })} /></Row>
-          <Row label="Size of code" note="In threads, changes and files"><Num min={9} max={22} unit="px" value={a.codeSize ?? 12} onChange={(n) => put({ codeSize: n === 12 ? undefined : n })} /></Row>
+          <Row label="Size of code" note="In threads, changes and files"><Num min={9} max={22} unit="px" value={a.codeSize ?? 12.5} step={0.5} onChange={(n) => put({ codeSize: n === 12.5 ? undefined : n })} /></Row>
           <Row label="Reduce motion" note="Fewer animations">{three('motion')}</Row>
-          <Row label="Separate light and dark modes" note="Colours of their own for each"><Switch on={!!a.separate} onChange={(on) => { const { accent, background, text, contrast } = a; put(on ? { separate: true, [base]: a[base] ?? { accent, background, text, contrast } } : { separate: undefined }) }} /></Row>
+          <Row label="Separate light and dark modes" note="Colours and fonts of their own for each"><Switch on={!!a.separate} onChange={(on) => { const { accent, background, text, contrast } = a; put(on ? { separate: true, [base]: a[base] ?? { accent, background, text, contrast } } : { separate: undefined }) }} /></Row>
           <Row label="Style of the interface font">{style('fontStyle', 'Style of the interface font')}</Row>
           <Row label="Font of conversations" note="For messages and documents"><FontPick kind="text" value={a.contentFont} usual="Same as the interface" onChange={(contentFont) => put({ contentFont })} />{style('contentStyle', 'Style of the conversation font')}</Row>
           <Row label="Code font"><FontPick kind="code" value={a.codeFont} usual="System" onChange={(codeFont) => put({ codeFont })} />{style('codeStyle', 'Style of the code font')}</Row>
@@ -183,7 +184,7 @@ export function Appearance({ draft, set }: PageProps) {
           <Row label="Thinking of the model" note="For models that think before they answer"><Pick value={a.thinking ?? ''} options={{ '': 'Folded', open: 'Shown', none: 'Not shown' }} onChange={(v: '' | 'open' | 'none') => put({ thinking: v || undefined })} /></Row>
           <Row label="Steps of the agent" note="What you see of tools and commands"><Pick value={a.detail ?? ''} options={{ '': 'Folded into one line when done', open: 'Always listed', full: 'Listed with their output' }} onChange={(v) => put({ detail: (v || undefined) as typeof a.detail })} /></Row>
           <Row label="Lines of command output" note="Shown without a click"><Num min={0} max={200} value={draft.outputLines} onChange={(outputLines) => set({ outputLines })} /></Row>
-          <Row label="Smart punctuation" note="Turns straight quotes, double dashes and three dots into the proper signs while you type"><Switch on={!!a.smart} onChange={(on) => put({ smart: on || undefined })} /></Row>
+          <Row label="Smart punctuation" note="Turns straight quotes, double dashes, three dots, arrows like -> and signs like != into the proper ones while you type"><Switch on={!!a.smart} onChange={(on) => put({ smart: on || undefined })} /></Row>
           <Row label="Streamer mode" note="Covers keys, passwords, mail and network addresses and phone numbers that show up in threads. The files and the agent keep them."><Switch on={!!a.streamer} onChange={(on) => put({ streamer: on || undefined })} /></Row>
           <Row label="Marks for changed lines"><Segments value={a.markers ?? ''} options={[['', 'Colour'], ['signs', '+ and -']]} onChange={(v) => put({ markers: v || undefined })} /></Row>
           <Row label="Hand over buttons" note="Changes the mouse pointer over what can be clicked"><Switch on={!!a.pointers} onChange={(on) => put({ pointers: on || undefined })} /></Row>
@@ -263,7 +264,7 @@ function MakePet({ draft, set }: PageProps) {
     {problem && <small className="bad">{problem}</small>}
   </Section>
 }
-const PETS: Record<string, [string, string]> = { '': ['None', 'Only the small bar'], kestrel: ['Kestrel', 'Keeps an eye on things from above'], cat: ['Cat', 'Naps until something happens'], ghost: ['Ghost', 'Floats along quietly'] }
+const PETS: Record<string, [string, string]> = { '': ['None', 'Only the small bar'], kestrel: ['Kestrel', 'Keeps an eye on things from above'], cat: ['Cat', 'Naps until something happens'], ghost: ['Ghost', 'Floats along quietly'], fox: ['Fox', 'Ears up for news'], frog: ['Frog', 'Sits and waits'], robot: ['Robot', 'Blinks while it thinks'] }
 export function Pets({ draft, set }: PageProps) {
   return (
     <>

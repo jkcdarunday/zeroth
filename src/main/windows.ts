@@ -138,6 +138,7 @@ export class Windows {
     } else if (!s.keepRunning) { this.tray?.destroy(); this.tray = undefined }
     // Closed, it is only hidden. Choosing one brings it back.
     if (s.pet && s.pet !== this.pet) { if (!this.quick) this.toggleQuick(true); else if (!this.quick.isVisible()) this.showBeside(this.quick) }
+    else if (!s.pet && this.pet && this.quick?.isVisible()) this.quick.hide()
     this.pet = s.pet
     // Otherwise Chromium fetches its word lists from Google without being asked.
     this.deps.main.webContents.session.setSpellCheckerEnabled(!!s.appearance.spell)

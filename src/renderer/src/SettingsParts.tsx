@@ -1,6 +1,7 @@
 import { type ReactNode, createContext, use, useEffect, useId, useRef, useState } from 'react'
-import type { Settings } from '../../shared/types'
+import type { ApprovalMode, Settings } from '../../shared/types'
 import { Button } from './Button'
+import { modesFor } from './Pickers'
 import { comboOf } from './shortcuts'
 import { isFull } from './places'
 import { Overlay } from './Overlay'
@@ -60,11 +61,16 @@ export function Text({ value, placeholder, onChange, lines, label, secret, choic
     : <>{choices && <datalist id={list}>{choices.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</datalist>}<input {...row} list={choices && list} type={secret ? 'password' : 'text'} inputMode={number ? 'decimal' : undefined} value={text} placeholder={placeholder} onChange={(e) => setText(e.target.value)} onBlur={done} onKeyDown={(e) => { if (e.key === 'Enter') done() }} /></>
 }
 /** A number that is brought into its bounds when the field is left. */
-export function Num({ value, min, max = Infinity, unit, label, onChange }: { value: number; min: number; max?: number; unit?: string; label?: string; onChange(v: number): void }) {
+export function Num({ value, min, max = Infinity, step = 1, unit, label, onChange }: { value: number; min: number; max?: number; step?: number; unit?: string; label?: string; onChange(v: number): void }) {
   const [text, setText] = useState(String(value))
   useEffect(() => setText(String(value)), [value])
-  const done = () => { const n = Math.min(max, Math.max(min, Math.round(Number(text)) || min)); setText(String(n)); if (n !== value) onChange(n) }
-  return <><input {...useRow(label)} type="number" min={min} max={max === Infinity ? undefined : max} value={text} onChange={(e) => setText(e.target.value)} onBlur={done} onKeyDown={(e) => { if (e.key === 'Enter') done() }} />{unit && <small>{unit}</small>}</>
+  const done = () => { const n = Math.min(max, Math.max(min, Math.round(Number(text) / step) * step || min)); setText(String(n)); if (n !== value) onChange(n) }
+  return <><input {...useRow(label)} type="number" step={step} min={min} max={max === Infinity ? undefined : max} value={text} onChange={(e) => setText(e.target.value)} onBlur={done} onKeyDown={(e) => { if (e.key === 'Enter') done() }} />{unit && <small>{unit}</small>}</>
+}
+/** What new threads may do: one of the modes, or a profile of the user. */
+export function ModeDefault({ draft, mode, profile, usual, onChange }: { draft: Settings; mode?: ApprovalMode; profile?: string; /** What stands for neither. */ usual?: string; onChange(mode?: ApprovalMode, profile?: string): void }) {
+  const own = draft.profiles.find((p) => p.id === profile)
+  return <Pick value={own ? `profile:${own.id}` : mode ?? ''} options={[...(usual ? [['', usual] as [string, string]] : []), ...Object.entries(modesFor(draft, mode)) as [string, string][], ...draft.profiles.map((p): [string, string] => [`profile:${p.id}`, p.name])]} onChange={(v) => (v.startsWith('profile:') ? onChange(undefined, v.slice(8)) : onChange((v || undefined) as ApprovalMode | undefined))} />
 }
 export function Slider({ value, onChange, onDone, min = 0, max = 100, step = 1, shown }: { value: number; min?: number; max?: number; step?: number; shown?: ReactNode; onChange(v: number): void; onDone?(v: number): void }) {
   return <><input {...useRow()} type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} onPointerUp={(e) => onDone?.(Number(e.currentTarget.value))} /><small className="reading">{shown ?? value}</small></>

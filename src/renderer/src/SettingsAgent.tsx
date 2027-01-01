@@ -7,8 +7,7 @@ import { api } from './api'
 import { Button } from './Button'
 import { choosePicture } from './picture'
 import { EFFORTS } from './Composer'
-import { modesFor } from './Pickers'
-import { GlobalKeys, Num, type PageProps, Pick, Row, Section, Sheet, Switch, Text } from './SettingsParts'
+import { GlobalKeys, Num, type PageProps, Pick, Row, Section, Sheet, Switch, Text, ModeDefault } from './SettingsParts'
 import { SearchSettings } from './SearchSettings'
 import { SHORTCUTS, combosOf } from './shortcuts'
 
@@ -47,6 +46,10 @@ function Recordings({ on }: { on: boolean }) {
   )
 }
 
+/** Those that Whisper knows best, by their names in the language of the interface. */
+const SPOKEN = 'af ar az be bg bs ca cs cy da de el en es et fa fi fr gl he hi hr hu hy id is it ja kk kn ko lt lv mi mk mr ms ne nl no pl pt ro ru sk sl sr sv sw ta th tl tr uk ur vi zh'.split(' ')
+const spoken = (now?: string) => { const names = new Intl.DisplayNames([document.documentElement.lang || 'en'], { type: 'language' }); return [...new Set([...SPOKEN, ...(now ? [now] : [])])].map((c): [string, string] => { try { return [c, names.of(c) ?? c] } catch { return [c, c] } }).sort((a, b) => a[1].localeCompare(b[1])) }
+
 export function Voice({ draft, set, onPage }: PageProps & { onPage(p: 'shortcuts'): void }) {
   const v = draft.voice, put = (p: Partial<typeof v>) => set({ voice: { ...v, ...p } })
   const [mics, setMics] = useState<[string, string][]>([]), [voices, setVoices] = useState<string[]>([]), [words, setWords] = useState(false)
@@ -67,7 +70,7 @@ export function Voice({ draft, set, onPage }: PageProps & { onPage(p: 'shortcuts
           <Pick label="Kind of speech server" value={speech.api} options={{ 'whisper.cpp': 'whisper.cpp', openai: 'OpenAI interface' }} onChange={(kind: 'openai' | 'whisper.cpp') => set({ speechServer: { ...speech, api: kind } })} /></Row>
         {speech.api === 'openai' && <Row label="Speech model"><Text value={speech.model ?? ''} placeholder="whisper-1" onChange={(m) => set({ speechServer: { ...speech, model: m.trim() || undefined } })} /></Row>}
         <Row label="Microphone" note="For messages and conversations"><Pick value={v.microphone} options={[['', 'The one of the system'], ...(v.microphone && !mics.some(([id]) => id === v.microphone) ? [[v.microphone, 'Not connected'] as [string, string]] : []), ...mics]} onChange={(microphone) => put({ microphone })} /></Row>
-        <Row label="Spoken language" note="Such as en or de. If empty, the server finds out."><Text value={speech.language ?? ''} placeholder="Found out" onChange={(l) => set({ speechServer: { ...speech, language: l.trim() || undefined } })} /></Row>
+        <Row label="Spoken language" note="Naming it helps with short messages"><Pick value={speech.language ?? ''} options={[['', 'Found out by the server'], ...spoken(speech.language)]} onChange={(l) => set({ speechServer: { ...speech, language: l || undefined } })} /></Row>
       </Section>
       <Section title="Spoken conversation" note="You talk, the agent works, and its reply is read out.">
         <Row label="Server that speaks" note="With the OpenAI interface. If empty, a voice of this computer reads."><Text value={say.url} placeholder="A voice of this computer" onChange={(url) => set({ voiceServer: { ...say, url: url.trim() } })} /></Row>
@@ -102,7 +105,7 @@ export function Configuration({ draft, set, state, models }: PageProps & { state
   const number = (key: 'requestTimeoutSec' | 'goalMaxTurns' | 'compactAt' | 'retries' | 'instructionLimit', min: number, unit: string) => <Num min={min} unit={unit} value={draft[key]} onChange={(n) => set({ [key]: n })} />
   const act = (what: string, job: () => Promise<string>) => { setBusy(what); setSaid(undefined); void job().then(setSaid, (e: Error) => setSaid(e.message)).finally(() => setBusy(undefined)) }
   const check = async () => { const list = await api.helperTools(); setTools(list); const gone = list.filter((t) => !t.version).map((t) => t.name); return gone.length ? `Missing: ${gone.join(', ')}.` : 'Everything is there.' }
-  const kind = scope ? undefined : draft.defaultApprovalMode, image = draft.imageServer
+  const image = draft.imageServer
   return (
     <>
       {!!state.unknown.length && <div className="warning"><TriangleAlert /><p>The settings file has names that mean nothing here. Check them for spelling mistakes: {state.unknown.map((u, i) => <span key={u}>{i > 0 && ', '}<code>{u}</code></span>)}</p></div>}
@@ -110,17 +113,19 @@ export function Configuration({ draft, set, state, models }: PageProps & { state
       {!state.sandbox && <div className="warning"><TriangleAlert /><p>There is no sandbox on this system, so every command asks for approval first. On Linux it needs the program bubblewrap.</p></div>}
       <Section title="Where these hold">
         <Row label="Holds for"><Pick value={scope} options={[['', 'All projects'], ...known.map((k): [string, string] => [k, k.split(/[\\/]/).pop()!])]} onChange={(v) => setScope(v)} /></Row>
-        <Row label="Settings file" note={`${state.dataDir}/settings.json. Changes made there hold as soon as the file is saved.`}><Button type="button" onClick={() => void api.showData('settings').catch((e: Error) => setSaid(e.message))}>Open</Button></Row>
+        <Row label="Settings file" note={scope ? `${scope}/.agents/settings.json. It goes along with the project, and can only make it stricter.` : `${state.dataDir}/settings.json. Changes made there hold as soon as the file is saved.`}><Button type="button" onClick={() => void api.showData('settings', scope || undefined).catch((e: Error) => setSaid(e.message))}>Open</Button></Row>
       </Section>
       <Section title="New threads">
         <Row label="Permissions" note="When the agent asks, and what its commands can reach">
-          {scope ? <Pick value={own.approvalMode ?? ''} options={{ '': 'As for all projects', ...modesFor(draft, own.approvalMode) }} onChange={(v) => change({ approvalMode: (v || undefined) as ApprovalMode | undefined })} />
-            : <Pick value={kind!} options={modesFor(draft, draft.defaultApprovalMode)} onChange={(defaultApprovalMode: ApprovalMode) => set({ defaultApprovalMode })} />}</Row>
+          {scope ? <ModeDefault draft={draft} usual="As for all projects" mode={own.approvalMode} profile={own.profile} onChange={(approvalMode, profile) => change({ approvalMode, profile })} />
+            : <ModeDefault draft={draft} mode={draft.defaultApprovalMode} profile={draft.defaultProfile} onChange={(m, defaultProfile) => set({ defaultProfile, ...(m && { defaultApprovalMode: m }) })} />}</Row>
         <Row label="Model"><ModelPick {...{ draft, models }} usual={scope ? 'As for all projects' : 'The one picked last'} value={scope ? own.model : draft.defaultModel} onChange={(m) => (scope ? change({ model: m }) : set({ defaultModel: m }))} /></Row>
         <Row label="Reasoning effort" note="How much the model thinks before it answers">
           {scope ? <Pick value={own.effort ?? ''} options={{ '': 'As for all projects', ...EFFORTS }} onChange={(v) => change({ effort: (v || undefined) as ReasoningEffort | undefined })} />
             : <Pick value={draft.defaultEffort} options={EFFORTS} onChange={(defaultEffort: ReasoningEffort) => set({ defaultEffort })} />}</Row>
-        {!scope && <Row label="Length of answers" note="How much the agent says at the end"><Pick value={draft.verbosity} options={{ '': 'Up to the model', low: 'Short', high: 'Detailed' }} onChange={(verbosity: Settings['verbosity']) => set({ verbosity })} /></Row>}
+        <Row label="Length of answers" note="How much the agent says at the end">
+          {scope ? <Pick value={own.verbosity === undefined ? 'all' : own.verbosity} options={{ all: 'As for all projects', '': 'Up to the model', low: 'Short', high: 'Detailed' }} onChange={(v) => change({ verbosity: v === 'all' ? undefined : v as Settings['verbosity'] })} />
+            : <Pick value={draft.verbosity} options={{ '': 'Up to the model', low: 'Short', high: 'Detailed' }} onChange={(verbosity: Settings['verbosity']) => set({ verbosity })} />}</Row>
       </Section>
       {!scope && <>
         <Section title="Web and pictures">

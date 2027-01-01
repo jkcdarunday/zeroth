@@ -54,12 +54,21 @@ export function readTheme(text: string): Theme {
   return theme
 }
 
+/** What a press of Enter does in a message box: sends, sends the other way than usual, or nothing of its own. */
+export function enterSends(e: { key: string; shiftKey: boolean; altKey: boolean; ctrlKey: boolean; metaKey: boolean; nativeEvent: { isComposing: boolean } }, how: Settings['sendWith'], text: string): 'usual' | 'other' | undefined {
+  if (e.key !== 'Enter' || e.nativeEvent.isComposing) return undefined
+  const mod = e.ctrlKey || e.metaKey, needed = how === 'mod' || (how === 'lines' && text.includes('\n'))
+  if (e.altKey) return 'other'
+  if (needed) return mod ? 'usual' : undefined
+  return e.shiftKey ? undefined : mod ? 'other' : 'usual'
+}
+
 export const colourMode = () => (document.documentElement.dataset.theme === 'light' ? 'light' : 'dark')
 const WEIGHT = { medium: '500', bold: '700', italic: undefined } as const
 
 /** The style properties for the user's own look; undefined ones go back to the style sheet. */
 export function lookStyles(a: Settings['appearance'], mode: 'light' | 'dark'): Record<string, string | undefined> {
-  const c: Colours = a.separate ? a[mode] ?? {} : a
+  const c: Colours = a.separate ? a[mode] ?? {} : a, f = { ...a, ...(a.separate && Object.fromEntries(Object.entries(a.fonts?.[mode] ?? {}).filter(([, v]) => v))) }
   const own = c.background || c.text || c.contrast !== undefined || a.high === 'on', bg = c.background ?? 'var(--bg0)', text = c.text ?? 'var(--text0)', k = Math.max(c.contrast ?? 50, a.high === 'on' ? 100 : 0) / 50
   const mix = (share: number) => (own ? `color-mix(in srgb, ${text} ${Math.round(share * 10) / 10}%, ${bg})` : undefined)
   const font = (name?: string, rest = '') => (name ? `"${name.replace(/["\\;{}]/g, '')}", ${rest}` : undefined)
@@ -67,7 +76,7 @@ export function lookStyles(a: Settings['appearance'], mode: 'light' | 'dark'): R
   return {
     '--accent': c.accent, '--bg': own ? bg : undefined, '--text': own ? text : undefined,
     '--frame': mix(4), '--side': mix(5), '--raised': mix(5 + 4 * k), '--line': mix(a.high === 'on' ? 38 : 6 + 7 * k), '--dim': mix(a.high === 'on' ? 88 : Math.min(90, 40 + 18 * k)),
-    '--sans': font(a.font, 'system-ui, sans-serif'), '--content': font(a.contentFont, 'system-ui, sans-serif'), '--mono': font(a.codeFont, 'ui-monospace, monospace'),
+    '--sans': font(f.font, 'system-ui, sans-serif'), '--content': font(f.contentFont, 'system-ui, sans-serif'), '--mono': font(f.codeFont, 'ui-monospace, monospace'),
     '--size': a.size ? `${a.size}px` : undefined, '--ui': a.uiSize ? `${a.uiSize}px` : undefined, '--code-size': a.codeSize ? `${a.codeSize}px` : undefined,
     '--column': a.width === 'wide' ? '1100px' : a.width === 'full' ? 'none' : undefined,
     ...style('sans', a.fontStyle), ...style('content', a.contentStyle), ...style('mono', a.codeStyle),

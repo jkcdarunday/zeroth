@@ -11,7 +11,7 @@ import { officeKind, officeText } from '../../shared/office'
 import { api, bridge, isRemote } from './api'
 import { Button } from './Button'
 import { LOCAL_COMMANDS } from './commands'
-import { LookContext } from './look'
+import { LookContext, enterSends } from './look'
 import { type Around, type Offer, mentionsFor, skillOffers } from './mentions'
 import { isMedia, takeMedia } from './media'
 import { Menu, MenuButton } from './Menu'
@@ -332,8 +332,8 @@ export function Composer({ thread, editor, run, models, voice, talk, comments, h
             }
             if (e.key === 'r' && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) { e.preventDefault(); return setSearching(true) }
             if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && e.shiftKey && onBackground) { e.preventDefault(); return void background() }
-            const send = sendWith === 'enter' ? !e.shiftKey : e.ctrlKey || e.metaKey
-            if (e.key === 'Enter' && (send || e.altKey) && !e.nativeEvent.isComposing) { e.preventDefault(); return void submit(e.altKey !== queues) }
+            const send = enterSends(e, sendWith, text)
+            if (send) { e.preventDefault(); return void submit((send === 'other') !== queues) }
             if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.currentTarget.selectionStart === e.currentTarget.selectionEnd) {
               const at = e.currentTarget.selectionStart, from = text.lastIndexOf('\n', at - 1) + 1, next = nextPoint(text.slice(from, at))
               if (next) { e.preventDefault(); if ('cut' in next) { setText(text.slice(0, from) + text.slice(at)); caret.current = from } else { setText(`${text.slice(0, at)}\n${next.add}${text.slice(at)}`); caret.current = at + 1 + next.add.length } }
@@ -364,7 +364,7 @@ export function Composer({ thread, editor, run, models, voice, talk, comments, h
           {runningOwn && <LoaderCircle className="spin" />}
           {running && !nothing && <button className="whole" title={`${queues ? 'The agent reads it right away' : 'Send after the current run ends'} (Alt+Enter)`} onClick={() => submit(!queues)}>{queues ? 'Send now' : 'Queue'}</button>}
           {running && <button className="round stop" aria-label="Stop" title="Stop" onClick={() => api.stop(thread.id).catch(onError)}><Square /></button>}
-          {(!running || !nothing) && <button className="round primary" aria-label="Send" title={`Send${sendWith === 'mod' ? ' (Ctrl+Enter)' : ''}${running && queues ? ' after the current run' : ''}`} disabled={nothing} onClick={() => submit()}><ArrowUp /></button>}
+          {(!running || !nothing) && <button className="round primary" aria-label="Send" title={`Send${sendWith === 'mod' || (sendWith === 'lines' && text.includes('\n')) ? ' (Ctrl+Enter)' : ''}${running && queues ? ' after the current run' : ''}`} disabled={nothing} onClick={() => submit()}><ArrowUp /></button>}
         </div>
       </div>
       {statusLine.on && <StatusLine thread={thread} run={run} window={room ?? 0} onChange={onLine} onSettings={onLineSettings} onChanges={onChanges} onContext={() => setFilling(true)} />}

@@ -225,7 +225,7 @@ export interface FoundServer { kind: string; name: string; address: string; mode
 export interface ContainerInfo { /** What makes containers here, if anything does. */ program?: 'podman' | 'docker'; state: 'none' | 'making' | 'running' | 'stopped'; image?: string; /** What is going on, or what went wrong. */ note?: string; /** That something listens on there. */ ports?: number[] }
 /** The SearXNG server that Zeroth runs. */
 export type SearchServer = Pick<ContainerInfo, 'program' | 'state' | 'note'>
-export interface ProjectSettings extends ContainerChoice { /** Not used in this project, though they are on. */ pluginsOff?: string[]; skillsOff?: string[]; /** Whether skills, agents, instructions and settings that come with the project are used. */ trust?: 'yes' | 'no'; /** Shown instead of the folder's name. */ name?: string; pinned?: boolean; /** Its cookies and sign-ins in the built-in browser are apart from those of the others. */ ownBrowser?: boolean; /** More folders the agent may work in, besides the project itself. */ folders?: string[]; /** Runs once in every new separate copy. */ setup?: string; /** Command that opens files, instead of the general one. */ editor?: string; /** Commands of the agent get these variables. */ vars?: Record<string, string>; /** Other sets of setup, variables and container, and which one is used. */ environments?: ProjectEnvironment[]; environment?: string; actions: { name: string; command: string }[]; /** For new threads there, instead of the general ones. */ approvalMode?: ApprovalMode; model?: ModelRef; effort?: ReasoningEffort }
+export interface ProjectSettings extends ContainerChoice { /** Not used in this project, though they are on. */ pluginsOff?: string[]; skillsOff?: string[]; /** Whether skills, agents, instructions and settings that come with the project are used. */ trust?: 'yes' | 'no'; /** Shown instead of the folder's name. */ name?: string; pinned?: boolean; /** Its cookies and sign-ins in the built-in browser are apart from those of the others. */ ownBrowser?: boolean; /** More folders the agent may work in, besides the project itself. */ folders?: string[]; /** Runs once in every new separate copy. */ setup?: string; /** Command that opens files, instead of the general one. */ editor?: string; /** Commands of the agent get these variables. */ vars?: Record<string, string>; /** Other sets of setup, variables and container, and which one is used. */ environments?: ProjectEnvironment[]; environment?: string; actions: { name: string; command: string }[]; /** For new threads there, instead of the general ones. */ approvalMode?: ApprovalMode; /** One of the user's profiles instead of a mode. */ profile?: string; model?: ModelRef; effort?: ReasoningEffort; verbosity?: Settings['verbosity'] }
 /** Per day, as YYYY-MM-DD. */
 export interface Statistics { days: Record<string, { read: number; written: number; runs: number; ms: number }>; longest?: { title: string; ms: number; at: number } }
 
@@ -461,6 +461,7 @@ export interface Settings {
     /** Font of conversations and documents; that of the interface when empty. */ contentFont?: string
     fontStyle?: FontStyle; contentStyle?: FontStyle; codeStyle?: FontStyle
     /** Pixels, for menus and controls, and for code. */ uiSize?: number; codeSize?: number
+    /** Fonts of their own for the light and the dark mode, while those are separate. */ fonts?: Partial<Record<'light' | 'dark', { font?: string; contentFont?: string; codeFont?: string }>>
     /** High contrast; as the system has it when empty. */ high?: 'on' | 'off'
     /** Less movement; as the system has it when empty. */ motion?: 'on' | 'off'
     /** Colours of their own for the light and the dark mode, instead of the ones above. */ separate?: boolean; light?: Colours; dark?: Colours
@@ -477,7 +478,7 @@ export interface Settings {
     announce?: boolean
   }
   /** The key that sends a message, and what a message does while the agent works. */
-  sendWith: 'enter' | 'mod'
+  sendWith: 'enter' | 'lines' | 'mod'
   followUp: 'steer' | 'queue'
   /** Volume from 1 to 100; 0 is off. */
   sounds: number
@@ -528,6 +529,8 @@ export interface Settings {
   /** Shows documents made in a run by themselves. */
   openMade: boolean
   profiles: Profile[]
+  /** The one that new threads start with, instead of `defaultApprovalMode`. */
+  defaultProfile?: string
   fileRules: FileRule[]
   /** What commands in the sandbox reach on the network. Hosts are in commandHosts, where a leading ! closes one. */
   commandNet: NetMode
@@ -600,7 +603,7 @@ export interface Settings {
   quickKey: string
   appshotKey: string
   /** A companion on the desktop. */
-  pet: '' | 'kestrel' | 'cat' | 'ghost' | `own:${string}`
+  pet: '' | 'kestrel' | 'cat' | 'ghost' | 'fox' | 'frog' | 'robot' | `own:${string}`
   /** Companions of the user's own. */
   pets: OwnPet[]
   /** Photos of the user for pictures that show them, as data URLs. They go to the picture server and nowhere else. */

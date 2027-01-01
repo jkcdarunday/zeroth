@@ -239,7 +239,7 @@ export interface Api {
   /** Puts a separate copy away; it stays in git. */
   parkCopy(id: string): Promise<void>
   /** Shows a file or folder of Zeroth itself. */
-  showData(which: 'settings' | 'data' | 'copies' | 'logs' | 'extension'): Promise<void>
+  showData(which: 'settings' | 'data' | 'copies' | 'logs' | 'extension', /** For its own settings file. */ project?: string): Promise<void>
   windowDo(what: 'fullscreen' | 'quit' | 'reload'): Promise<void>
   /** What helps to find out why something does not work, without keys, paths of the home folder or conversations. */
   diagnostics(): Promise<string>

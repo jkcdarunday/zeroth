@@ -14,7 +14,7 @@ import { escape, langName, langOf, paint, paintLines } from './code'
 import { Made, madeIn } from './Made'
 import { MenuButton } from './Menu'
 import { cut, pictureOf, view as viewPictures } from './Viewer'
-import { LookContext } from './look'
+import { LookContext, enterSends } from './look'
 import { type AppActions, McpApp } from './McpApp'
 
 type Children = Map<string, { meta: ThreadMeta; running: boolean }>
@@ -301,7 +301,7 @@ function Approval({ a, keys, fromChild, onError }: { a: ApprovalRequest; keys: b
 }
 
 function UserMessage({ m, idle, onEdit, onRewind }: { m: Message; idle: boolean; onEdit(text: string, files: boolean): void; onRewind(files: boolean): void }) {
-  const [editing, setEditing] = useState(false), [files, setFiles] = useState(false), covered = useCover()
+  const [editing, setEditing] = useState(false), [files, setFiles] = useState(false), covered = useCover(), { sendWith } = useContext(LookContext)
   if (m.synthetic) {
     if (m.synthetic === 'command') { const [line = '', , ...out] = m.text.split('\n'); return <details className="note ran" open={out.length < 14}><summary><code>! {line.replace(/^I ran a command myself: /, '')}</code></summary><pre>{covered(out.join('\n'))}</pre></details> }
     const title = m.synthetic === 'goal' ? (m.text.startsWith('Goal:') ? m.text.split('\n')[0]! : 'Goal still open, continuing')
@@ -312,7 +312,7 @@ function UserMessage({ m, idle, onEdit, onRewind }: { m: Message; idle: boolean;
     return (
       <form className="user editing" onSubmit={(e) => { e.preventDefault(); const text = String(new FormData(e.currentTarget).get('text')); setEditing(false); if (text.trim()) onEdit(text, files) }}>
         <textarea name="text" aria-label="Edit message" autoFocus defaultValue={m.text} rows={Math.min(12, m.text.split('\n').length + 1)}
-          onKeyDown={(e) => { if (e.key === 'Escape') setEditing(false); if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.currentTarget.form!.requestSubmit() } }} />
+          onKeyDown={(e) => { if (e.key === 'Escape') setEditing(false); if (enterSends(e, sendWith, e.currentTarget.value)) { e.preventDefault(); e.currentTarget.form!.requestSubmit() } }} />
         <div className="row"><small>Everything after this message is removed.</small>{m.tree && <label className="check"><input type="checkbox" checked={files} onChange={(e) => setFiles(e.target.checked)} /><span>Put the files back too</span></label>}<span className="grow" /><Button type="button" onClick={() => setEditing(false)}>Cancel</Button><Button kind="primary">Send again</Button></div>
       </form>
     )
