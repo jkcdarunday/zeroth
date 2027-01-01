@@ -116,7 +116,7 @@ export function embeddedPage(window: BrowserWindow, session: Session, /** Shows 
     wc.on('before-input-event', (e, k) => {
       if (k.type !== 'keyDown' || !(k.control || k.meta) || k.alt) return
       const name = `${k.shift ? 'Shift+' : ''}${k.key.length === 1 ? k.key.toUpperCase() : k.key}`
-      if (!['F', 'L', 'T', 'Shift+T', 'D', 'P', 'W', 'R', 'Shift+R', '+', '=', 'Shift++', '-', '0', 'Shift+C'].includes(name)) return
+      if (!['F', 'L', 'T', 'Shift+T', 'D', 'P', 'W', 'R', 'Shift+R', '+', '=', 'Shift++', '-', '0', 'Shift+C', 'Tab', 'Shift+Tab', ...'123456789'].includes(name)) return
       e.preventDefault()
       events.key?.(name)
     })

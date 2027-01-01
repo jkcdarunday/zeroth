@@ -22,7 +22,7 @@ import { ProjectPicker, StartStrip } from './Start'
 import { MoveThread } from './MoveThread'
 import { Overview } from './Overview'
 import { type Command, type Filter, Palette } from './Palette'
-import { EMPTY, type PaneKind, type Panel, itemAt, itemOf, lasting, reopen, show as showItem, sync } from './panel'
+import { EMPTY, type PaneKind, type Panel, inPane, itemAt, itemOf, lasting, paneKey, reopen, show as showItem, sync } from './panel'
 import { Pulls } from './Pulls'
 import { localCommand } from './commands'
 import { FindInThread } from './FindInThread'
@@ -529,8 +529,16 @@ export function App() {
     searchSent: () => composer.current?.search(), background: () => composer.current?.background(),
     window: () => { if (thread) void api.popOut(thread.id).catch(fail) }, quick: () => void api.quickChat().catch(fail),
     chat: () => void start(''), web: () => void start('', { webOnly: true }), temporary: () => void start('', { temporary: true }), folder: () => openFolder(), keys: () => openSettings('shortcuts'),
-    reopen: () => { const id = closed.current.findLast((x) => threads?.some((t) => t.id === x) && !openTabs.includes(x)); if (id) { closed.current = closed.current.filter((x) => x !== id); void openThread(id).catch(fail) } },
-    closeOthers: () => { if (thread) { closed.current.push(...openTabs.filter((x) => x !== thread.id)); setOpenTabs([thread.id]) } },
+    planMode: () => patch({ planning: !thread?.planning }), otherWay: () => composer.current?.otherWay(), nextEffort: () => composer.current?.effort(0),
+    remove: () => { if (thread && confirm(`Delete "${thread.title}"? This cannot be undone.`)) { const { id } = thread; void api.deleteThread(id).then(() => closeTab(id)).catch(fail) } },
+    copyAll: () => { if (thread) void api.transcript(thread.id, false).then((x) => copy(x, 'Conversation copied.'), fail) },
+    activity: () => { setSidebar(true); setTimeout(() => window.dispatchEvent(new Event('show-activity'))) },
+    layout: () => { if (!thread) return; if (!panel.open) { setWide(false); change((p) => (p.items.length ? { ...p, open: true } : showItem(p, itemOf('new')))) } else if (!wide) setWide(true); else { setWide(false); change((p) => ({ ...p, open: false })) } },
+    toPane: () => { if (thread && panel.open) document.querySelector<HTMLElement>('.pane .pane-tabs .on [role=tab]')?.focus() },
+    newPull: () => { show('changes'); const press = (n: number) => { const b = document.querySelector<HTMLButtonElement>('.pane [data-pull]'); if (b) b.click(); else if (n) setTimeout(() => press(n - 1), 200); else setNotice('A pull request needs a branch of its own and a remote.') }; press(8) },
+    project: () => document.querySelector<HTMLButtonElement>('.start-strip button[aria-label="Project"]')?.click(), environment: () => { if (thread && !thread.loose) doings.configure(thread.project) },
+    reopen: () => { if (inPane()) return paneKey('reopen'); const id = closed.current.findLast((x) => threads?.some((t) => t.id === x) && !openTabs.includes(x)); if (id) { closed.current = closed.current.filter((x) => x !== id); void openThread(id).catch(fail) } },
+    closeOthers: () => { if (inPane()) paneKey('others'); else if (thread) { closed.current.push(...openTabs.filter((x) => x !== thread.id)); setOpenTabs([thread.id]) } },
     find: () => { if (thread) setFinding((f) => f ?? { n: 0, by: 1 }); document.querySelector<HTMLInputElement>('.chat .find input')?.select() },
     findNext: () => setFinding((f) => f && { n: f.n + 1, by: 1 }), findPrevious: () => setFinding((f) => f && { n: f.n + 1, by: -1 }),
     search: () => setPalette('threads'), findText: () => setPalette('text'), panel: () => { if (thread) change((p) => (p.open ? { ...p, open: false } : p.items.length ? { ...p, open: true } : showItem(p, itemOf('new')))) }, newPane: () => show('new'), reopenPane: () => change(reopen),
@@ -538,7 +546,7 @@ export function App() {
     allRead: () => { for (const t of shown) if (t.unread) void api.updateThread(t.id, { unread: false }).catch(fail) },
     unread: () => patch({ unread: true }), archive: () => void archive().catch(fail), pin: () => patch({ pinned: !thread?.pinned }), rename: () => setRenaming('head'), side: () => show('side'),
     model: () => pickIn('Model'), effort: () => pickIn('Reasoning effort'), permissions: () => pickIn('Permissions'), approve: () => answerNext(true), deny: () => answerNext(false),
-    action: () => runAction(0), action2: () => runAction(1), action3: () => runAction(2),
+    action: () => runAction(0), action2: () => runAction(1), action3: () => runAction(2), action4: () => runAction(3), action5: () => runAction(4), action6: () => runAction(5), action7: () => runAction(6), action8: () => runAction(7), action9: () => runAction(8),
     attach: () => composer.current?.pickFiles(), clearBox: () => composer.current?.clear(), box: () => composer.current?.focus(), dictate: () => composer.current?.dictate(), talk: () => composer.current?.talk(),
     moreEffort: () => composer.current?.effort(1), lessEffort: () => composer.current?.effort(-1), fork: () => { if (thread) void api.fork(thread.id).then((t) => openThread(t.id)).catch(fail) },
     handOff: () => { if (thread) void api.handOff(thread.id).then(setNotice, fail) }, skills: () => openSettings('skills'), servers: () => openSettings('mcp'), importing: () => openSettings('import'),
@@ -549,7 +557,7 @@ export function App() {
     thread1: nth(1), thread2: nth(2), thread3: nth(3), thread4: nth(4), thread5: nth(5), thread6: nth(6), thread7: nth(7), thread8: nth(8), thread9: nth(9),
     palette: () => setPalette((p) => (p ? undefined : 'all')), new: () => void start(), settings: () => openSettings(), pulls: () => setPulls(true), scheduled: () => setScheduled(true),
     previous: () => walkThreads(-1), next: () => walkThreads(1), stop: () => { if (thread) void api.stop(thread.id).catch(fail) }, wide: () => { if (tab) setWide((w) => !w) },
-    back: () => walk(-1), forward: () => walk(1), nextTab: () => cycle(1), previousTab: () => cycle(-1), closeTab: () => { if (thread) closeTab(thread.id) }, sidebar: () => setSidebar((x) => !x),
+    back: () => walk(-1), forward: () => walk(1), nextTab: () => (inPane() ? paneKey('next') : cycle(1)), previousTab: () => (inPane() ? paneKey('previous') : cycle(-1)), closeTab: () => { if (inPane()) paneKey('close'); else if (thread) closeTab(thread.id) }, sidebar: () => setSidebar((x) => !x),
     browser: () => toggle('browser'), changes: () => toggle('changes'), files: () => toggle('files'), terminal: () => toggle('terminal'), plan: () => toggle('plan'), overview: () => setSummary((x) => !x),
   }
   const commands: Command[] = [
@@ -579,6 +587,9 @@ export function App() {
     // While typing, these belong to the text.
     if ((action === 'undo' || action === 'redo') && (e.target as Element).closest?.('input, textarea, [contenteditable], .term')) return
     e.preventDefault()
+    // In the panel, numbers go to its tabs.
+    const nth = /^Ctrl\+([1-9])$/.exec(combo)?.[1]
+    if (nth && inPane() && Number(nth) <= panel.items.length) return paneKey(Number(nth))
     actionOf[action]()
   }
   useEffect(() => {

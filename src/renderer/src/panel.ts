@@ -1,7 +1,7 @@
 /** What the side panel of a thread holds: one tab per item, as in a browser. */
 export type PaneKind = 'new' | 'changes' | 'files' | 'file' | 'terminal' | 'browser' | 'plan' | 'side' | 'board' | 'app' | 'desktop' | 'android'
 /** `of` is the file, the terminal, the page, the thread or the call that the tab shows. */
-export interface PaneItem { id: string; kind: PaneKind; of?: string }
+export interface PaneItem { id: string; kind: PaneKind; of?: string; /** Stands first, and stays when others are closed. */ pin?: boolean }
 export interface Panel { items: PaneItem[]; at?: string; open: boolean; closed: PaneItem[]; /** The tab shown in a second part, and where that is. */ low?: string; beside?: boolean }
 
 export const EMPTY: Panel = { items: [], open: false, closed: [] }
@@ -43,6 +43,17 @@ export function move(p: Panel, id: string, to: string): Panel {
   items.splice(at, 0, items.splice(from, 1)[0]!)
   return { ...p, items }
 }
+export function pin(p: Panel, id: string): Panel {
+  const items = p.items.map((x) => (x.id === id ? { ...x, pin: !x.pin || undefined } : x))
+  return { ...p, items: [...items.filter((x) => x.pin), ...items.filter((x) => !x.pin)] }
+}
+/** What the keys for tabs do while the panel has the keyboard. A number is the place of a tab. */
+export type PaneKey = 'close' | 'others' | 'reopen' | 'next' | 'previous' | number
+export const paneKey = (what: PaneKey) => window.dispatchEvent(new CustomEvent('pane-key', { detail: what }))
+let last = false
+// What had the keyboard can go away with its tab, and then nothing has it. Where it was last still counts.
+if (typeof window !== 'undefined') for (const e of ['focusin', 'pointerdown']) window.addEventListener(e, (x) => { last = !!(x.target as Element).closest?.('.pane') }, true)
+export const inPane = () => (document.activeElement === document.body ? last : !!document.activeElement?.closest('.pane'))
 export function step(p: Panel, by: number): Panel {
   const n = p.items.length, at = p.items.findIndex((x) => x.id === p.at)
   return n ? { ...p, at: p.items[(at + by + n) % n]!.id } : p

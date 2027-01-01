@@ -1,4 +1,4 @@
-import { Archive, ArchiveRestore, AppWindow, Columns2, Copy, FileText, Folder, FolderInput, FolderOpen, FolderPlus, FolderX, GitBranch, GitFork, Link, Mail, MailOpen, MessageCircle, Monitor, Pencil, Pin, PinOff, Plus, SquareArrowOutUpRight, Settings2, Share, Trash2 } from 'lucide-react'
+import { Archive, ArchiveRestore, AppWindow, Columns2, Copy, FileText, Folder, FolderInput, FolderOpen, FolderPlus, FolderX, GitBranch, GitFork, Link, Mail, MailOpen, MessageCircle, Monitor, Pencil, Pin, PinOff, Plus, Rows3, SquareArrowOutUpRight, Settings2, Share, Trash2 } from 'lucide-react'
 import type { Settings, Thread, ThreadMeta } from '../../shared/types'
 import { api, isRemote } from './api'
 import type { MenuEntry } from './Menu'
@@ -22,10 +22,20 @@ const share = (id: string, d: Doings, steps: boolean) => void api.getThread(id).
 export function threadMenu(t: ThreadMeta, d: Doings): MenuEntry[] {
   const go = (job: Promise<unknown>) => void job.catch(d.fail), here = hostName(t.project)
   const fork = (copy: boolean) => go(api.fork(t.id, undefined, copy).then((n) => d.open(n.id)))
+  const { sections } = d.settings.sidebar, mine = sections.find((s) => s.threads.includes(t.id))
+  // One without a name gets a field for it in the sidebar.
+  const into = (id?: string) => {
+    const left = sections.map((s) => ({ ...s, threads: s.threads.filter((x) => x !== t.id) })), n = id === '' ? [...left, { id: crypto.randomUUID().slice(0, 8), name: '', threads: [t.id] }] : left.map((s) => (s.id === id ? { ...s, threads: [t.id, ...s.threads] } : s))
+    go(d.save({ sidebar: { ...d.settings.sidebar, sections: n } }))
+  }
   const others = d.projects.filter((p) => p !== t.project && hostName(p) === here)
   return [
     { label: t.pinned ? 'Unpin' : 'Pin', letter: 'P', icon: t.pinned ? <PinOff /> : <Pin />, run: () => go(api.updateThread(t.id, { pinned: !t.pinned })) },
     { label: 'Rename', letter: 'R', icon: <Pencil />, run: () => d.rename(t.id) },
+    !isRemote && { label: 'Put into a section', icon: <Rows3 />, items: [
+      ...sections.map((s) => ({ label: s.name || 'Section', own: true, on: s === mine, run: () => into(s.id) })),
+      '-', mine && { label: 'Take out of its section', run: () => into() }, { label: 'New section', icon: <Plus />, run: () => into('') },
+    ] },
     { label: 'Copy', icon: <Copy />, items: [
       { label: 'Conversation as Markdown', icon: <FileText />, run: () => put(d, api.transcript(t.id, false), 'Conversation copied.') },
       { label: 'Conversation without keys and passwords', icon: <FileText />, run: () => put(d, api.transcript(t.id, false).then(redact), 'Conversation copied.') },

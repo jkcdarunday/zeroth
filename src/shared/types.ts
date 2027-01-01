@@ -424,7 +424,7 @@ export interface Settings {
   goalMaxTurns: number
   recentWorkspaces: string[]
   /** What the sidebar shows. Entries that are hidden stay under "More". */
-  sidebar: { hide: SidebarEntry[]; order: SidebarEntry[]; /** Threads under their projects, or all in one list. */ group: 'project' | 'none'; sort: 'updated' | 'created' | 'name' }
+  sidebar: { /** Groups of threads that the user made. */ sections: { id: string; name: string; threads: string[] }[]; /** With projects shown, the list below also has their threads. */ recents: 'all' | 'chats'; hide: SidebarEntry[]; order: SidebarEntry[]; /** Threads under their projects, or all in one list. */ group: 'project' | 'none'; sort: 'updated' | 'created' | 'name' }
   /** The user's own instructions, added to every thread. */
   instructions: string
   /** Further names of instruction files, used where there is no AGENTS.md, and how many characters all of them may have. */

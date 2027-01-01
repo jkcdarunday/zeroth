@@ -172,7 +172,7 @@ export function Review({ git, onOpenThread, thread, running, comments, onComment
             <BranchControl prefix={git.branchPrefix} thread={thread} branch={repo.branch} branches={repo.branches} busy={!!busy} act={act} />
             {repo.branch && repo.hasRemote && repo.ahead > 0 && <Button disabled={!!busy} onClick={() => confirm(`Push ${repo.branch} to its remote?`) && act({ type: 'push' }, 'push')}>Push {repo.ahead}</Button>}
             {git.forcePush && repo.branch && repo.hasRemote && repo.ahead > 0 && repo.branch !== repo.defaultBranch?.replace(/^origin\//, '') && <Button disabled={!!busy} title="Replaces the branch on the remote, unless somebody else pushed in the meantime" onClick={() => confirm(`Replace ${repo.branch} on its remote with what is here? Commits that are only there are lost.`) && act({ type: 'push', force: true }, 'push')}>Force push</Button>}
-            {repo.branch && repo.hasRemote && repo.branch !== repo.defaultBranch?.replace(/^origin\//, '') && <Button disabled={!!busy} title="Uses the text above, or your last commit message" onClick={() => {
+            {repo.branch && repo.hasRemote && repo.branch !== repo.defaultBranch?.replace(/^origin\//, '') && <Button data-pull disabled={!!busy} title="Uses the text above, or your last commit message" onClick={() => {
               const [title = '', ...rest] = (message.trim() || repo.lastCommit || '').split('\n')
               if (confirm(`Push ${repo.branch} and open a pull request titled "${title}"?`)) void act({ type: 'pull-request', title, body: rest.join('\n').trim() }, 'pr')
             }}>Pull request</Button>}

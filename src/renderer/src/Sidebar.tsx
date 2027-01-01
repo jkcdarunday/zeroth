@@ -1,5 +1,5 @@
 import { Archive, Bot, Globe, Box, LibraryBig, NotebookPen, PanelsTopLeft, ShieldCheck, AtSign, Bell, Check, ChevronDown, ChevronRight, CircleHelp, Clock, Ellipsis, Folder, FolderOpen, FolderPlus, GitBranch, GitPullRequest, GripVertical, Keyboard, LayoutGrid, ListFilter, MailCheck, MessageCircle, PawPrint, Pin, PinOff, Search, Server, Settings, SlidersHorizontal, SquarePen } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { HostInfo } from '../../shared/api'
 import type { ApprovalRequest, RunStatus, SidebarEntry, ThreadMeta } from '../../shared/types'
 import { Mark } from './Mark'
@@ -29,7 +29,9 @@ export function Sidebar({ threads: all, second, statuses, approvals, hosts, doin
   const { current, settings } = d, { sidebar } = settings
   // Subagents are reached through the thread that started them, and what is still empty through "New thread".
   const threads = all.filter((t) => !t.parentId && !t.archived && !t.lasting && (!t.empty || t.pinned || hasDraft(t.id) && t.id !== current))
-  const [activity, setActivity] = useState(() => kept('activity', false)), [only, setOnly] = useState(false)
+  const [activity, setActivity] = useState(() => kept('activity', false)), [only, setOnly] = useState<'all' | 'busy' | 'projects' | 'chats' | 'pinned' | 'scheduled'>('all')
+  useEffect(() => { const turn = () => setActivity((x) => { localStorage.setItem('activity', String(!x)); return !x }); window.addEventListener('show-activity', turn); return () => window.removeEventListener('show-activity', turn) }, [])
+  const byTask = settings.tasks.flatMap((t) => [t.threadId, t.lastThread, ...(t.lastThreads ?? []), ...(t.runs ?? []).map((r) => r.threadId)])
   const [folded, setFolded] = useState<string[]>(() => kept('folded', [])), [long, setLong] = useState<string[]>([])
   const [customize, setCustomize] = useState(false), [menu, setMenu] = useState<{ at: Anchor; label: string; items: MenuEntry[] }>()
   const fold = (k: string) => setFolded((x) => { const n = x.includes(k) ? x.filter((y) => y !== k) : [...x, k]; localStorage.setItem('folded', JSON.stringify(n)); return n })
@@ -42,7 +44,7 @@ export function Sidebar({ threads: all, second, statuses, approvals, hosts, doin
   const stateOf = (t: ThreadMeta) => (waiting(t.id) ? 'waiting' : running(t.id) ? 'running' : t.unread && !seen(t.id) ? 'unread' : '')
   const sorted = threads.toSorted((a, b) => (sidebar.sort === 'name' ? a.title.localeCompare(b.title) : sidebar.sort === 'created' ? b.createdAt - a.createdAt : b.updatedAt - a.updatedAt))
   const rank = { waiting: 0, unread: 1, running: 2, '': 3 }
-  const urgent = sorted.toSorted((a, b) => rank[stateOf(a)] - rank[stateOf(b)]).filter((t) => !only || stateOf(t))
+  const urgent = sorted.toSorted((a, b) => rank[stateOf(a)] - rank[stateOf(b)]).filter((t) => ({ all: true, busy: !!stateOf(t), projects: !t.loose, chats: !!t.loose, pinned: !!t.pinned, scheduled: byTask.includes(t.id) })[only])
   const needs = threads.filter((t) => ['waiting', 'unread'].includes(stateOf(t))).length
 
   const row = (t: ThreadMeta) => (
@@ -52,16 +54,20 @@ export function Sidebar({ threads: all, second, statuses, approvals, hosts, doin
     <>{(long.includes(key) ? list : list.slice(0, FOLD)).map(row)}{list.length > FOLD && <Button className="show-more" onClick={() => setLong((x) => (x.includes(key) ? x.filter((y) => y !== key) : [...x, key]))}>{long.includes(key) ? 'Show less' : `Show ${list.length - FOLD} more`}</Button>}</>
   )
   const grouped = sidebar.group === 'project'
-  const pinned = sorted.filter((t) => t.pinned), rest = sorted.filter((t) => !t.pinned)
+  const pinned = sorted.filter((t) => t.pinned), grouping = new Set(sidebar.sections.flatMap((s) => s.threads)), rest = sorted.filter((t) => !t.pinned && !grouping.has(t.id))
   const projects = [...new Set([...rest.filter((t) => !t.loose).map((t) => t.project), ...settings.recentWorkspaces.filter((p) => !hostName(p) || hosts.some((h) => h.name === hostName(p) && h.status === 'on'))])]
     .sort((a, b) => Number(!!settings.projects[b]?.pinned) - Number(!!settings.projects[a]?.pinned))
-  const recents = grouped ? rest.filter((t) => t.loose) : rest
+  const recents = grouped && sidebar.recents === 'chats' ? rest.filter((t) => t.loose) : rest
   const order = [...sidebar.order, ...(Object.keys(ENTRIES) as SidebarEntry[]).filter((k) => !sidebar.order.includes(k))]
   const entries = order.filter((k) => !sidebar.hide.includes(k)), hidden = order.filter((k) => sidebar.hide.includes(k))
+  const shutAll = projects.length > 0 && projects.every((p) => folded.includes(p))
+  const foldAll = () => setFolded((x) => { const n = shutAll ? x.filter((k) => !projects.includes(k)) : [...new Set([...x, ...projects])]; localStorage.setItem('folded', JSON.stringify(n)); return n })
   const sorting: MenuEntry[] = [
+    ...(grouped ? [{ label: shutAll ? 'Unfold all projects' : 'Fold all projects', off: !projects.length, run: foldAll }, { label: 'Their threads under Recents too', on: sidebar.recents === 'all', run: () => put({ recents: sidebar.recents === 'all' ? 'chats' : 'all' }) }, '-' as const] : []),
     { title: 'Show' }, { label: 'By project', on: grouped, run: () => put({ group: 'project' }) }, { label: 'In one list', on: !grouped, run: () => put({ group: 'none' }) },
     '-', { title: 'Sort by' }, ...([['updated', 'Last change'], ['created', 'Start'], ['name', 'Name']] as const).map(([k, label]) => ({ label, on: sidebar.sort === k, run: () => put({ sort: k }) })),
   ]
+  const section = (id: string, patch?: { name: string }) => put({ sections: sidebar.sections.flatMap((s) => (s.id !== id ? [s] : patch ? [{ ...s, ...patch }] : [])) })
   const heading = (key: string, name: string, actions: React.ReactNode) => (
     <h2><button className="plain" aria-expanded={!folded.includes(key)} onClick={() => fold(key)}>{name}{folded.includes(key) ? <ChevronRight /> : <ChevronDown />}</button><span className="grow" />{actions}</h2>
   )
@@ -83,14 +89,16 @@ export function Sidebar({ threads: all, second, statuses, approvals, hosts, doin
         {activity ? (
           <section>
             <h2><span>Priority</span><span className="grow" />
-              <MenuButton icon={<ListFilter />} className="icon" label="Which threads" title="Which threads" items={() => [{ label: 'Everything', on: !only, run: () => setOnly(false) }, { label: 'Only what is going on', on: only, run: () => setOnly(true) }]} />
+              <MenuButton icon={<ListFilter />} className="icon" label="Which threads" title="Which threads" items={() => ([['all', 'Everything'], ['busy', 'Only what is going on'], ['projects', 'In projects'], ['chats', 'Chats without a project'], ['pinned', 'Pinned'], ['scheduled', 'From scheduled tasks']] as const).map(([k, label]) => ({ label, on: only === k, run: () => setOnly(k) }))} />
               <button className="icon" aria-label="Mark all as read" title="Mark all as read" onClick={() => { for (const t of threads) if (t.unread) void api.updateThread(t.id, { unread: false }).catch(d.fail) }}><MailCheck /></button></h2>
             {urgent.slice(0, 60).map(row)}
-            {!urgent.length && <p className="none">{only ? 'Nothing is running or waiting for you.' : 'No threads yet'}</p>}
+            {!urgent.length && <p className="none">{only === 'busy' ? 'Nothing is running or waiting for you.' : only === 'all' ? 'No threads yet' : 'None of this kind'}</p>}
           </section>
         ) : <>
           {dots.length > 0 && <section>{heading('dots', 'Assistants', null)}{!folded.includes('dots') && dots.map((x) => { const t = all.find((y) => y.id === x.threadId), s = t ? stateOf(t) : ''; return <button key={x.id} className={`entry lasting-one ${x.threadId === current ? 'on' : ''}`} onClick={() => d.open(x.threadId)}><Face look={x.look} mood={s === 'running' ? 'work' : s === 'waiting' ? 'ask' : s === 'unread' ? 'done' : 'rest'} /><span className="grow" translate="no">{x.name}</span>{s && <i className={`dot ${s}`} />}</button> })}</section>}
           {pinned.length > 0 && <section>{heading('pinned', 'Pinned', null)}{!folded.includes('pinned') && pinned.map(row)}</section>}
+          {sidebar.sections.map((s) => <section key={s.id}>{s.name ? heading(s.id, s.name, <MenuButton icon={<Ellipsis />} className="icon" label={`Actions for ${s.name}`} title={`Actions for ${s.name}`} items={() => [{ label: 'Rename', run: () => section(s.id, { name: '' }) }, { label: 'Remove the section, not its threads', run: () => section(s.id) }]} />) : <h2><input className="rename" autoFocus aria-label="Name of the section" placeholder="Name of the section" onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} onBlur={(e) => section(s.id, { name: e.target.value.trim() || 'Section' })} /></h2>}
+            {!folded.includes(s.id) && (sorted.some((t) => s.threads.includes(t.id)) ? sorted.filter((t) => s.threads.includes(t.id) && !t.pinned).map(row) : <p className="none">Put threads here from their menu</p>)}</section>)}
           {grouped && <section>
             {heading('projects', 'Projects', <><MenuButton icon={<ListFilter />} className="icon" label="Sort and group" title="Sort and group" items={() => sorting} />{!isRemote && <button className="icon" aria-label="Create project" title="Create project" onClick={d.add}><FolderPlus /></button>}</>)}
             {!folded.includes('projects') && (projects.length ? projects.map((p) => {
@@ -109,7 +117,7 @@ export function Sidebar({ threads: all, second, statuses, approvals, hosts, doin
             }) : <p className="none">No projects</p>)}
           </section>}
           <section>
-            {heading('recents', grouped ? 'Chats' : 'Threads', <>{!grouped && <MenuButton icon={<ListFilter />} className="icon" label="Sort and group" title="Sort and group" items={() => sorting} />}<button className="icon" title="New chat without a project" aria-label="New chat without a project" onClick={() => d.start('')}><SquarePen /></button></>)}
+            {heading('recents', !grouped ? 'Threads' : sidebar.recents === 'all' ? 'Recents' : 'Chats', <>{!grouped && <MenuButton icon={<ListFilter />} className="icon" label="Sort and group" title="Sort and group" items={() => sorting} />}<button className="icon" title="New chat without a project" aria-label="New chat without a project" onClick={() => d.start('')}><SquarePen /></button></>)}
             {!folded.includes('recents') && (recents.length ? some('recents', recents) : <p className="none">{grouped ? 'No chats' : 'No threads'}</p>)}
           </section>
           {hosts.filter((h) => h.status !== 'on').map((h) => (

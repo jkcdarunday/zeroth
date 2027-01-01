@@ -26,7 +26,7 @@ export async function launch(settings: object, files: Record<string, string> = {
   const data = mkdtempSync(path.join('android' in settings ? onDisk() : tmpdir(), 'hk-e2e-data-'))
   const outer = mkdtempSync(path.join(tmpdir(), 'hk-e2e-ws-')), workspace = path.join(outer, process.env.E2E_PROJECT ?? '')
   mkdirSync(workspace, { recursive: true })
-  writeFileSync(path.join(data, 'settings.json'), JSON.stringify({ recentWorkspaces: [workspace], trustNew: true, welcomed: true, ...settings }))
+  writeFileSync(path.join(data, 'settings.json'), JSON.stringify({ recentWorkspaces: [workspace], trustNew: true, welcomed: true, sidebar: { recents: 'chats' }, ...settings }))
   prepare?.(data)
   const git = (...a: string[]) => execFileSync('git', a, { cwd: workspace })
   git('init', '-q', '-b', 'main'); git('config', 'user.email', 't@example.com'); git('config', 'user.name', 'Test')

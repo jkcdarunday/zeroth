@@ -25,6 +25,9 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 - Fixed: “Show the context in use” did nothing while the status line showed it, which it does from the start.
 - When the agent asks for permission, `Enter` allows it once and `Esc` denies, as long as you are not writing a message. The buttons show the keys.
 - A message you send while the agent works is read at once. It interrupts the model while it thinks or writes, and a command that is running goes on in the background, as a terminal. Settings, General can make messages wait for the end of the run, as before.
+- The sidebar: sections of your own, from the menu of a thread. Recents also lists the threads of projects, which its menu can switch off. All projects fold at once, and Activity can show only some kinds of threads.
+- The side panel: `Ctrl+W`, `Ctrl+Tab`, `Ctrl+Shift+T` and `Ctrl+1` to `9` act on its tabs while it has the keyboard. Tabs can be pinned, and you choose what a new tab offers. `Ctrl+Shift+B` steps through the layouts.
+- More shortcuts can be set, such as for planning first, deleting or copying a thread, a pull request, and actions four to nine.
 
 ## 0.0.4 (2026-12-31)
 

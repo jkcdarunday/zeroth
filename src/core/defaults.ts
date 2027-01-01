@@ -16,7 +16,7 @@ export const DEFAULTS: Settings = {
   requestTimeoutSec: 600,
   goalMaxTurns: 25,
   recentWorkspaces: [],
-  sidebar: { hide: ['scheduled', 'pulls', 'sites', 'security', 'models'], order: ['plugins', 'library', 'space', 'dots', 'scheduled', 'pulls', 'sites', 'security', 'models'], group: 'project', sort: 'updated' },
+  sidebar: { sections: [], recents: 'all', hide: ['scheduled', 'pulls', 'sites', 'security', 'models'], order: ['plugins', 'library', 'space', 'dots', 'scheduled', 'pulls', 'sites', 'security', 'models'], group: 'project', sort: 'updated' },
   instructions: '', instructionNames: ['CLAUDE.md', 'GEMINI.md'], instructionLimit: 32_000, compactAt: 80, compactPrompt: '',
   mcpServers: [],
   mcpAllowed: [],

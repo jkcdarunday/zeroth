@@ -24,7 +24,8 @@ export function Overview({ thread, running: busy, children, terminals, tasks, on
   const links = [...new Set(calls.filter((c) => c.name === 'browser_open').map((c) => String(c.args.url)))].reverse()
   const done = thread.plan.filter((s) => s.status === 'completed').length
   const agents = children.filter((c) => !c.meta.side), sides = children.filter((c) => c.meta.side && !c.meta.empty)
-  const section = (title: string, rows: ReactNode[]) => rows.length > 0 && <section><h2>{title}</h2>{rows.slice(0, 8)}{rows.length > 8 && <small className="none">and {rows.length - 8} more</small>}</section>
+  const [whole, setWhole] = useState<string[]>([])
+  const section = (title: string, rows: ReactNode[]) => { const key = title.split(',')[0]!, all = whole.includes(key); return rows.length > 0 && <section><h2>{title}</h2>{all ? rows : rows.slice(0, 8)}{rows.length > 8 && <Button kind="plain" className="show-more" onClick={() => setWhole((x) => (all ? x.filter((y) => y !== key) : [...x, key]))}>{all ? 'Show less' : `Show ${rows.length - 8} more`}</Button>}</section> }
   const row = (key: string, icon: ReactNode, text: ReactNode, note: ReactNode, onClick: () => void, state = '') => <button key={key} onClick={onClick}>{icon}<span className="grow">{text}</span>{state && <span className={`dot ${state}`} />}<small>{note}</small></button>
   const repo = changes?.repo, plus = count('+'), minus = count('-')
   const empty = !repo && !thread.goal && !thread.planDoc && !thread.plan.length && !children.length && !terminals.length && !files.length && !links.length && !tasks.length && !thread.role && !thread.systemPrompt?.files?.length

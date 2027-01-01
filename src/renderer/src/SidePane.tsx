@@ -1,4 +1,4 @@
-import { Monitor, FileDiff, FileText, FolderOpen, Globe, ListChecks, Megaphone, Maximize2, MessageCircle, Minimize2, PanelRightClose, Plus, Search, Smartphone, SquareTerminal, X, Puzzle } from 'lucide-react'
+import { Monitor, FileDiff, FileText, FolderOpen, Globe, ListChecks, Megaphone, Maximize2, MessageCircle, Minimize2, PanelRightClose, Pin, PinOff, Plus, SlidersHorizontal, Search, Smartphone, SquareTerminal, X, Puzzle } from 'lucide-react'
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import type { AndroidHand } from '../../shared/android'
 import type { BrowserState, DesktopView, ImageData, Settings, TerminalInfo, Thread, ThreadMeta } from '../../shared/types'
@@ -8,9 +8,9 @@ import { api, isRemote } from './api'
 import { inEditor } from './editorBridge'
 import { Browser } from './Browser'
 import { Files } from './Files'
-import { Menu, type MenuEntry, useCovered } from './Menu'
+import { Menu, MenuButton, type MenuEntry, useCovered } from './Menu'
 import { folderName } from './places'
-import { type PaneItem, type PaneKind, type Panel, close, itemAt, itemOf, move, reopen, select, show } from './panel'
+import { type PaneItem, type PaneKey, type PaneKind, type Panel, close, itemAt, itemOf, move, pin, reopen, select, show, step } from './panel'
 import { PlanPane } from './PlanPane'
 import { Board } from './Board'
 import { Button } from './Button'
@@ -54,6 +54,17 @@ export function SidePane({ actions, jump, sides, members, panel: all, onPanel, o
     if (x.kind === 'side' && sides.find((t) => t.id === x.of)?.empty) void api.deleteThread(x.of!).catch(onError)
     onPanel((p) => close(p, x.id))
   }
+  const shutOthers = (x: PaneItem) => { goTo(x); for (const y of panel.items) if (y.id !== x.id && !y.pin) shut(y) }
+  const onKey = useRef((_: PaneKey) => {})
+  onKey.current = (what) => {
+    if (what === 'close') { if (now) shut(now) }
+    else if (what === 'others') { if (now) shutOthers(now) }
+    else if (what === 'reopen') onPanel(reopen)
+    else { const to = typeof what === 'number' ? panel.items[what - 1] : itemAt(step(panel, what === 'next' ? 1 : -1)); if (to) goTo(to) }
+    // The next key is meant for the panel too, whatever had the keyboard here is gone.
+    setTimeout(() => { if (!pane.current?.contains(document.activeElement)) strip.current?.querySelector<HTMLElement>('.on [role=tab]')?.focus() })
+  }
+  useEffect(() => { const hear = (e: Event) => onKey.current((e as CustomEvent<PaneKey>).detail); window.addEventListener('pane-key', hear); return () => window.removeEventListener('pane-key', hear) }, [])
   const low = panel.items.find((x) => x.id === panel.low && x !== now && !(x.kind === 'browser' && now?.kind === 'browser'))
   const part = (x: PaneItem, beside: boolean) => onPanel((p) => { const rest = p.items.filter((y) => y.id !== x.id); return rest.length ? { ...p, low: x.id, beside, at: p.at === x.id ? rest.at(-1)!.id : p.at } : { ...p, items: [itemOf('new'), x], at: undefined, low: x.id, beside } })
   const view = (x: PaneItem): ReactNode => (<>
@@ -76,8 +87,9 @@ export function SidePane({ actions, jump, sides, members, panel: all, onPanel, o
     x.id !== panel.low && { label: 'Show beside the others', off: panel.items.length < 2 && x.kind === 'new', run: () => part(x, true) },
     x.id === panel.low && { label: 'Show in one part again', run: () => onPanel((p) => ({ ...p, low: undefined })) },
     '-',
+    { label: x.pin ? 'Unpin' : 'Pin', icon: x.pin ? <PinOff /> : <Pin />, run: () => onPanel((p) => pin(p, x.id)) },
     { label: 'Close', run: () => shut(x) },
-    { label: 'Close the others', off: panel.items.length < 2, run: () => { goTo(x); for (const y of panel.items) if (y.id !== x.id) shut(y) } },
+    { label: 'Close the others', off: panel.items.every((y) => y.id === x.id || y.pin), run: () => shutOthers(x) },
     { label: 'Close those on the right', off: panel.items.at(-1)?.id === x.id, run: () => { for (const y of panel.items.slice(panel.items.indexOf(x) + 1)) shut(y) } },
     '-',
     { label: 'Reopen the last one closed', off: !panel.closed.length, run: () => onPanel(reopen) },
@@ -90,7 +102,7 @@ export function SidePane({ actions, jump, sides, members, panel: all, onPanel, o
           <span key={x.id} className={x.id === panel.at || x === low ? 'on' : ''} draggable onDragStart={() => { dragged.current = x.id }} onDragOver={(e) => e.preventDefault()} onDrop={() => { if (dragged.current) onPanel((p) => move(p, dragged.current!, x.id)) }}
             onMouseDown={(e) => { if (e.button === 1) e.preventDefault() }} onAuxClick={(e) => { if (e.button === 1) shut(x) }} onContextMenu={(e) => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY, item: x }) }}>
             <button role="tab" aria-selected={x.id === panel.at} title={x.kind === 'browser' ? page(x)?.url : x.kind === 'file' ? x.of : shell(x)?.command ?? nameOf(x)} onClick={() => goTo(x)}>
-              {x.kind === 'terminal' && shell(x) && (shell(x)!.exitCode === undefined ? shell(x)!.agent : shell(x)!.exitCode) ? <i className={`dot ${shell(x)!.exitCode ? 'waiting' : 'live'}`} /> : ICONS[x.kind]}<span translate={x.kind === 'browser' || x.kind === 'terminal' || x.kind === 'file' ? 'no' : undefined}>{nameOf(x)}</span></button>
+              {x.kind === 'terminal' && shell(x) && (shell(x)!.exitCode === undefined ? shell(x)!.agent : shell(x)!.exitCode) ? <i className={`dot ${shell(x)!.exitCode ? 'waiting' : 'live'}`} /> : x.pin ? <Pin /> : ICONS[x.kind]}<span translate={x.kind === 'browser' || x.kind === 'terminal' || x.kind === 'file' ? 'no' : undefined}>{nameOf(x)}</span></button>
             <button className="icon" aria-label={`Close tab ${nameOf(x)}`} title={x.kind === 'terminal' && shell(x)?.exitCode === undefined ? 'Close, and end what runs in it' : 'Close'} onClick={() => shut(x)}><X /></button>
           </span>
         ))}</div>
@@ -145,6 +157,10 @@ function NewTab({ thread, settings, keys, onShow, onVisit, onError }: { thread: 
   ]
   const may = settings.remoteControl.may
   const cards = (['side', 'terminal', 'files', 'changes', 'browser'] as const).filter((k) => !isRemote || (k !== 'terminal' && k !== 'browser') || may.includes(k === 'terminal' ? 'terminals' : 'browser'))
+  // The cards the user wants to see; those of the thread itself always are.
+  const every = [...cards, ...(settings.computerUse ? ['desktop' as const] : []), ...(isRemote || inEditor ? [] : ['android' as const])]
+  const [away, setAway] = useState<PaneKind[]>(() => { try { return JSON.parse(localStorage.getItem('cards-away') ?? '[]') } catch { return [] } })
+  const turn = (k: PaneKind) => { const n = away.includes(k) ? away.filter((x) => x !== k) : [...away, k]; localStorage.setItem('cards-away', JSON.stringify(n)); setAway(n) }
   return (
     <div className="new-tab">
       <label className="find-any"><Search /><input autoFocus={!isRemote} aria-label="Search files or enter a URL" placeholder="Search files or enter a URL" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => {
@@ -153,8 +169,8 @@ function NewTab({ thread, settings, keys, onShow, onVisit, onError }: { thread: 
         if (e.key === 'Enter') { e.preventDefault(); rows[index]?.run() }
       }} /></label>
       {words ? <div className="found" role="listbox" aria-label="Found">{rows.map((r, i) => <button key={r.key} role="option" aria-selected={i === index} className={i === index ? 'on' : ''} onPointerEnter={() => setIndex(i)} onClick={r.run}>{r.icon}<span translate="no">{r.text}</span><small>{r.note}</small></button>)}</div> : <>
-        <h2>Open</h2>
-        <div className="cards">{[...cards, ...(thread.planDoc || thread.plan.length ? ['plan' as const] : []), ...(thread.board?.length ? ['board' as const] : []), ...(settings.computerUse ? ['desktop' as const] : []), ...(isRemote || inEditor ? [] : ['android' as const])].map((k) => <Button icon={ICONS[k]} key={k} className={codeOnly(k)} title={keys(k) || undefined} onClick={() => onShow(k)}>{KINDS[k]}</Button>)}</div>
+        <h2>Open <MenuButton icon={<SlidersHorizontal />} className="icon" label="What to offer here" title="What to offer here" items={() => every.map((k) => ({ label: KINDS[k], icon: ICONS[k], on: !away.includes(k), run: () => turn(k) }))} /></h2>
+        <div className="cards">{[...every.filter((k) => !away.includes(k)), ...(thread.planDoc || thread.plan.length ? ['plan' as const] : []), ...(thread.board?.length ? ['board' as const] : [])].map((k) => <Button icon={ICONS[k]} key={k} className={codeOnly(k)} title={keys(k) || undefined} onClick={() => onShow(k)}>{KINDS[k]}</Button>)}</div>
       </>}
     </div>
   )

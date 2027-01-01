@@ -5,6 +5,7 @@ import type { Bookmark, BrowserDownload, BrowserState, BrowserVisit, ChromeTab, 
 import { addressOf } from './address'
 import { OverPage } from './OverPage'
 import { api, bridge } from './api'
+import { paneKey } from './panel'
 import { Button } from './Button'
 import { CommentForm } from './PlanPane'
 import type { ReviewComment } from './Review'
@@ -74,7 +75,7 @@ export function Browser({ thread, hidden, running, state, settings, onSettings, 
   }
   const keys: Record<string, () => void> = {
     F: () => { setPanel('find'); setTimeout(() => finder.current?.select(), 0) }, L: () => address.current?.focus(), T: () => { void tabs('new'); address.current?.focus() }, W: () => { if (tab) void tabs({ close: tab.id }) },
-    D: star, P: () => void page('print'), 'Shift+T': () => void tabs('reopen'), R: () => void nav('reload'), 'Shift+R': () => void page('hardReload'), '+': () => void page('zoomIn'), '=': () => void page('zoomIn'), 'Shift++': () => void page('zoomIn'), '-': () => void page('zoomOut'), 0: () => void page('zoomReset'), 'Shift+C': () => void page('copyUrl'),
+    D: star, P: () => void page('print'), 'Shift+T': () => void tabs('reopen'), Tab: () => paneKey('next'), 'Shift+Tab': () => paneKey('previous'), ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [n, () => paneKey(n)])), R: () => void nav('reload'), 'Shift+R': () => void page('hardReload'), '+': () => void page('zoomIn'), '=': () => void page('zoomIn'), 'Shift++': () => void page('zoomIn'), '-': () => void page('zoomOut'), 0: () => void page('zoomReset'), 'Shift+C': () => void page('copyUrl'),
   }
   const onKey = useRef(keys)
   onKey.current = keys

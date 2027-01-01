@@ -44,7 +44,7 @@ const COMMANDS: [string, string][] = [
 
 const linesOf = (s: { from: number; to: number }) => (s.to > s.from ? `${s.to - s.from + 1} lines` : '1 line')
 
-export interface ComposerHandle { insert(text: string): void; quote(text: string): void; attach(image: ImageData, text: string): void; /** Replaces a text of the same name. */ attachText(name: string, text: string, source?: boolean): void; search(): void; background(): void; focus(): void; clear(): void; pickFiles(): void; /** Starts or ends the recording of a message. */ dictate(): void; talk(): void; effort(by: number): void }
+export interface ComposerHandle { insert(text: string): void; quote(text: string): void; attach(image: ImageData, text: string): void; /** Replaces a text of the same name. */ attachText(name: string, text: string, source?: boolean): void; search(): void; background(): void; focus(): void; clear(): void; pickFiles(): void; /** Starts or ends the recording of a message. */ dictate(): void; talk(): void; /** More, less, or with 0 the next one in turn. */ effort(by: number): void; /** Sends so that a working agent reads it at once instead of later, or the reverse. */ otherWay(): void }
 
 export function Composer({ thread, editor, run, models, voice, talk, comments, handle, around, keep, onKeep, onBackground, onClearComments, onSource, onStart, onSend, onError, onLine, onLineSettings, onChanges }: {
   handle: RefObject<ComposerHandle | null>
@@ -93,7 +93,8 @@ export function Composer({ thread, editor, run, models, voice, talk, comments, h
     focus: () => input.current?.focus(), clear: () => { setText(''); setImages([]); setTexts([]) }, pickFiles: () => picker.current?.click(),
     search: () => setSearching(true), background: () => void latest.current.background(),
     dictate: () => void latest.current.speak().catch(onError), talk: () => talk?.(),
-    effort: (by) => { const list = efforts, at = list.indexOf(latest.current.effort), next = list[Math.max(0, Math.min(list.length - 1, at + by))]; if (next) void update({ effort: next }) },
+    otherWay: () => void latest.current.otherWay(),
+    effort: (by) => { const list = efforts, at = list.indexOf(latest.current.effort), next = by ? list[Math.max(0, Math.min(list.length - 1, at + by))] : list[(at + 1) % list.length]; if (next) void update({ effort: next }) },
   }), [efforts])
   const commands = slash ? [...COMMANDS, ...skills.map((s): [string, string] => [`/${s.name} `, s.description]), ...offered.map((p): [string, string] => [`/${p.server}:${p.name} `, [p.args.length && p.args.map((a) => (a.required ? a.name : `${a.name}?`)).join(' '), p.description].filter(Boolean).join(': ')])].filter(([c]) => c.startsWith(text) && c !== text) : []
   const menu: Offer[] = mention ? offers : commands.map(([c, d]) => ({ key: c, group: '', icon: null, label: commands.some(([x]) => x === c.trimEnd()) && c.endsWith(' ') ? `${c}…` : c, note: d, text: c }))
@@ -211,8 +212,8 @@ export function Composer({ thread, editor, run, models, voice, talk, comments, h
       if (said) setText((t) => `${t && !/\s$/.test(t) ? `${t} ` : t}${said}`)
     } finally { setTake(undefined); setHeard(''); input.current?.focus() }
   }
-  const latest = useRef({ speak, background, effort: thread.effort })
-  latest.current = { speak, background, effort: thread.effort }
+  const latest = useRef({ speak, background, otherWay: () => submit(!queues), effort: thread.effort })
+  latest.current = { speak, background, otherWay: () => submit(!queues), effort: thread.effort }
   /** The words so far, while the user is still speaking. */
   const [heard, setHeard] = useState('')
   useEffect(() => {
