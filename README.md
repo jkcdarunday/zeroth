@@ -81,7 +81,7 @@ Zeroth looks for new versions once a day and asks before it fetches one. If your
 
 1. **Have a model.** With [QVAC](https://qvac.tether.io), models run inside Zeroth, without a server. The welcome page installs it (less than 1 GB) and suggests models that fit your computer; later you find both under **Models**.
    Zeroth also finds a running [llama-server](https://github.com/ggml-org/llama.cpp), [Ollama](https://ollama.com), LM Studio, vLLM or similar by itself. If you have none, it can fetch llama.cpp too.
-2. **Create a project** from a name or from folders you have, or just start a chat.
+2. **Create a project:** a name is enough, or add folders you have. Or just start a chat.
 3. **Ask for something**, for example:
    - "Find out why the tests fail, and fix it."
    - "Make a page that converts recipes to grams, and try it in the browser."
@@ -93,7 +93,7 @@ A model that is good at calling tools makes the biggest difference. **Try it out
 
 ### Uses a browser while you watch
 
-The browser sits beside the chat, with a cursor that shows where the agent is. Take over at any time, sign in yourself, or mark a spot on the page and say what should change. It has tabs, zoom, passwords and developer tools.
+The browser sits beside the chat, with a cursor that shows where the agent is. Take over at any time, sign in yourself, or mark a spot on the page and say what should change. It has tabs, zoom, passwords and developer tools, and a project can have sign-ins of its own.
 
 ### Uses an Android phone
 
@@ -107,12 +107,15 @@ A phone from Google's emulator, set up from the side panel, for you and the agen
 
 | | |
 |---|---|
+| **Steering** | Write while it works: it reads your message at once, and a running command goes on in the background |
 | **Goals** | `/goal` keeps it working until something is true, such as "all tests pass" |
-| **Changes** | See each change, comment on lines, undo parts, commit, open pull requests |
+| **Changes** | See each change, comment on lines, undo parts, commit |
+| **Pull requests** | Open, review and merge them on GitHub and GitLab. A thread can follow its own and fix failed checks |
 | **Worktrees** | Several threads work on the same project without getting in each other's way |
 | **Containers** | Give a project its own Docker or Podman container, also from its `devcontainer.json` |
 | **Terminals** | Yours and the agent's, side by side |
-| **Other computers** | Projects over SSH, and your threads from your phone |
+| **Other computers** | Projects and model servers over SSH, and your threads from your phone |
+| **Other agents** | OpenCode, Qwen Code, Goose, Gemini CLI and others that speak the [Agent Client Protocol](https://agentclientprotocol.com) can take a thread |
 | **Editors** | Extensions for VS Code and JetBrains IDEs, and one for Chrome |
 
 ### Made for local models
@@ -121,19 +124,22 @@ A phone from Google's emulator, set up from the side panel, for you and the agen
 - **Forgiving edits:** wrong indentation, quotes or line endings from a small model do not break them, and a model that goes round in circles is stopped.
 - **Quick answers:** what was said is never rewritten, so the server can reuse what it has read.
 - **Models in one place:** see what is in memory, load, unload, download and tune each one. Zeroth can also run llama-server or your own build of Ollama.
+- **Presets:** instructions and sampling under one name, to choose for a thread.
+- **Long files:** what does not fit the model is kept whole, and the agent searches it.
 - **Nothing sent elsewhere:** there is no account, and no usage data goes anywhere.
 
 ### And also
 
-Plugins, skills and [MCP](https://modelcontextprotocol.io) servers · web search through your own SearXNG · control of the desktop · schedules · agents that hand work to each other · voice · notes and memories · a status line you design.
+Recipes that ask for what they need before they start · a key that takes selected text from any program into a quick chat · parts of the window in windows of their own · plugins, skills and [MCP](https://modelcontextprotocol.io) servers · web search through your own SearXNG · control of the desktop · schedules · agents that hand work to each other · voice · notes and memories · a status line you design.
 
 ## Safety
 
 - **On Linux and macOS** commands run in a sandbox (`bubblewrap`, Seatbelt): they can change the project and nothing else, and have no network, until you allow more.
 - **On Windows** the sandbox is weaker and off until you turn it on. It only holds back writing outside the project, not reading or the network. Let it ask first there, or work in WSL.
 - **Web only** is a kind of chat for research. It has no commands and none of your files or sign-ins, so a page that tries to mislead the model finds nothing to take.
-- **Approve for me** is on at first: what goes beyond the project is judged by your model in a request of its own, which sees only your words and the action. Unless it clearly says yes, you are asked, and always for `sudo`, `git push`, uploads and anything that names keys or passwords.
+- **Approve for me** is on at first: what goes beyond the project is judged by your model in a request of its own, which sees only your words and the action. Without a clear yes, the agent looks for a safer way or you are asked. It never decides about `sudo`, `git push`, uploads or anything that names keys or passwords: only you do.
 - Per thread you can also choose to only read, ask every time, ask for everything beyond the project, or full access. **Settings → General** sets what new threads start with, and a project can have its own.
+- **Other agents** bring their own tools and rights. What they ask for is asked here, but the sandbox of Zeroth does not hold them.
 - Web pages, repositories and MCP servers count as strangers. A project's hooks and servers run only after you trust it.
 
 **No sandbox is perfect, and models make mistakes.** Keep your work in Git, and read what it asks before you allow it. Please report security problems [in private](https://github.com/jkcdarunday/zeroth/security/advisories/new).

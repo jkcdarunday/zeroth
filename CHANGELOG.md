@@ -4,68 +4,94 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 
 ## Next
 
+### Highlights
+
 - Creating a project needs only a name: Zeroth makes a folder for it, in a place that Settings, General can change. Or add one or several folders that are there, and pick another computer in the same window. `Ctrl+O` goes straight to choosing a folder.
-- A folder that Zeroth makes for a project is a git repository from the start, so what the agent changes can be reviewed and undone. Folders you add stay as they are.
-- Removing a project can delete its folder too. It goes to the trash, after a list of what is saved nowhere else, such as commits that were never pushed. Folders that the system or another project needs are refused.
-- A project can have cookies and sign-ins of its own in the built-in browser, so that it can use other accounts than the rest: Settings, Projects, "Own browser data".
-- With "Approve for me", the model checks a website once per chat instead of before almost every step. Payments, passwords, uploads, downloads, sent forms and deletions are still looked at separately. Sites you allow or block yourself stay as they are.
-- When "Approve for me" refuses a step, the agent hears why and may find a safer way. You are asked only if it needs that step after all.
-- Settings, Permissions shows what you were asked in the last 30 days and why, so you can see what a rule would save you.
-- Fixed: allowing forms of a site in a thread was forgotten, so the next one asked again.
-- "Approve for me" no longer checks commands that only look at something, such as `ps aux` or `ss -tln`. This makes the agent faster.
-- Fixed: with "Approve for me", the model could decide itself whether the agent may use a site in your own Chrome. That is always asked now.
-- Fixed: a removed project was back after a restart when its last thread was blank. Blank threads now go with their project, and Back does not lead to removed threads.
-- Fixed: closing a page that was still loading showed "Object has been destroyed".
-- Fixed: in the built-in browser, the first page of a site could be laid out for the wrong width, mostly on slower computers.
-- Changes you make in the settings file hold as soon as it is saved. Before, they were read at the next start, and often written over until then. The file is laid out in lines now.
-- Fixed: with full access switched off, projects set to it still started threads with it. Threads and projects that have it now go back to the default permissions.
-- The built-in browser asks before it leaves or closes a page that has something unsaved in it, such as a half-filled form.
-- Streamer mode also covers mail addresses, network addresses and phone numbers in threads.
-- Notifications: “Never” for finished runs no longer silences requests for approval and questions, which have switches of their own. With a sound chosen here, the system does not play its own on top.
-- Fixed: “Show the context in use” did nothing while the status line showed it, which it does from the start.
-- When the agent asks for permission, `Enter` allows it once and `Esc` denies, as long as you are not writing a message. The buttons show the keys.
 - A message you send while the agent works is read at once. It interrupts the model while it thinks or writes, and a command that is running goes on in the background, as a terminal. Settings, General can make messages wait for the end of the run, as before.
-- The sidebar: sections of your own, from the menu of a thread. Recents also lists the threads of projects, which its menu can switch off. All projects fold at once, and Activity can show only some kinds of threads.
-- The side panel: `Ctrl+W`, `Ctrl+Tab`, `Ctrl+Shift+T` and `Ctrl+1` to `9` act on its tabs while it has the keyboard. Tabs can be pinned, and you choose what a new tab offers. `Ctrl+Shift+B` steps through the layouts.
-- More shortcuts can be set, such as for planning first, deleting or copying a thread, a pull request, and actions four to nine.
-- Changes: a list of the files beside them, "Uncommitted" shows staged and not staged together, the last turn also covers the further folders of a project, tests stay folded, and a folder without Git can become a repository.
-- Pull requests: merge once all checks have passed, unless something else is pushed before, put a suggested change into the files, and see the threads about one. Viewed files stay marked until they change.
-- A thread can follow its pull request: failed checks and new comments go to the agent, from people who may write to the repository. A setting archives threads whose pull request was merged.
-- The start of branch names in the settings also holds for branches that the agent makes.
-- New threads can start with one of your profiles, in general or for a project. A project can also have its own length of answers, and its settings file opens from the settings.
-- Enter can send single lines while several lines need `Ctrl+Enter`; the box for editing a message follows the same rule. While the agent works, `Ctrl+Enter` sends the other way than usual.
-- The sizes of the interface and of code reach more places and go in half pixels. Light and dark can have their own fonts.
-- Three more pets, and `/pet` brings back the one you had. Smart punctuation knows arrows and signs. Spoken languages are chosen from a list.
-- Help shows what the parts of Zeroth take of the processor and memory, records why it is slow, and leads to the documentation.
-- Scheduled tasks can be searched and filtered. Settings, Hooks lists those of plugins and projects. Import lets you choose which kinds stay in step, and the storage page tells threads and files apart.
-- The welcome page knows more kinds of work, and takes a first task in your own words.
-- A thread can keep going by itself until nothing is left to do, from the + menu or with /persistent.
-- The thinking menu offers what the model knows, where the server tells, and can be set for each model.
-- The + menu can mention a folder and draw a sketch, @ knows plugins, and sent messages show code and Markdown in colour.
-- A new thread lets you choose the environment of the project, and its suggestions come from the files of the project.
-- Hooks also run before and after each request to the model and when you stop the work. They can ask an MCP server, run beside the work, and have another command on Windows.
-- Settings, Configuration lists the language servers. Actions of a project have icons, and an AGENTS.override.md stands in for your own AGENTS.md.
-- When the agent wants to download from, upload to or use the tools of a website, the question can allow it for that site for good. Settings, Browser lists it.
-- Browser extensions with a button open from the menu of the browser, and comments on a page can go without a picture.
-- In the settings of a project, one of its further folders can become the main one. Threads that have begun stay where they are.
-- The command palette can look in one project only, also without an open thread, and knows every model by name.
-- On a Mac the menu bar has File and View.
-- "Answer again" keeps the earlier answers, and arrows go back and forth between them.
-- Presets put instructions and sampling under one name, to choose for a thread in the + menu.
-- Attachments that are too long for the model are kept whole, and the agent searches them.
-- Findings of a review can be gone through one by one, and fixed or dismissed all at once.
-- A llama-server that Zeroth starts can guess ahead, with a smaller model or from the text so far, and other programs can use its models.
-- When getting models, you can sort them and leave out what does not fit this computer.
-- Web search can use the company Exa, which needs no setup. It is off unless you choose it, as your searches go there.
-- "Turn other programs down" works on Windows, macOS and in the quick chat too, and the volume comes back if Zeroth closes meanwhile.
-- The list of changed files no longer shows a wrong folder for files at the top.
-- Recordings of what is slow open in ui.perfetto.dev, as the help now says.
+- OpenCode, Qwen Code, Goose, Gemini CLI and others that speak the Agent Client Protocol can work on a thread: add "Another agent" under Settings, Model providers, and choose it like a model. They work with their own tools and rights, and what they ask for is asked here.
 - Recipes: a task with words like $TOPIC asks for them in a form before it starts. Write one under Settings, Plugins, and pass it on as a file.
 - Model servers of another computer of yours can be reached over SSH, without opening them to the network (Settings, Model providers).
 - A key of your choice takes the text selected in any program into the quick chat, to translate, explain, shorten or improve it (Settings, Quick chat and pets).
+- A thread can follow its pull request: failed checks and new comments go to the agent, from people who may write to the repository. A setting archives threads whose pull request was merged.
 - Every tab of the side panel can move into a window of its own, pages of the browser as well.
-- OpenCode, Qwen Code, Goose, Gemini CLI and others that speak the Agent Client Protocol can work on a thread: add "Another agent" under Settings, Model providers, and choose it like a model. They work with their own tools and rights, and what they ask for is asked here.
+
+### Projects and threads
+
+- A folder that Zeroth makes for a project is a git repository from the start, so what the agent changes can be reviewed and undone. Folders you add stay as they are.
+- Removing a project can delete its folder too. It goes to the trash, after a list of what is saved nowhere else, such as commits that were never pushed. Folders that the system or another project needs are refused.
+- The sidebar: sections of your own, from the menu of a thread. Recents also lists the threads of projects, which its menu can switch off. All projects fold at once, and Activity can show only some kinds of threads.
+- The side panel: `Ctrl+W`, `Ctrl+Tab`, `Ctrl+Shift+T` and `Ctrl+1` to `9` act on its tabs while it has the keyboard. Tabs can be pinned, and you choose what a new tab offers. `Ctrl+Shift+B` steps through the layouts.
+- New threads can start with one of your profiles, in general or for a project. A project can also have its own length of answers, and its settings file opens from the settings.
+- A thread can keep going by itself until nothing is left to do, from the + menu or with /persistent.
+- A new thread lets you choose the environment of the project, and its suggestions come from the files of the project.
+- In the settings of a project, one of its further folders can become the main one. Threads that have begun stay where they are.
+- "Answer again" keeps the earlier answers, and arrows go back and forth between them.
+- Attachments that are too long for the model are kept whole, and the agent searches them.
+- The + menu can mention a folder and draw a sketch, @ knows plugins, and sent messages show code and Markdown in colour.
+- Scheduled tasks can be searched and filtered. Settings, Hooks lists those of plugins and projects. Import lets you choose which kinds stay in step, and the storage page tells threads and files apart.
+
+### Permissions
+
+- With "Approve for me", the model checks a website once per chat instead of before almost every step. Payments, passwords, uploads, downloads, sent forms and deletions are still looked at separately. Sites you allow or block yourself stay as they are.
+- When "Approve for me" refuses a step, the agent hears why and may find a safer way. You are asked only if it needs that step after all.
+- Settings, Permissions shows what you were asked in the last 30 days and why, so you can see what a rule would save you.
+- "Approve for me" no longer checks commands that only look at something, such as `ps aux` or `ss -tln`. This makes the agent faster.
+- When the agent asks for permission, `Enter` allows it once and `Esc` denies, as long as you are not writing a message. The buttons show the keys.
+- When the agent wants to download from, upload to or use the tools of a website, the question can allow it for that site for good. Settings, Browser lists it.
+
+### Changes and pull requests
+
+- Changes: a list of the files beside them, "Uncommitted" shows staged and not staged together, the last turn also covers the further folders of a project, tests stay folded, and a folder without Git can become a repository.
+- Pull requests: merge once all checks have passed, unless something else is pushed before, put a suggested change into the files, and see the threads about one. Viewed files stay marked until they change.
+- The start of branch names in the settings also holds for branches that the agent makes.
+- Findings of a review can be gone through one by one, and fixed or dismissed all at once.
+
+### Models
+
+- The thinking menu offers what the model knows, where the server tells, and can be set for each model.
+- Presets put instructions and sampling under one name, to choose for a thread in the + menu.
+- A llama-server that Zeroth starts can guess ahead, with a smaller model or from the text so far, and other programs can use its models.
+- When getting models, you can sort them and leave out what does not fit this computer.
+
+### Browser and search
+
+- A project can have cookies and sign-ins of its own in the built-in browser, so that it can use other accounts than the rest: Settings, Projects, "Own browser data".
+- The built-in browser asks before it leaves or closes a page that has something unsaved in it, such as a half-filled form.
+- Browser extensions with a button open from the menu of the browser, and comments on a page can go without a picture.
+- Web search can use the company Exa, which needs no setup. It is off unless you choose it, as your searches go there.
+
+### Around the work
+
+- Hooks also run before and after each request to the model and when you stop the work. They can ask an MCP server, run beside the work, and have another command on Windows.
+- Settings, Configuration lists the language servers. Actions of a project have icons, and an AGENTS.override.md stands in for your own AGENTS.md.
+- Help shows what the parts of Zeroth take of the processor and memory, records why it is slow, and leads to the documentation.
+- The welcome page knows more kinds of work, and takes a first task in your own words.
+- "Turn other programs down" works on Windows, macOS and in the quick chat too, and the volume comes back if Zeroth closes meanwhile.
+- Recordings of what is slow open in ui.perfetto.dev, as the help now says.
+
+### Settings and looks
+
+- Changes you make in the settings file hold as soon as it is saved. Before, they were read at the next start, and often written over until then. The file is laid out in lines now.
+- Streamer mode also covers mail addresses, network addresses and phone numbers in threads.
+- Notifications: “Never” for finished runs no longer silences requests for approval and questions, which have switches of their own. With a sound chosen here, the system does not play its own on top.
+- More shortcuts can be set, such as for planning first, deleting or copying a thread, a pull request, and actions four to nine.
+- Enter can send single lines while several lines need `Ctrl+Enter`; the box for editing a message follows the same rule. While the agent works, `Ctrl+Enter` sends the other way than usual.
+- The sizes of the interface and of code reach more places and go in half pixels. Light and dark can have their own fonts.
+- Three more pets, and `/pet` brings back the one you had. Smart punctuation knows arrows and signs. Spoken languages are chosen from a list.
+- The command palette can look in one project only, also without an open thread, and knows every model by name.
+- On a Mac the menu bar has File and View.
 - Shift with the mouse wheel scrolls five times faster, also in the terminal. Over wide code and other things that scroll sideways, it still does that.
+
+### Fixed
+
+- Allowing forms of a site in a thread was forgotten, so the next one asked again.
+- With "Approve for me", the model could decide itself whether the agent may use a site in your own Chrome. That is always asked now.
+- A removed project was back after a restart when its last thread was blank. Blank threads now go with their project, and Back does not lead to removed threads.
+- Closing a page that was still loading showed "Object has been destroyed".
+- In the built-in browser, the first page of a site could be laid out for the wrong width, mostly on slower computers.
+- With full access switched off, projects set to it still started threads with it. Threads and projects that have it now go back to the default permissions.
+- “Show the context in use” did nothing while the status line showed it, which it does from the start.
+- The list of changed files showed a wrong folder for files at the top.
 
 ## 0.0.4 (2026-12-31)
 
