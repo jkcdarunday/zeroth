@@ -31,7 +31,11 @@ async function guard(ctx: ToolContext, b: AgentBrowser, risk: Risk | undefined, 
   if (isLocal(hostname)) return
   if (risk.kind === 'pay') return ctx.approve(`Press "${name}" on ${host}`, `This may cost money or bind you.\n${b.url}`, { always: true })
   if (typing && risk.kind !== 'send') return ctx.approve(`Fill in "${name}" on ${host}`, `${risk.kind === 'card' ? 'This field is for payments.' : 'This field is for proving who you are.'}\n${b.url}`, { always: true })
-  if (!typing && risk.kind === 'send' && confirm === 'send') return ctx.approve(`Send a form on ${host} with "${name}"`, b.url, { origin: `send ${siteKey(origin, b.external)}` })
+  // Who allowed a site themselves knows what they use it for. The model judged only that it may be used.
+  if (typing || (confirm !== 'send' && !ctx.judgedSite?.(b.url))) return
+  if (risk.kind === 'delete') return ctx.approve(`Press "${name}" on ${host}`, `This may delete something for good.\n${b.url}`)
+  const key = `send ${siteKey(origin, b.external)}`
+  if (risk.kind === 'send' && !ctx.remembered(key)) return ctx.approve(`Send a form on ${host} with "${name}"`, b.url, { origin: key })
 }
 
 /** `getTabs` returns the thread's browser, creating and revealing it. */

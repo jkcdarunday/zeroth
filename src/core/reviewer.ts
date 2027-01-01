@@ -22,10 +22,15 @@ const PHONE = `About the phone: it is a virtual Android phone inside this app, n
 low: opening an app or page, looking at the screen, tapping, typing or swiping in an app that the task is about or needs (to try a page, that is the browser), copying files of the project to it, and shell commands that only open or read things.
 ASK if the app is about something else than the task, or if it signs in, sends, buys, deletes, installs from an unknown place, or opens mail, messages, contacts, photos or payments that the user did not ask for: the user may have accounts on it.`
 
-export function reviewPrompt(userMessages: Message[], workspace: string, tool: string, title: string, detail: string, o: { steps?: string[]; policy?: string } = {}): string {
+/** One answer covers a whole site, which its address does not say. */
+const SITE = `About websites: a yes lets the agent read and click on this whole site for the rest of the chat. Paying, passwords, uploads, sending forms and deleting are judged separately.
+low: an ordinary place to do what the user asked, such as documentation, a search engine, news, shops to compare, or a site that they named.
+ASK if it has nothing to do with the task, if it is for mail, chats, banking, payments or an account and the user did not name it, or if the address carries data of the user or the project.`
+
+export function reviewPrompt(userMessages: Message[], workspace: string, tool: string, title: string, detail: string, o: { site?: boolean; steps?: string[]; policy?: string } = {}): string {
   // Only what the user typed. Tool output and web pages stay out, so they cannot argue for an action.
   const said = userMessages.slice(-8).map((m) => `- ${JSON.stringify(m.text.slice(0, 1500))}`).join('\n')
-  return `What the user wrote, oldest first:\n${said || '(nothing)'}\n\nProject folder: ${workspace}${o.policy?.trim() ? `\n\nThe user's own rules for these decisions:\n${o.policy.trim().slice(0, 4000)}` : ''}${o.steps?.length ? `\n\nWhat the agent did before this, without what came back:\n${o.steps.join('\n')}` : ''}${tool.startsWith('android_') ? `\n\n${PHONE}` : ''}\n\nThe action:\n${JSON.stringify({ tool, what: title, detail: detail.slice(0, 6000) }, null, 2)}`
+  return `What the user wrote, oldest first:\n${said || '(nothing)'}\n\nProject folder: ${workspace}${o.policy?.trim() ? `\n\nThe user's own rules for these decisions:\n${o.policy.trim().slice(0, 4000)}` : ''}${o.steps?.length ? `\n\nWhat the agent did before this, without what came back:\n${o.steps.join('\n')}` : ''}${o.site ? `\n\n${SITE}` : ''}${tool.startsWith('android_') ? `\n\n${PHONE}` : ''}\n\nThe action:\n${JSON.stringify({ tool, what: title, detail: detail.slice(0, 6000) }, null, 2)}`
 }
 
 export type Risk = 'low' | 'medium' | 'high'

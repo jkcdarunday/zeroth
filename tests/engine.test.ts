@@ -16,6 +16,7 @@ import { Worktrees } from '../src/core/worktrees'
 import { ProviderRegistry } from '../src/core/providers/registry'
 import type { ChatRequest, StreamEvent } from '../src/extension-api'
 import { Store } from '../src/core/store'
+import { askSite } from '../src/core/tools/web'
 import { sandboxAvailable } from '../src/core/tools/sandbox'
 import type { ApprovalMode, EngineEvent, Hook, Message, ScheduledTask, Settings } from '../src/shared/types'
 
@@ -582,6 +583,25 @@ it('checks the same app for the same purpose once, until the user says something
   more = []
   expect(requests).toHaveLength(5)
   expect(t.messages.at(-1)!.text).toBe('done')
+})
+
+it('lets the model allow a site for the thread, as long as it decides', async () => {
+  const seen: (boolean | undefined)[] = []
+  more = [{ name: 'browse', description: '', parameters: { type: 'object', properties: { url: { type: 'string' } } }, run: async (args, ctx) => { await askSite(ctx, String(args.url)); seen.push(ctx.judgedSite?.(String(args.url))); return { text: 'read' } } }]
+  const to = (url: string) => [{ tool: 'browse', args: { url } }]
+  script = [to('https://docs.test/a'), 'ALLOW low: documentation', to('https://docs.test/b'), to('https://docs.test/c'), to('https://other.test/'), 'ALLOW low: fine', 'done']
+  const { t, done } = await run('read the docs', 'review')
+  await done
+  more = []
+  expect(requests).toHaveLength(7)
+  expect(requests[1]!.messages[0]!.text).toContain('whole site'); expect(seen).toEqual([true, true, true, true])
+  expect(t.judgedSites).toEqual(['https://docs.test', 'https://other.test']); expect(t.allowedOrigins).toEqual([])
+  const access = () => engine.siteAccess(t, 'https://docs.test/x', false, 'browse')
+  expect([access(), engine.siteAccess(t, 'https://docs.test/x', true, 'browse'), engine.siteAccess(t, 'https://docs.test/x', false, 'upload')]).toEqual(['allow', 'ask', 'ask'])
+  // Who wants to be asked is asked, and a site that is blocked stays so.
+  engine.updateThread(t.id, { approvalMode: 'auto' }); expect(access()).toBe('ask')
+  engine.updateThread(t.id, { approvalMode: 'review' }); engine.settings.siteRules = { ...engine.settings.siteRules, sites: [{ host: 'docs.test', browse: 'block' }] }; expect(access()).toBe('block')
+  expect((await engine.fork(t.id)).judgedSites).toBeUndefined()
 })
 
 it('hands new permissions of the main thread to helpers at work', async () => {

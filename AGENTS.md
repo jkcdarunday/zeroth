@@ -51,6 +51,7 @@ same address inside the container.
   - `providers/` extension registry and loader, per-server request queue; `hub.ts` (Hugging Face), `fetchFile.ts`, `program.ts` (programs we start)
   - `contextUse.ts` what fills the context, estimated and scaled to the server's count; a new part of the system prompt belongs in `offers` or `yours` of `prompt.ts` when it is one of those
   - `looks.ts` commands that only look, which "Approve for me" lets through unchecked; whatever can write, run a program or print a file stays out of it
+  - What the model allowed for a thread (`judgedSites`) never counts as the user's own yes (`allowedOrigins`); `guard` in `browserTools.ts` looks again at what matters on such sites
   - `circles.ts` stops models that repeat themselves; `findServers.ts` model servers on this computer; `trial.ts` tries a model out
   - `models.ts` the Models page, `llamaCpp.ts` fetches llama.cpp, `memory.ts` what the computer has
   - `tools/` workspace and agent tools, path checks, sandbox; `light.ts` short list for small contexts (a new tool belongs in a group there), `match.ts` tolerant edits, `named.ts` what `@browser` and the like mean, `savePicture.ts` pictures into files

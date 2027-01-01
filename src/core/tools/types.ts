@@ -34,6 +34,8 @@ export interface ToolContext {
   remembered(key: string): boolean
   /** Where an address on localhost is reached, when it means a server in the container. */
   reachUrl(url: string): Promise<string>
+  /** Whether only the model said yes to this site, so that what matters there is looked at again. */
+  judgedSite?(url: string): boolean
   siteAccess(url: string, ownChrome: boolean, what?: SiteAction): SiteRule
   /** Whether the user lets no agent use this program. */
   appBlocked(name: string): boolean

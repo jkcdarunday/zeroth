@@ -108,10 +108,11 @@ export function pageAgent() {
 
   const words = (el: Element) => (el.matches('input[type=submit],input[type=button]') ? (el as HTMLInputElement).value : nameOf(el))
   const PAYS = /\b(pay( now| with| \W?[\d.,]+)?|buy( now| it)?|purchase|place (your |the )?order|order now|complete (your |the )?(order|purchase|payment|booking)|confirm (and pay|payment|order|purchase|booking|transfer)|submit (order|payment)|book now|reserve now|donate|subscribe now|start (paid )?(plan|subscription)|send money|transfer( money| funds| now)?|place (a )?bid)\b|jetzt (kaufen|bezahlen|bestellen)|zahlungspflichtig|kostenpflichtig|^(bezahlen|kaufen)$|acheter|payer|commander|comprar|pagar|acquista|paga ora|betalen|köp|betala|купить|оплатить|購入|支払|购买|支付|付款/i
+  const DELETES = /^(permanently |yes, )?(delete|erase|deactivate|empty (the )?(trash|bin)|remove (permanently|account)|close (my |your )?account)\b|löschen$|^(supprimer|eliminar|borrar|elimina|excluir|apagar|verwijder\w*|usuń|удалить)(\s|$)|^(删除|削除|삭제)/i
   const CARD = /^cc-|card.?(number|no\b|holder)|\bcvc|\bcvv|security.?code|\biban\b|account.?number|routing.?number|sort.?code/i
   const PERSON = /passport|\bssn\b|social.?security|tax.?(id|number)|national.?id|driver.?s?.?licen|identity.?(card|number)|one-time-code|\botp\b/i
   /** What an action here could set off, so that the user is asked first. */
-  const riskOf = (el: Element | null | undefined, enter = false): { kind: 'pay' | 'send' | 'card' | 'identity'; name: string } | undefined => {
+  const riskOf = (el: Element | null | undefined, enter = false): { kind: 'pay' | 'send' | 'delete' | 'card' | 'identity'; name: string } | undefined => {
     if (!el) return
     if (el.tagName === 'IFRAME') return /stripe|paypal|adyen|braintree|checkout|klarna|squareup|mollie|pay\.google|razorpay/i.test((el as HTMLIFrameElement).src) ? { kind: 'card', name: 'a payment form' } : undefined
     const field = el.matches('input:not([type=submit]):not([type=button]):not([type=image]):not([type=checkbox]):not([type=radio]),textarea') ? el as HTMLInputElement : undefined
@@ -121,6 +122,7 @@ export function pageAgent() {
     }
     const form = (el as HTMLInputElement).form ?? el.closest('form'), button = field ? undefined : el.closest('button,input[type=submit],input[type=button],input[type=image],[role=button],a[href]')
     if (button && PAYS.test(words(button))) return { kind: 'pay', name: words(button) }
+    if (button && DELETES.test(words(button).trim())) return { kind: 'delete', name: words(button) }
     if (!form || (button ? !button.matches('button:not([type]),button[type=submit],input[type=submit],input[type=image]') : !field)) return
     const main = [...form.querySelectorAll('button,input[type=submit]')].find((b) => PAYS.test(words(b)))
     if (field && main) return { kind: 'pay', name: words(main) }

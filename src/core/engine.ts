@@ -291,7 +291,7 @@ export class Engine {
     await this.wake(id)
     closeOpenCalls(messages, 'This was still running when the side chat began.')
     const side: Thread = {
-      ...structuredClone({ ...t, messages: [] }), messages, id: randomUUID(), title: 'Side chat', worktree: undefined, goal: undefined, queued: [], coming: undefined, start: undefined, findings: undefined, planning: false, planDoc: undefined, plan: [],
+      ...structuredClone({ ...t, messages: [] }), messages, id: randomUUID(), title: 'Side chat', judgedSites: undefined, worktree: undefined, goal: undefined, queued: [], coming: undefined, start: undefined, findings: undefined, planning: false, planDoc: undefined, plan: [],
       approvalMode: 'read-only', parentId: id, side: true, pinned: false, unread: false, createdAt: Date.now(), updatedAt: Date.now(),
     }
     this.threads.set(side.id, side)
@@ -433,7 +433,7 @@ export class Engine {
     const place = repo || copyFiles ? await this.worktrees.create(newId, t.workspace, { withChanges: true, repo }) : {}
     const copy: Thread = {
       ...structuredClone(t), ...place, id: newId, title: t.side ? 'From a side chat' : `${t.title} (fork)`, side: undefined, start: undefined, messages, createdAt: Date.now(), updatedAt: Date.now(),
-      goal: undefined, queued: [], coming: undefined, usage: undefined, took: undefined, parentId: undefined, parentCall: undefined, role: undefined, pinned: false, archived: false, unread: false,
+      judgedSites: undefined, goal: undefined, queued: [], coming: undefined, usage: undefined, took: undefined, parentId: undefined, parentCall: undefined, role: undefined, pinned: false, archived: false, unread: false,
       ...(end < t.compactedUpTo ? { compactedUpTo: 0, summary: undefined } : {}),
     }
     this.threads.set(copy.id, copy)
@@ -1077,14 +1077,14 @@ export class Engine {
   }
 
   /** Lets the model judge an action, seeing only the user's own words and the action itself. */
-  private async autoReview(t: Thread, run: Run, tool: string, title: string, detail: string): Promise<{ allow: boolean; risk: Risk; reason: string }> {
+  private async autoReview(t: Thread, run: Run, tool: string, title: string, detail: string, site = false): Promise<{ allow: boolean; risk: Risk; reason: string }> {
     if (!canReview(tool, title, detail)) return { allow: false, risk: 'high', reason: 'this kind of action is always yours to decide' }
     let top = t
     while (top.parentId && this.threads.has(top.parentId)) top = this.threads.get(top.parentId)!
     const said = top.messages.filter((m) => m.role === 'user' && (!m.synthetic || m.synthetic === 'plan' || (m.synthetic === 'goal' && m.text.startsWith('Goal:'))))
     this.status(t, 'tool', 'Checking whether this is safe')
     try {
-      return parseReview(await this.ask(t.id, REVIEW_SYSTEM, reviewPrompt(said, t.workspace, tool, title, detail, { policy: this.settings.reviewer.policy, steps: t.messages.flatMap((m) => m.toolCalls ?? []).slice(-12, -1).map((c) => `- ${c.name} ${JSON.stringify(c.args).slice(0, 200)}`) }), { signal: run.abort.signal, model: this.settings.subagentModel }))
+      return parseReview(await this.ask(t.id, REVIEW_SYSTEM, reviewPrompt(said, t.workspace, tool, title, detail, { site, policy: this.settings.reviewer.policy, steps: t.messages.flatMap((m) => m.toolCalls ?? []).slice(-12, -1).map((c) => `- ${c.name} ${JSON.stringify(c.args).slice(0, 200)}`) }), { signal: run.abort.signal, model: this.settings.subagentModel }))
     } catch (e) {
       run.abort.signal.throwIfAborted()
       return { allow: false, risk: 'high', reason: `the check failed: ${(e as Error).message}` }
@@ -1558,10 +1558,10 @@ export class Engine {
           // The same app for the same purpose needs no second look, until the user says something new.
           const same = remember?.origin ? JSON.stringify([title, detail, top.messages.filter((m) => m.role === 'user').length]) : ''
           if (same && run.passed?.has(same)) return given()
-          const verdict = await this.autoReview(t, run, call.name, title, detail)
+          const verdict = await this.autoReview(t, run, call.name, title, detail, !!remember?.site)
           const fits = verdict.allow && (verdict.risk === 'low' || (verdict.risk === 'medium' && risk === 'medium'))
           run.refused = fits ? 0 : (run.refused ?? 0) + 1
-          if (fits) { if (same) (run.passed ??= new Set()).add(same); reviews.push(verdict.reason); return given() }
+          if (fits) { if (same) (run.passed ??= new Set()).add(same); reviews.push(verdict.reason); if (remember?.site) this.patch(top, { judgedSites: [...new Set([...(top.judgedSites ?? []), new URL(detail).origin])] }); return given() }
           detail += `\n\nNot approved for you: ${verdict.reason}`
           if (run.unattended) throw new ToolDenied(`This was refused, and nobody is here to ask: ${verdict.reason}. Continue without it or find a safer way, and mention it in your summary.`)
         }
@@ -1648,6 +1648,7 @@ export class Engine {
       decideCommand: (command) => ruleOn(command, [...this.settings.rules, ...this.ownFile(t.project).rules], t.project),
       appBlocked: (name) => this.settings.desktopBlocked.some((a) => a.toLowerCase() === name.toLowerCase()),
       reachUrl: (url) => this.reachUrl(t, url),
+      judgedSite: (url) => URL.canParse(url) && this.judgedSite(t, new URL(url).origin),
       siteAccess: (url, ownChrome, what = 'browse') => this.siteAccess(t, url, ownChrome, what),
       setPlan: (plan) => this.patch(t, { plan }),
       updateGoal: (status, evidence) => this.updateGoal(t, run, status, evidence),
@@ -1762,10 +1763,12 @@ export class Engine {
     return this.deps.mcp.fromView(app.server, method, params, t.project)
   }
 
+  private judgedSite = (t: Thread, origin: string) => this.judging(t) && !!this.topOf(t).judgedSites?.includes(origin)
   siteAccess(t: Thread, url: string, ownChrome: boolean, what: SiteAction): SiteRule {
     const { origin } = new URL(url), rule = /^https?:/.test(url) ? siteRule(this.settings.siteRules, url, what) : 'ask'
     if (rule === 'block') return 'block'
     if (this.asksAs(t) === 'full' || (what === 'browse' && [t, this.topOf(t)].some((x) => x.allowedOrigins.includes(siteKey(origin, ownChrome))))) return 'allow'
+    if (what === 'browse' && !ownChrome && this.judgedSite(t, origin)) return 'allow'
     // General rules are about the built-in browser. In the user's own Chrome the agent has their logins, so it always asks.
     return ownChrome ? 'ask' : rule
   }

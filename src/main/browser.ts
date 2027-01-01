@@ -33,7 +33,7 @@ export interface ElementHit {
   risk?: Risk
 }
 /** What an action could set off. */
-export interface Risk { kind: 'pay' | 'send' | 'card' | 'identity'; name: string }
+export interface Risk { kind: 'pay' | 'send' | 'delete' | 'card' | 'identity'; name: string }
 
 /** What a page needs from the set of tabs it belongs to. */
 export interface TabHost {

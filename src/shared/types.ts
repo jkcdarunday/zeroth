@@ -349,6 +349,8 @@ export interface Thread {
   /** What the main agent and its subagents told each other. */
   board?: BoardPost[]
   allowedOrigins: string[]
+  /** Sites that the model allowed for this thread. They count only while it decides. */
+  judgedSites?: string[]
   /** Id of a profile, on top of the approval mode. */
   profile?: string
   grants?: Grant[]
