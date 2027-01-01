@@ -21,7 +21,9 @@ export interface Forge {
   listPulls(cwd: string, filter: PullFilter): Promise<PullSummary[]>
   viewPull(cwd: string, number: number): Promise<PullDetail>
   submitReview(cwd: string, number: number, review: PullReview): Promise<void>
-  mergePull(cwd: string, number: number, method: 'merge' | 'squash' | 'rebase', head: string): Promise<void>
+  mergePull(cwd: string, number: number, method: 'merge' | 'squash' | 'rebase', head: string, later?: boolean): Promise<void>
+  /** Whether somebody may change the repository. */
+  mayWrite(cwd: string, who: string): Promise<boolean>
   pullReady(cwd: string, number: number): Promise<void>
   reply(cwd: string, number: number, id: string, text: string): Promise<void>
   edit(cwd: string, number: number, title: string, body: string): Promise<void>
@@ -54,6 +56,16 @@ export async function listPulls(cwd: string, filter: PullFilter): Promise<PullSu
   return JSON.parse(await gh(cwd, ['pr', 'list', '--limit', '50', '--json', FIELDS, ...(search ? ['--search', `${search} state:open`] : [])])).map(summary)
 }
 
+/** The change in a comment, with the lines that it is for. Those come from the diff that the comment holds, since the file may have moved on. */
+export function suggested(c: any): { before: string; after: string } | undefined {
+  const text = /^[ \t]*```suggestion[^\n]*\n([\s\S]*?)^[ \t]*```/m.exec(String(c.body ?? '').replace(/\r/g, ''))?.[1]
+  const last = c.original_line ?? c.line, count = last - (c.original_start_line ?? c.start_line ?? last) + 1
+  if (text === undefined || c.side === 'LEFT' || !(count > 0)) return undefined
+  const rows = String(c.diff_hunk ?? '').replace(/\r/g, '').split('\n').slice(1).filter((l) => /^[ +]/.test(l)).map((l) => l.slice(1))
+  return rows.length < count ? undefined : { before: rows.slice(-count).join('\n'), after: text.replace(/\n$/, '') }
+}
+const writer = (cwd: string, who: string) => gh(cwd, ['api', `repos/{owner}/{repo}/collaborators/${encodeURIComponent(who)}/permission`]).then((s) => ['admin', 'write'].includes(JSON.parse(s).permission), () => false)
+
 export async function viewPull(cwd: string, number: number): Promise<PullDetail> {
   const id = String(Math.trunc(number))
   const [raw, diff, lines] = await Promise.all([gh(cwd, ['pr', 'view', id, '--json', `${FIELDS},body,comments,reviews`]), gh(cwd, ['pr', 'diff', id, '--color', 'never']), gh(cwd, ['api', `repos/{owner}/{repo}/pulls/${id}/comments?per_page=100`]).catch(() => '[]')])
@@ -62,7 +74,7 @@ export async function viewPull(cwd: string, number: number): Promise<PullDetail>
     ...(p.comments ?? []).map((c: any) => ({ author: c.author?.login ?? '', text: c.body, at: Date.parse(c.createdAt) })),
     ...(p.reviews ?? []).map((c: any) => ({ author: c.author?.login ?? '', text: c.body, at: Date.parse(c.submittedAt), state: c.state })),
   ].filter((c) => c.text || c.state === 'APPROVED' || c.state === 'CHANGES_REQUESTED').sort((a, b) => a.at - b.at)
-  return { ...summary(p), body: p.body ?? '', talk, diff: diff.slice(0, 2_000_000), lines: ((l) => (Array.isArray(l) ? l : []))(JSON.parse(lines)).map((c: any) => ({ id: String(c.in_reply_to_id ?? c.id), file: c.path, line: c.line ?? c.original_line ?? 0, author: c.user?.login ?? '', text: c.body, at: Date.parse(c.created_at) })) }
+  return { ...summary(p), body: p.body ?? '', talk, diff: diff.slice(0, 2_000_000), lines: ((l) => (Array.isArray(l) ? l : []))(JSON.parse(lines)).map((c: any) => ({ id: String(c.in_reply_to_id ?? c.id), file: c.path, line: c.line ?? c.original_line ?? 0, author: c.user?.login ?? '', text: c.body, at: Date.parse(c.created_at), change: suggested(c) })) }
 }
 
 export async function submitReview(cwd: string, number: number, review: PullReview): Promise<void> {
@@ -71,9 +83,9 @@ export async function submitReview(cwd: string, number: number, review: PullRevi
 }
 
 /** Only merges what was looked at: GitHub refuses when somebody has pushed since. */
-export async function mergePull(cwd: string, number: number, method: 'merge' | 'squash' | 'rebase', head: string): Promise<void> {
+export async function mergePull(cwd: string, number: number, method: 'merge' | 'squash' | 'rebase', head: string, later = false): Promise<void> {
   if (!['merge', 'squash', 'rebase'].includes(method) || !/^[0-9a-f]{40,64}$/.test(head)) throw new Error('This pull request cannot be merged from here.')
-  await gh(cwd, ['pr', 'merge', String(Math.trunc(number)), `--${method}`, '--match-head-commit', head])
+  await gh(cwd, ['pr', 'merge', String(Math.trunc(number)), `--${method}`, ...(later ? ['--auto'] : []), '--match-head-commit', head])
 }
 export const createIssue = async (cwd: string, title: string, body: string): Promise<string> => (await gh(cwd, ['issue', 'create', '--title', title, '--body-file', '-'], body)).trim().split('\n').at(-1)!
 export async function pullReady(cwd: string, number: number): Promise<void> {
@@ -97,7 +109,7 @@ export async function fetchPull(cwd: string, number: number, base: string, ref =
 }
 
 export const github: Forge = {
-  listPulls, viewPull, submitReview, mergePull, pullReady, failedLog, events,
+  listPulls, viewPull, submitReview, mergePull, pullReady, failedLog, events, mayWrite: writer,
   async reply(cwd, number, id, text) { if (!/^\d+$/.test(id)) throw new Error('That comment is unknown.'); await gh(cwd, ['api', '--method', 'POST', `repos/{owner}/{repo}/pulls/${Math.trunc(number)}/comments/${id}/replies`, '--input', '-'], JSON.stringify({ body: text })) },
   async edit(cwd, number, title, body) { await gh(cwd, ['pr', 'edit', String(Math.trunc(number)), '--title', title, '--body-file', '-'], body) },
   create: async (cwd, _branch, title, body, draft) => (await gh(cwd, ['pr', 'create', '--title', title, '--body', body, ...(draft ? ['--draft'] : [])])).trim().split('\n').pop()!,
@@ -112,7 +124,7 @@ async function events(cwd: string, kind: 'issue' | 'comment', word: string, sinc
   const meant = raw.filter((x) => x.user?.login && !x.pull_request && (kind === 'issue' || !word || String(x.body).toLowerCase().includes(word.toLowerCase())))
   // Members and collaborators may have been given reading only, so what they are to the repository says too little.
   const may = new Map<string, boolean>()
-  for (const who of new Set(meant.map((x) => String(x.user.login)))) may.set(who, await gh(cwd, ['api', `repos/{owner}/{repo}/collaborators/${encodeURIComponent(who)}/permission`]).then((s) => ['admin', 'write'].includes(JSON.parse(s).permission), () => false))
+  for (const who of new Set(meant.map((x) => String(x.user.login)))) may.set(who, await writer(cwd, who))
   return meant.filter((x) => may.get(String(x.user.login)))
     .map((x) => ({ id: String(x.id), url: x.html_url, text: kind === 'issue' ? `Issue #${x.number}: ${x.title}\n\n${x.body ?? ''}` : `Comment by ${x.user?.login} on ${x.html_url}:\n\n${x.body}` }))
 }

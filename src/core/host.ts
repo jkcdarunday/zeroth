@@ -34,6 +34,7 @@ import { writeZip } from '../shared/zip'
 import { setPrivateFiles } from './privateFiles'
 import { ProviderRegistry } from './providers/registry'
 import * as pulls from './pulls'
+import { FollowPulls } from './followPulls'
 import { forgeOf } from './forge'
 import { LanguageServers, codeTool } from './lsp'
 import { suggestedEnvironment } from './environment'
@@ -223,6 +224,8 @@ export async function createHost(data: string, ui: HostUi): Promise<Host> {
   await dots.start()
   if (ui.pdf) await sites.load()
   scheduler.start()
+  const following = new FollowPulls(engine)
+  following.start()
   memories.start()
   // Soon after the start, so that it does not hold up the window, and then now and again.
   const tidy = () => void engine.tidy().catch((e) => console.error('tidying', e))
@@ -523,11 +526,32 @@ export async function createHost(data: string, ui: HostUi): Promise<Host> {
     listPulls: async (project, filter) => (await forgeOf(project)).listPulls(project, filter),
     viewPull: async (project, number) => (await forgeOf(project)).viewPull(project, number),
     submitReview: async (project, number, review) => (await forgeOf(project)).submitReview(project, number, review),
-    mergePull: async (project, number, method, head) => (await forgeOf(project)).mergePull(project, number, method, head),
+    mergePull: async (project, number, method, head, later) => (await forgeOf(project)).mergePull(project, number, method, head, later),
     pullReady: async (project, number) => (await forgeOf(project)).pullReady(project, number),
     pullReply: async (project, number, id, text) => (await forgeOf(project)).reply(project, number, id, text),
     pullEdit: async (project, number, title, body) => (await forgeOf(project)).edit(project, number, title, body),
     pullFindings: async (project, number) => engine.listThreads().map((t) => engine.getThread(t.id)).filter((t) => t.pull === number && t.project === project).flatMap((t) => t.findings ?? []),
+    pullApply: async (project, number, id, at) => {
+      const on = await forgeOf(project), p = await on.viewPull(project, number), line = p.lines.find((l) => l.id === id && l.at === at)
+      if (!line?.change) throw new Error('That suggestion is gone.')
+      const known = engine.listThreads().find((x) => x.pull === number && x.project === project && x.worktree && !x.archived && !engine.isRunning(x.id))
+      let t = known && engine.getThread(known.id)
+      if (!t) {
+        t = await engine.createThread(project, { worktree: true, base: (await pulls.fetchPull(project, number, p.base, on.headRef(number))).head, setup: false })
+        t.pull = number
+        engine.updateThread(t.id, { title: titleOf(`Suggestions for #${number} ${p.title}`, 80) })
+      }
+      await engine.wake(t.id)
+      const { abs, inside } = await locate(t.workspace, line.file, [])
+      if (!inside) throw new Error('That file is outside the workspace.')
+      const text = await readFile(abs, 'utf8'), end = text.includes('\r\n') ? '\r\n' : '\n', rows = text.split(/\r?\n/), before = line.change.before.split('\n')
+      // The place nearest to the comment that still has these lines.
+      const fits = rows.flatMap((_, i) => (before.every((b, k) => rows[i + k] === b) ? [i] : [])).sort((a, b) => Math.abs(a + before.length - line.line) - Math.abs(b + before.length - line.line))
+      if (!fits.length) throw new Error('The lines that it is for have changed since.')
+      rows.splice(fits[0]!, before.length, ...(line.change.after ? line.change.after.split('\n') : []))
+      await writeFile(abs, rows.join(end))
+      return t.id
+    },
     pullThread: async (project, number, job) => {
       const on = await forgeOf(project), p = await on.viewPull(project, number)
       const failed = job === 'all' ? p.checks.filter((c) => c.state === 'failed' && c.job).map((c) => c.job!) : job && job !== 'comments' ? [job] : []
@@ -685,6 +709,8 @@ export async function createHost(data: string, ui: HostUi): Promise<Host> {
         case 'pull-request': {
           const branch = await git.pushForPull(cwd, action.title), url = await (await forgeOf(cwd)).create(cwd, branch, action.title, action.body, engine.settings.git.draft)
           if (/^https:\/\//.test(url)) ui.openUrl(url)
+          const made = Number(/(\d+)\/?$/.exec(url)?.[1])
+          if (made && !folder) { t.pull = made; engine.updateThread(t.id, {}) }
           return `Opened ${url}`
         }
         case 'apply-to-project': {
@@ -748,6 +774,7 @@ export async function createHost(data: string, ui: HostUi): Promise<Host> {
       dots.stop()
       recaps.stop()
       await sites.stop()
+      following.stop()
       tidying.forEach(clearTimeout)
       memories.stop()
       await telemetry.flush()

@@ -34,7 +34,7 @@ export interface Api {
   projectInfo(project: string): Promise<RepoInfo | undefined>
   /** An empty project makes a chat without one. */
   createThread(project: string, opts?: NewThreadOptions): Promise<Thread>
-  updateThread(id: string, patch: Partial<Pick<Thread, 'memories' | 'title' | 'model' | 'approvalMode' | 'effort' | 'pinned' | 'unread' | 'planning' | 'findings' | 'start' | 'profile' | 'grants' | 'recap'>>): Promise<void>
+  updateThread(id: string, patch: Partial<Pick<Thread, 'memories' | 'title' | 'model' | 'approvalMode' | 'effort' | 'pinned' | 'unread' | 'planning' | 'findings' | 'start' | 'profile' | 'grants' | 'recap' | 'follow'>>): Promise<void>
   /** Goes on with a thread in another project. */
   moveTo(id: string, project: string): Promise<void>
   /** A conversation beside a thread, which knows it so far and does not interrupt it. */
@@ -158,7 +158,9 @@ export interface Api {
   viewPull(project: string, number: number): Promise<PullDetail>
   submitReview(project: string, number: number, review: PullReview): Promise<void>
   /** Merges on GitHub, the way the settings say, if `head` is still the newest commit. */
-  mergePull(project: string, number: number, method: Settings['git']['mergeMethod'], head: string): Promise<void>
+  mergePull(project: string, number: number, method: Settings['git']['mergeMethod'], head: string, /** As soon as its checks have passed. */ later?: boolean): Promise<void>
+  /** Puts a suggested change into the files of a thread for the pull request, and returns that thread. */
+  pullApply(project: string, number: number, id: string, at: number): Promise<string>
   /** Turns a draft into a pull request that is open for review. */
   pullReady(project: string, number: number): Promise<void>
   pullReply(project: string, number: number, id: string, text: string): Promise<void>

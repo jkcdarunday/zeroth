@@ -1,4 +1,4 @@
-import { Archive, ArchiveRestore, AppWindow, Columns2, Copy, FileText, Folder, FolderInput, FolderOpen, FolderPlus, FolderX, GitBranch, GitFork, Link, Mail, MailOpen, MessageCircle, Monitor, Pencil, Pin, PinOff, Plus, Rows3, SquareArrowOutUpRight, Settings2, Share, Trash2 } from 'lucide-react'
+import { Archive, ArchiveRestore, AppWindow, Columns2, Copy, FileText, Folder, FolderInput, FolderOpen, FolderPlus, FolderX, GitBranch, GitFork, GitPullRequest, Link, Mail, MailOpen, MessageCircle, Monitor, Pencil, Pin, PinOff, Plus, Rows3, SquareArrowOutUpRight, Settings2, Share, Trash2 } from 'lucide-react'
 import type { Settings, Thread, ThreadMeta } from '../../shared/types'
 import { api, isRemote } from './api'
 import type { MenuEntry } from './Menu'
@@ -11,7 +11,7 @@ export interface Doings {
   settings: Settings; projects: string[]; current?: string
   open(id: string): void; beside(id: string): void; rename(id: string): void; removed(id: string): void
   start(project?: string): void; /** Asks for the folder of another project. */ add(): void; configure(project: string): void; /** Asks before it takes a project off the list. */ remove(project: string): void; save(p: Partial<Settings>): Promise<void>
-  say(text: string): void; fail(e: unknown): void
+  pull(project: string, number: number): void; say(text: string): void; fail(e: unknown): void
 }
 
 const put = (d: Doings, text: string | Promise<string>, done: string) => void Promise.resolve(text).then((x) => navigator.clipboard.writeText(x)).then(() => d.say(done), d.fail)
@@ -48,6 +48,10 @@ export function threadMenu(t: ThreadMeta, d: Doings): MenuEntry[] {
     '-',
     !isRemote && { label: 'Save as a page to share', icon: <Share />, items: [
       { label: 'Questions and answers', run: () => share(t.id, d, false) }, { label: 'With the steps in between', run: () => share(t.id, d, true) },
+    ] },
+    !!t.pull && !isRemote && { label: `Pull request #${t.pull}`, icon: <GitPullRequest />, items: [
+      { label: 'Show it', run: () => d.pull(t.project, t.pull!) },
+      { label: 'Follow it', note: 'Failed checks and new comments go to the agent', on: !!t.following, run: () => go(api.updateThread(t.id, { follow: t.following ? undefined : { told: [], rounds: 0 } })) },
     ] },
     { label: 'Fork', icon: <GitFork />, items: [
       { label: t.worktree ? 'Into another copy' : 'Into the same folder', icon: <Folder />, run: () => fork(false) },

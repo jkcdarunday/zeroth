@@ -45,6 +45,8 @@ export function bothLines(diff: string, line: number, side: 'LEFT' | 'RIGHT'): {
   return left ? { old_line: line, new_line: line + to - from } : { old_line: line + from - to, new_line: line }
 }
 
+const writes = (cwd: string, id: number): Promise<boolean> => api(cwd, `projects/:id/members/all/${Math.trunc(id)}`).then((m) => m.access_level >= 30 && m.state === 'active', () => false)
+
 export const gitlab: Forge = {
   async create(cwd, branch, title, body, draft) {
     const { default_branch: target } = await api(cwd, 'projects/:id')
@@ -64,7 +66,7 @@ export const gitlab: Forge = {
     return {
       ...summary(p, await jobs(cwd, p).catch(() => [])), body: p.description ?? '', diff: diff.slice(0, 2_000_000),
       talk: notes.filter((n) => !n.position).map((n) => ({ author: n.author?.username ?? '', text: n.body, at: Date.parse(n.created_at) })),
-      lines: notes.filter((n) => n.position).map((n) => ({ id: n.thread, file: n.position.new_path ?? n.position.old_path, line: n.position.new_line ?? n.position.old_line ?? 0, author: n.author?.username ?? '', text: n.body, at: Date.parse(n.created_at), done: !!n.resolved })),
+      lines: notes.filter((n) => n.position).map((n) => ({ id: n.thread, file: n.position.new_path ?? n.position.old_path, line: n.position.new_line ?? n.position.old_line ?? 0, author: n.author?.username ?? '', text: n.body, at: Date.parse(n.created_at), done: !!n.resolved, change: ((s) => (s && !s.applied ? { before: String(s.from_content).replace(/\n$/, ''), after: String(s.to_content).replace(/\n$/, '') } : undefined))(n.suggestions?.[0]) })),
     }
   },
   async submitReview(cwd, number, review: PullReview) {
@@ -78,9 +80,13 @@ export const gitlab: Forge = {
     if (review.body) await api(cwd, `${at(number)}/notes`, 'POST', { body: review.event === 'REQUEST_CHANGES' ? `**Changes requested**\n\n${review.body}` : review.body })
     if (review.event === 'APPROVE') await api(cwd, `${at(number)}/approve`, 'POST', {})
   },
-  async mergePull(cwd, number, method, head) {
+  async mayWrite(cwd, who) {
+    const [u] = (await api(cwd, `users?username=${encodeURIComponent(who)}`)) as any[]
+    return !!u && writes(cwd, u.id)
+  },
+  async mergePull(cwd, number, method, head, later) {
     if (!/^[0-9a-f]{40,64}$/.test(head)) throw new Error('This merge request cannot be merged from here.')
-    await api(cwd, `${at(number)}/merge`, 'PUT', { sha: head, squash: method === 'squash' })
+    await api(cwd, `${at(number)}/merge`, 'PUT', { sha: head, squash: method === 'squash', ...(later && { merge_when_pipeline_succeeds: true }) })
   },
   async pullReady(cwd, number) { const p = await api(cwd, at(number)); await api(cwd, at(number), 'PUT', { title: String(p.title).replace(/^\s*(\[draft\]|\(draft\)|draft:|wip:)\s*/i, '') }) },
   async reply(cwd, number, id, text) { if (!/^[0-9a-f]+$/.test(id)) throw new Error('That comment is unknown.'); await api(cwd, `${at(number)}/discussions/${id}/notes`, 'POST', { body: text }) },
@@ -89,17 +95,17 @@ export const gitlab: Forge = {
   async events(cwd, kind, word, since) {
     const from = new Date(since).toISOString(), may = new Map<number, Promise<boolean>>()
     // Developers and above may write. Others could give the agent orders.
-    const writes = (id: number) => { if (!may.has(id)) may.set(id, api(cwd, `projects/:id/members/all/${Math.trunc(id)}`).then((m) => m.access_level >= 30 && m.state === 'active', () => false)); return may.get(id)! }
+    const writesHere = (id: number) => { if (!may.has(id)) may.set(id, writes(cwd, id)); return may.get(id)! }
     const out: Event[] = []
     if (kind === 'issue') {
-      for (const x of (await api(cwd, `projects/:id/issues?state=opened&scope=all&updated_after=${from}&per_page=50${word ? `&labels=${encodeURIComponent(word)}` : ''}`)) as any[]) if (await writes(x.author.id)) out.push({ id: String(x.id), url: x.web_url, text: `Issue #${x.iid}: ${x.title}\n\n${x.description ?? ''}` })
+      for (const x of (await api(cwd, `projects/:id/issues?state=opened&scope=all&updated_after=${from}&per_page=50${word ? `&labels=${encodeURIComponent(word)}` : ''}`)) as any[]) if (await writesHere(x.author.id)) out.push({ id: String(x.id), url: x.web_url, text: `Issue #${x.iid}: ${x.title}\n\n${x.description ?? ''}` })
       return out
     }
     const web = String((await api(cwd, 'projects/:id')).web_url)
     // Asked by day there, and the day itself does not count.
     for (const x of (await api(cwd, `projects/:id/events?target_type=note&after=${new Date(since - 864e5).toISOString().slice(0, 10)}&per_page=100`)) as any[]) {
       const n = x.note
-      if (!n || n.system || Date.parse(n.created_at) < since || (word && !String(n.body).toLowerCase().includes(word.toLowerCase())) || !(await writes(n.author.id))) continue
+      if (!n || n.system || Date.parse(n.created_at) < since || (word && !String(n.body).toLowerCase().includes(word.toLowerCase())) || !(await writesHere(n.author.id))) continue
       const url = n.noteable_type === 'Commit' ? web : `${web}/-/${n.noteable_type === 'MergeRequest' ? 'merge_requests' : 'issues'}/${n.noteable_iid}#note_${n.id}`
       out.push({ id: String(n.id), url, text: `Comment by ${n.author.username} on ${url}:\n\n${n.body}` })
     }

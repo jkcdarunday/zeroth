@@ -1,7 +1,7 @@
 import { Ellipsis, Pin, X } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
-import { parseDiff } from '../../shared/diff'
-import type { Finding, LineTalk, TextFile, PullDetail, PullFilter, PullReview, PullSummary } from '../../shared/types'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { type FileDiff, parseDiff } from '../../shared/diff'
+import type { Finding, LineTalk, TextFile, PullDetail, PullFilter, PullReview, PullSummary, ThreadMeta } from '../../shared/types'
 import { Place } from './Place'
 import { api } from './api'
 import { Button } from './Button'
@@ -18,17 +18,19 @@ const MERGE = { merge: 'Merge', squash: 'Squash and merge', rebase: 'Rebase and 
 const tally = (p: PullSummary) => p.checks.some((c) => c.state === 'failed') ? 'failed' : p.checks.some((c) => c.state === 'running') ? 'running' : p.checks.length ? 'passed' : ''
 const MARK = { passed: '✓', failed: '!', running: '…', '': '' }
 
-export function Pulls({ projects, method, onOpen, onClose }: { projects: string[]; method: keyof typeof MERGE; onOpen(threadId: string, draft?: Draft): void; onClose(): void }) {
-  const [project, setProject] = useState(projects[0] ?? ''), [query, setQuery] = useState('')
+export function Pulls({ projects, at, threads, method, onOpen, onClose }: { /** The one to show at the start. */ at?: { project: string; number: number }; threads: ThreadMeta[]; projects: string[]; method: keyof typeof MERGE; onOpen(threadId: string, draft?: Draft): void; onClose(): void }) {
+  const [project, setProject] = useState(at?.project ?? projects[0] ?? ''), [query, setQuery] = useState('')
   const [pins, setPins] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem('pulls-pinned') ?? '[]') } catch { return [] } })
   const pin = (url: string) => setPins((x) => { const n = x.includes(url) ? x.filter((y) => y !== url) : [...x, url]; localStorage.setItem('pulls-pinned', JSON.stringify(n)); return n })
   const [filter, setFilter] = useState<PullFilter>('review')
   const [list, setList] = useState<PullSummary[]>()
-  const [chosen, setChosen] = useState<{ project: string; number: number }>()
+  const [chosen, setChosen] = useState(at)
+  const first = useRef(true)
   const [problem, setProblem] = useState<string>()
   useEffect(() => {
     let live = true
-    setList(undefined); setChosen(undefined); setProblem(undefined)
+    setList(undefined); setProblem(undefined); if (!first.current) setChosen(undefined)
+    first.current = false
     const of = (p: string) => api.listPulls(p, filter).then((l) => l.map((x) => ({ ...x, project: p })))
     if (project !== ALL) { if (project) of(project).then((l) => live && setList(l), (e: Error) => live && setProblem(e.message)) }
     // Folders that are no repository of GitHub or GitLab are left out silently.
@@ -50,19 +52,25 @@ export function Pulls({ projects, method, onOpen, onClose }: { projects: string[
             </button>
           ))}
         </div>
-        {chosen ? <Pull key={`${chosen.project} ${chosen.number}`} project={chosen.project} number={chosen.number} pinned={pins} onPin={pin} method={method} onOpen={onOpen} onClose={onClose} />
+        {chosen ? <Pull key={`${chosen.project} ${chosen.number}`} project={chosen.project} number={chosen.number} threads={threads.filter((t) => t.pull === chosen.number && t.project === chosen.project && !t.parentId)} pinned={pins} onPin={pin} method={method} onOpen={onOpen} onClose={onClose} />
           : <div className="detail"><header><span className="grow" /><button className="icon" aria-label="Close" title="Close (Esc)" onClick={onClose}><X /></button></header><p className="hint pick-one">Pick a pull request to see it here.</p></div>}
     </Place>
   )
 }
 
-function Pull({ project, number, method, pinned, onPin, onOpen, onClose }: { pinned: string[]; onPin(url: string): void; project: string; number: number; method: keyof typeof MERGE; onOpen(id: string, draft?: Draft): void; onClose(): void }) {
+/** Which files were looked at, by what they held then: a file that changed since has to be looked at again. */
+const SEEN = 'pulls-seen'
+const looked = (): Record<string, string[]> => { try { return JSON.parse(localStorage.getItem(SEEN) ?? '{}') } catch { return {} } }
+const markOf = (f: FileDiff) => { let n = 0; for (const c of f.path + f.hunks.map((h) => h.raw).join('')) n = (n * 31 + c.charCodeAt(0)) | 0; return `${f.path} ${n}` }
+
+function Pull({ project, number, threads, method, pinned, onPin, onOpen, onClose }: { /** Those about it. */ threads: ThreadMeta[]; pinned: string[]; onPin(url: string): void; project: string; number: number; method: keyof typeof MERGE; onOpen(id: string, draft?: Draft): void; onClose(): void }) {
   const [found, setFound] = useState<Finding[]>([]), [editing, setEditing] = useState<{ title: string; body: string }>()
   useEffect(() => { api.pullFindings(project, number).then(setFound, () => {}) }, [])
   const [p, setP] = useState<PullDetail>()
   const [tab, setTab] = useState<'summary' | 'changes'>('summary')
   const [comments, setComments] = useState<(ReviewComment & { side: 'LEFT' | 'RIGHT' })[]>([])
-  const [seen, setSeen] = useState<Set<string>>(new Set())
+  const key = `${project}#${number}`, [seen, setSeen] = useState(() => new Set(looked()[key]))
+  const see = (mark: string) => { const n = new Set(seen); if (!n.delete(mark)) n.add(mark); setSeen(n); localStorage.setItem(SEEN, JSON.stringify(Object.fromEntries([...Object.entries(looked()).filter(([k]) => k !== key), [key, [...n]]].slice(-60)))) }
   const [body, setBody] = useState('')
   const [busy, setBusy] = useState<string>()
   const [notice, setNotice] = useState<string>()
@@ -82,6 +90,8 @@ function Pull({ project, number, method, pinned, onPin, onOpen, onClose }: { pin
     if (!confirm(`${MERGE[method]} #${number} into ${p!.base}? This happens online, under your name.${bad ? ` ${bad} check${bad > 1 ? 's have' : ' has'} not passed.` : ''}`)) return
     void act('merge', async () => { await api.mergePull(project, number, method, p!.head); setNotice('Merged.'); await load() })
   }
+  const later = () => { if (confirm(`${MERGE[method]} #${number} into ${p!.base} as soon as its checks pass? This happens online, under your name.`)) void act('merge', async () => { await api.mergePull(project, number, method, p!.head, true); setNotice('It merges by itself once its checks have passed.'); await load() }) }
+  const take = (l: LineTalk) => void act('take', async () => { const id = await api.pullApply(project, number, l.id, l.at); onOpen(id); onClose() })
   const submit = (event: PullReview['event'], label: string) => {
     if (!confirm(`${label} on #${number}? This is posted online, under your name.`)) return
     void act('submit', async () => {
@@ -98,6 +108,7 @@ function Pull({ project, number, method, pinned, onPin, onOpen, onClose }: { pin
         {p?.state === 'OPEN' && (p.draft ? <Button disabled={!!busy} title="Open it for review" onClick={() => act('ready', async () => { await api.pullReady(project, number); await load() })}>Ready for review</Button>
           : <Button disabled={!!busy || p.conflicts} title={p.conflicts ? `It has conflicts with ${p.base}` : `Merges into ${p.base} online`} onClick={merge}>{busy === 'merge' ? 'Merging…' : MERGE[method]}</Button>)}
         {p && <MenuButton icon={<Ellipsis />} className="icon" label="More for this pull request" title="More" items={() => [
+          p.state === 'OPEN' && !p.draft && p.checks.some((c) => c.state !== 'passed') && { label: 'Merge when the checks pass', run: later },
           { label: pinned.includes(p.url) ? 'Unpin' : 'Pin', run: () => onPin(p.url) }, { label: 'Open in the browser', run: () => void window.open(p.url) }, { label: 'Copy the link', run: () => void navigator.clipboard.writeText(p.url) }, '-',
           { label: 'Change title and text', run: () => setEditing({ title: p.title, body: p.body }) }, { label: 'Fix all failed checks', off: !failing, run: () => void start('fix', 'all') }, { label: 'Work through the comments', off: !p.lines.length && !p.talk.some((t) => t.state), run: () => void start('fix', 'comments') },
         ]} />}
@@ -111,17 +122,18 @@ function Pull({ project, number, method, pinned, onPin, onOpen, onClose }: { pin
           <div className="plan-doc">
             {failing > 1 && <Button disabled={!!busy} onClick={() => start('fix', 'all')}>Fix all {failing} failed checks</Button>}
             {p.checks.map((c, i) => <div className="row middle" key={i}><span className={`check-mark ${c.state}`}>{MARK[c.state]}</span><span className="grow">{c.name}</span>{c.state === 'failed' && c.job && <Button disabled={!!busy} title="Starts a thread with the log of this check" onClick={() => start(`fix ${i}`, c.job)}>{busy === `fix ${i}` ? 'Starting…' : 'Fix with agent'}</Button>}</div>)}
+            {threads.length > 0 && <div className="row wrap middle"><small>Threads</small>{threads.map((t) => <Button key={t.id} onClick={() => { onOpen(t.id); onClose() }}>{t.title}</Button>)}</div>}
             <Markdown text={p.body || '*No description.*'} />
-            {open.length > 0 && <><h3>On lines</h3>{[...new Set(open.map((l) => l.id))].map((id) => <LineThread key={id} talk={open.filter((l) => l.id === id)} where busy={!!busy} onReply={(t) => reply(id, t)} />)}</>}
+            {open.length > 0 && <><h3>On lines</h3>{[...new Set(open.map((l) => l.id))].map((id) => <LineThread key={id} talk={open.filter((l) => l.id === id)} where busy={!!busy} onTake={take} onReply={(t) => reply(id, t)} />)}</>}
             {p.talk.map((c, i) => <div className="talk" key={i}><small>{c.author}{c.state === 'APPROVED' ? ' approved' : c.state === 'CHANGES_REQUESTED' ? ' requested changes' : ''}, {new Date(c.at).toLocaleString()}</small><Markdown text={c.text} /></div>)}
           </div>
         )}
         {p && tab === 'changes' && files.map((f) => (
           <section className="file" key={f.path}>
             <header><span className="name">{f.path}</span><span className="counts"><i className="plus">+{f.adds}</i> <i className="minus">-{f.dels}</i></span>
-              <label className="check"><input type="checkbox" checked={seen.has(f.path)} onChange={() => setSeen((s) => { const n = new Set(s); if (!n.delete(f.path)) n.add(f.path); return n })} /><span>Viewed</span></label></header>
-            {!seen.has(f.path) && [...new Set(open.filter((l) => l.file === f.path).map((l) => l.id))].map((id) => <LineThread key={id} talk={open.filter((l) => l.id === id)} busy={!!busy} onReply={(t) => reply(id, t)} />)}
-            {!seen.has(f.path) && (f.binary ? <p className="hint">Binary file</p> : f.hunks.map((h) => (
+              <label className="check"><input type="checkbox" checked={seen.has(markOf(f))} onChange={() => see(markOf(f))} /><span>Viewed</span></label></header>
+            {!seen.has(markOf(f)) && [...new Set(open.filter((l) => l.file === f.path).map((l) => l.id))].map((id) => <LineThread key={id} talk={open.filter((l) => l.id === id)} busy={!!busy} onTake={take} onReply={(t) => reply(id, t)} />)}
+            {!seen.has(markOf(f)) && (f.binary ? <p className="hint">Binary file</p> : f.hunks.map((h) => (
               <HunkView key={h.header} file={f.path} hunk={h} findings={[]} actions={{ fix() {}, dismiss() {} }} comments={comments}
                 onComments={(next) => setComments(next.map((c) => ({ side: h.lines.some((l) => l.kind === 'del' && l.oldNo === c.line && l.text === c.code) ? 'LEFT' : 'RIGHT', ...c })))} />
             )))}
@@ -142,9 +154,9 @@ function Pull({ project, number, method, pinned, onPin, onOpen, onClose }: { pin
   )
 }
 
-function LineThread({ talk, where, busy, onReply }: { talk: LineTalk[]; where?: boolean; busy: boolean; onReply(text: string): void }) {
+function LineThread({ talk, where, busy, onTake, onReply }: { /** Puts a suggested change into the files. */ onTake(l: LineTalk): void; talk: LineTalk[]; where?: boolean; busy: boolean; onReply(text: string): void }) {
   const [text, setText] = useState('')
   return <div className="talk line-talk">{<small>{where && <code>{talk[0]!.file}:</code>}line {talk[0]!.line}</small>}
-    {talk.map((c, i) => <div key={i}><small>{c.author}, {new Date(c.at).toLocaleString()}</small><Markdown text={c.text} /></div>)}
+    {talk.map((c, i) => <div key={i}><small>{c.author}, {new Date(c.at).toLocaleString()}</small><Markdown text={c.text} />{c.change && <Button disabled={busy} title="In a separate copy, where you can look at it, commit and push" onClick={() => onTake(c)}>Put into the files</Button>}</div>)}
     <div className="row"><input className="grow" aria-label="Reply" placeholder="Reply" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { onReply(text); setText('') } }} /><Button disabled={busy || !text.trim()} onClick={() => { onReply(text); setText('') }}>Reply</Button></div></div>
 }

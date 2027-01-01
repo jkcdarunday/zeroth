@@ -366,6 +366,8 @@ export interface Thread {
   branch?: string
   /** The pull request that it works on. */
   pull?: number
+  /** Failed checks and new comments there are passed on to the agent: what it knows of already, and how often in a row it was told. */
+  follow?: { told: string[]; rounds: number; at?: number }
   usage?: { promptTokens: number; outputTokens: number; /** Part of the prompt that the server still knew. */ cached?: number; /** Tokens written per second. */ speed?: number }
   /** Milliseconds of the last run. */
   took?: number
@@ -384,7 +386,7 @@ export interface ContextUse { total: number; counted: boolean; parts: { kind: Co
 export interface BoardPost { n: number; from: string; to?: string; text: string; at: number }
 /** A separate copy to work in, and what it starts from. */
 export interface ThreadStart { worktree?: boolean; base?: string; withChanges?: boolean }
-export type ThreadMeta = Pick<Thread, 'branch' | 'id' | 'title' | 'project' | 'createdAt' | 'updatedAt' | 'side' | 'temporary' | 'webOnly' | 'lasting' | 'pinned' | 'archived' | 'unread' | 'parentId' | 'parentCall' | 'loose' | 'role' | 'phase'> & { worktree: boolean; /** Nothing was said yet. */ empty?: boolean }
+export type ThreadMeta = Pick<Thread, 'pull' | 'branch' | 'id' | 'title' | 'project' | 'createdAt' | 'updatedAt' | 'side' | 'temporary' | 'webOnly' | 'lasting' | 'pinned' | 'archived' | 'unread' | 'parentId' | 'parentCall' | 'loose' | 'role' | 'phase'> & { worktree: boolean; following?: boolean; /** Nothing was said yet. */ empty?: boolean }
 
 /** What would be gone with the folder of a project. */
 export interface FolderLoss {
@@ -489,7 +491,7 @@ export interface Settings {
     /** For reviews: the user's own rules, and another model. */ reviewRules: string; reviewModel?: ModelRef
     branchPrefix: string; commitRules: string; pullRules: string; forcePush: boolean
     mergeMethod: 'merge' | 'squash' | 'rebase'
-    /** New pull requests start as drafts. */ draft: boolean
+    /** New pull requests start as drafts. */ draft: boolean; /** Threads are archived once theirs is merged. */ archiveMerged: boolean
     /** A review goes into the thread, or into one of its own. */ review: 'here' | 'apart'
   }
   /** Separate copies: their folder (inside the data folder when empty), whether the remote is asked for newer commits first,
@@ -882,6 +884,6 @@ export type PullFilter = 'review' | 'mine' | 'assigned' | 'all'
 export interface PullCheck { name: string; state: 'passed' | 'failed' | 'running'; job?: string }
 export interface PullSummary { number: number; title: string; author: string; branch: string; base: string; updatedAt: number; draft: boolean; decision?: string; checks: PullCheck[]; url: string; state: 'OPEN' | 'MERGED' | 'CLOSED'; conflicts: boolean; /** The newest commit. */ head: string; /** Set when several projects are listed. */ project?: string }
 /** A comment on a line; those with the same id belong together. */
-export interface LineTalk { id: string; file: string; line: number; author: string; text: string; at: number; done?: boolean }
+export interface LineTalk { id: string; file: string; line: number; author: string; text: string; at: number; done?: boolean; /** A change that was suggested for the lines up to this one. */ change?: { before: string; after: string } }
 export interface PullDetail extends PullSummary { body: string; talk: { author: string; text: string; at: number; state?: string }[]; diff: string; lines: LineTalk[] }
 export interface PullReview { event: 'COMMENT' | 'APPROVE' | 'REQUEST_CHANGES'; body: string; comments: { file: string; line: number; side: 'LEFT' | 'RIGHT'; text: string }[] }

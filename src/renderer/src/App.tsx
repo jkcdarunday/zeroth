@@ -102,7 +102,7 @@ export function App() {
   /** Terminals across the bottom, for those who want them there. */
   const [docks, setDocks] = useState<Record<string, { open: boolean; at?: string }>>({}), atBottom = useRef(false)
   atBottom.current = state?.settings.terminals === 'bottom' && !isRemote
-  const [pulls, setPulls] = useState(false), [place, setPlace] = useState<'security' | 'dots' | 'space' | 'sites' | 'models'>()
+  const [pulls, setPulls] = useState<boolean | { project: string; number: number }>(false), [place, setPlace] = useState<'security' | 'dots' | 'space' | 'sites' | 'models'>()
   const [films, setFilms] = useState(false)
   const [mark, setMark] = useState<ImageData>(), [viewing, setViewing] = useState<{ pictures: Picture[]; at: number }>()
   const [terminals, setTerminals] = useState<Record<string, TerminalInfo[]>>({})
@@ -676,7 +676,7 @@ export function App() {
   if (!state) return <div className="boot">{trouble ?? 'Starting…'}</div>
   const run = thread ? statuses[thread.id] ?? { status: 'idle' as const } : { status: 'idle' as const }
   // Native page views sit above the DOM, so they must hide while a dialog is open.
-  const dialogOpen = settingsOpen || !!sshAsk.length || !!prompting || !!removing || !!palette || scheduled || pulls || !!place || films || !!mark || !!viewing || help || shelf || !state.settings.welcomed
+  const dialogOpen = settingsOpen || !!sshAsk.length || !!prompting || !!removing || !!palette || scheduled || !!pulls || !!place || films || !!mark || !!viewing || help || shelf || !state.settings.welcomed
 
   const children = new Map(state.threads.filter((t) => t.parentId === thread?.id && t.parentCall).map((meta) => [meta.parentCall!, { meta, running: (statuses[meta.id]?.status ?? 'idle') !== 'idle' }]))
   // A side chat asks in its own tab while that is open.
@@ -695,14 +695,14 @@ export function App() {
         {place === 'dots' && <Dots dots={dots} threads={state.threads} onOpen={(id) => void openThread(id).catch(fail)} onClose={() => setPlace(undefined)} onError={fail} />}
         {place === 'models' && <Models key={modelsAt ?? ''} at={modelsAt} settings={state.settings} shipped={state.shipped} setup={setup} onUse={(model) => { if (!setup) return void withModel(model); void (async () => { await saveSettings({ defaultModel: model }); if (thread && !thread.messages.length) await api.updateThread(thread.id, { model }); setPlace(undefined) })().catch(fail) }} onSave={saveSettings} onSettings={() => openSettings('models')} onChanged={() => loadModels(state.settings)} onClose={() => setPlace(undefined)} />}
         {place === 'security' && <Security projects={recent} onOpen={(id) => void openThread(id).catch(fail)} onTask={(t) => saveSettings({ tasks: [...state.settings.tasks, t] })} onClose={() => setPlace(undefined)} />}
-        {pulls && <Pulls method={state.settings.git.mergeMethod} projects={[...new Set([...(thread && !thread.loose ? [thread.project] : []), ...state.settings.recentWorkspaces])]} onOpen={(id, draft) => void openThread(id).then(() => { if (draft) setTimeout(() => { composer.current?.insert(draft.text); for (const f of draft.files ?? []) composer.current?.attachText(f.name, f.text) }, 50) }, fail)} onClose={() => setPulls(false)} />}
+        {pulls && <Pulls key={JSON.stringify(pulls)} at={pulls === true ? undefined : pulls} threads={state.threads} method={state.settings.git.mergeMethod} projects={[...new Set([...(thread && !thread.loose ? [thread.project] : []), ...state.settings.recentWorkspaces])]} onOpen={(id, draft) => void openThread(id).then(() => { if (draft) setTimeout(() => { composer.current?.insert(draft.text); for (const f of draft.files ?? []) composer.current?.attachText(f.name, f.text) }, 50) }, fail)} onClose={() => setPulls(false)} />}
         {scheduled && <Scheduled settings={state.settings} threads={state.threads} onSave={(tasks) => (isRemote ? api.changeTasks(tasks) : saveSettings({ tasks }))} onOpen={(id) => void openThread(id).catch(fail)} onClose={() => setScheduled(false)} onError={fail} />}
         {shelf && <Library settings={state.settings} onClose={() => setShelf(false)} onError={fail} onOpen={(id, file) => void openThread(id).then(() => { setJump(undefined); setPanel(id, (p) => showItem(p, itemOf('file', file))) }, fail)} />}
     </>
   )
   const doings: Doings = {
     settings: state.settings, projects: recent, current: thread?.id, fail, say: setNotice, save: (p) => { noteSettings(state.settings, p); return saveSettings(p) }, removed: gone, start: (p) => { narrow(); void start(p) }, add: () => setPrompting({}),
-    open: (id) => { narrow(); if (id === second) setSecond(undefined); openThread(id).catch(fail) }, beside: setSecond, rename: (id) => setRenaming(id), configure: (p) => { setConfiguring(p); openSettings('projects') }, remove: setRemoving,
+    open: (id) => { narrow(); if (id === second) setSecond(undefined); openThread(id).catch(fail) }, beside: setSecond, rename: (id) => setRenaming(id), configure: (p) => { setConfiguring(p); openSettings('projects') }, remove: setRemoving, pull: (project, number) => { leave(); setPulls({ project, number }) },
   }
   const said = notice && <div className="aside"><div><span className="lines">{notice}</span><button className="icon" aria-label="Dismiss" title="Dismiss" onClick={() => setNotice(undefined)}><X /></button></div></div>
   const narrow = () => { if (innerWidth <= 860 && !isRemote) setSidebar(false) }

@@ -55,7 +55,7 @@ import { workspaceTools } from './tools/workspace'
 import { titleOf } from './title'
 
 type NewMessage = Omit<Message, 'id' | 'createdAt'>
-export type ThreadPatch = Partial<Pick<Thread, 'title' | 'model' | 'approvalMode' | 'effort' | 'pinned' | 'unread' | 'planning' | 'findings' | 'start' | 'profile' | 'grants' | 'recap'>>
+export type ThreadPatch = Partial<Pick<Thread, 'title' | 'model' | 'approvalMode' | 'effort' | 'pinned' | 'unread' | 'planning' | 'findings' | 'start' | 'profile' | 'grants' | 'recap' | 'follow'>>
 
 /** Keeps the time that a goal is active, whatever changes it. */
 function timed(was: Goal | undefined, goal: Goal): Goal {
@@ -225,7 +225,7 @@ export class Engine {
   listThreads(): ThreadMeta[] {
     return [...this.threads.values()]
       .sort((a, b) => b.updatedAt - a.updatedAt)
-      .map(({ id, title, project, updatedAt, pinned, archived, unread, parentId, parentCall, loose, worktree, createdAt, side, temporary, webOnly, lasting, role, phase, branch, messages }) => ({ branch, lasting, role, phase, id, title, project, createdAt, updatedAt, pinned, archived, unread, parentId, parentCall, loose, side, temporary, worktree: !!worktree, empty: side ? messages.at(-1)?.synthetic === 'moved' || !messages.length : !messages.length }))
+      .map(({ id, title, project, updatedAt, pinned, archived, unread, parentId, parentCall, loose, worktree, createdAt, side, temporary, webOnly, lasting, role, phase, branch, pull, follow, messages }) => ({ branch, pull, following: !!follow || undefined, lasting, role, phase, id, title, project, createdAt, updatedAt, pinned, archived, unread, parentId, parentCall, loose, side, temporary, worktree: !!worktree, empty: side ? messages.at(-1)?.synthetic === 'moved' || !messages.length : !messages.length }))
   }
 
   search(text: string): { id: string; excerpt?: string }[] {
@@ -1421,7 +1421,7 @@ export class Engine {
     if (own) this.roleOf.set(t.id, own)
     else this.roleOf.delete(t.id)
     const skills = await this.skills(t)
-    const mcpServers = this.serverNames(t), wishes = [t.webOnly ? '' : this.settings.instructions.trim(), styleText(this.settings)].filter(Boolean).join('\n\n'), persona = this.deps.persona?.(t)
+    const mcpServers = this.serverNames(t), wishes = [t.webOnly ? '' : this.settings.instructions.trim(), styleText(this.settings), !t.webOnly && this.settings.git.branchPrefix && `Names of new git branches start with "${this.settings.git.branchPrefix}".`].filter(Boolean).join('\n\n'), persona = this.deps.persona?.(t)
     const { room, light } = await this.room(t)
     // A long AGENTS.md may take a seventh of a small context.
     const limit = Math.min(this.settings.instructionLimit, light && room ? Math.floor(room / 2) : Infinity), browser = this.allTools(t).some((x) => x.name === 'browser_open')

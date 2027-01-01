@@ -29,6 +29,9 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 - The side panel: `Ctrl+W`, `Ctrl+Tab`, `Ctrl+Shift+T` and `Ctrl+1` to `9` act on its tabs while it has the keyboard. Tabs can be pinned, and you choose what a new tab offers. `Ctrl+Shift+B` steps through the layouts.
 - More shortcuts can be set, such as for planning first, deleting or copying a thread, a pull request, and actions four to nine.
 - Changes: a list of the files beside them, "Uncommitted" shows staged and not staged together, the last turn also covers the further folders of a project, tests stay folded, and a folder without Git can become a repository.
+- Pull requests: merge as soon as the checks pass, put a suggested change into the files, and see the threads about one. Viewed files stay marked until they change.
+- A thread can follow its pull request: failed checks and new comments go to the agent, from people who may write to the repository. A setting archives threads whose pull request was merged.
+- The start of branch names in the settings also holds for branches that the agent makes.
 
 ## 0.0.4 (2026-12-31)
 

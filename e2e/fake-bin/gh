@@ -5,7 +5,7 @@ const args = process.argv.slice(2)
 const input = args.includes('--input') ? fs.readFileSync(0, 'utf8') : ''
 fs.appendFileSync(process.env.GH_LOG, JSON.stringify({ args, input }) + '\n')
 const pull = {
-  number: 7, title: 'Speed up totals', author: { login: 'ada' }, headRefName: 'faster', baseRefName: 'main', updatedAt: '2026-12-01T10:00:00Z', isDraft: false, state: fs.readFileSync(process.env.GH_LOG, 'utf8').includes('"merge"') ? 'MERGED' : 'OPEN', mergeable: 'MERGEABLE', headRefOid: 'a'.repeat(40), reviewDecision: 'REVIEW_REQUIRED', url: 'https://github.com/x/y/pull/7',
+  number: 7, title: 'Speed up totals', author: { login: 'ada' }, headRefName: 'faster', baseRefName: 'main', updatedAt: '2026-12-01T10:00:00Z', isDraft: false, state: /"merge"(?!.*--auto)/.test(fs.readFileSync(process.env.GH_LOG, 'utf8')) ? 'MERGED' : 'OPEN', mergeable: 'MERGEABLE', headRefOid: 'a'.repeat(40), reviewDecision: 'REVIEW_REQUIRED', url: 'https://github.com/x/y/pull/7',
   statusCheckRollup: [{ name: 'lint', conclusion: 'SUCCESS' }, { name: 'tests', conclusion: 'FAILURE', detailsUrl: 'https://github.com/x/y/actions/runs/1/job/99' }],
   body: 'Makes **totals** faster.', comments: [{ author: { login: 'bob' }, body: 'Nice idea', createdAt: '2026-12-01T11:00:00Z' }], reviews: [],
 }
@@ -14,5 +14,5 @@ const out = {
   'pr view': () => JSON.stringify(pull),
   'pr diff': () => 'diff --git a/sum.js b/sum.js\nindex 1..2 100644\n--- a/sum.js\n+++ b/sum.js\n@@ -1,2 +1,2 @@\n-let total = 0\n+let total\n export default total\n',
   'run view': () => 'tests\tstep\tNaN is not a number\n',
-}[args.slice(0, 2).join(' ')]
+}[args.slice(0, 2).join(' ')] ?? (args[0] === 'api' && args[1].endsWith('/pulls/7/comments?per_page=100') ? () => JSON.stringify([{ id: 5, path: 'sum.js', line: 1, original_line: 1, side: 'RIGHT', user: { login: 'bob' }, created_at: '2026-12-01T12:00:00Z', diff_hunk: '@@ -1,2 +1,2 @@\n-let total = 0\n+let total', body: 'Like this?\n```suggestion\nlet total = 1\n```' }]) : undefined)
 process.stdout.write(out ? out() : '{}')

@@ -150,9 +150,10 @@ export function Git({ draft, set, models }: PageProps & { models: ModelsByProvid
   return (
     <>
       <Section title="Branches and pull requests">
-        <Row label="Start of branch names" note="Suggested for new branches"><Text value={g.branchPrefix} placeholder="ada/" onChange={(v) => put({ branchPrefix: v.trim() })} /></Row>
+        <Row label="Start of branch names" note="Suggested for new branches, and told to the agent"><Text value={g.branchPrefix} placeholder="ada/" onChange={(v) => put({ branchPrefix: v.trim() })} /></Row>
         <Row label="How pull requests are merged" note="When you merge one from here"><Segments value={g.mergeMethod} options={[['merge', 'Merge'], ['squash', 'Squash'], ['rebase', 'Rebase']]} onChange={(mergeMethod) => put({ mergeMethod })} /></Row>
         <Row label="Pull requests start as drafts"><Switch on={g.draft} onChange={(draftPulls) => put({ draft: draftPulls })} /></Row>
+        <Row label="Archive threads when theirs is merged" note="Looks every few minutes. Pinned threads stay."><Switch on={g.archiveMerged} onChange={(archiveMerged) => put({ archiveMerged })} /></Row>
         <Row label="Allow force push" note="Adds a button that replaces a branch on the remote. It refuses when somebody else pushed there in the meantime, and never touches the main branch."><Switch on={g.forcePush} onChange={(forcePush) => put({ forcePush })} /></Row>
         <Row label="Where reviews appear" note="In the thread that asked for one, or in a thread of its own"><Segments value={g.review} options={[['here', 'Same thread'], ['apart', 'Own thread']]} onChange={(review) => put({ review })} /></Row>
         <Row label="Model for reviews"><ModelPick value={g.reviewModel} draft={draft} models={models} onChange={(reviewModel) => put({ reviewModel })} /></Row>

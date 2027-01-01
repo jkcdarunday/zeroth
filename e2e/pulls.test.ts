@@ -36,7 +36,7 @@ it('shows pull requests, posts a review, and has the agent review and fix them',
   }, workspace)
 
   await openPlace(page, 'Pull requests')
-  await page.getByRole('dialog').getByRole('button', { name: /Speed up totals/ }).click()
+  await page.getByRole('dialog').getByRole('button', { name: /^Speed up totals/ }).click()
   await page.getByText('Nice idea').waitFor()
   snap('pull-request')
   await button('Changes 1').click()
@@ -52,9 +52,22 @@ it('shows pull requests, posts a review, and has the agent review and fix them',
   expect(post.args).toContain('repos/{owner}/{repo}/pulls/7/reviews')
   expect(JSON.parse(post.input)).toEqual({ event: 'REQUEST_CHANGES', body: 'Please look again', comments: [{ path: 'sum.js', line: 1, side: 'RIGHT', body: 'This is undefined now' }] })
 
+  // What was looked at stays so, and a suggested change ends up in a copy of the branch.
+  await page.getByLabel('Viewed').check()
+  await openPlace(page, 'Pull requests'); await page.getByRole('dialog').getByRole('button', { name: /^Speed up totals/ }).click()
+  await button('Changes 1').click(); expect(await page.getByLabel('Viewed').isChecked()).toBe(true)
+  await button('Summary').click(); await button('Put into the files').click()
+  await page.getByRole('button', { name: 'Put into the files' }).waitFor({ state: 'detached' })
+  const copy = await page.evaluate(async () => { const s = (await window.zeroth!.invoke('getState', [])) as any, t = s.value.threads.find((x: any) => x.pull === 7); return ((await window.zeroth!.invoke('getThread', [t.id])) as any).value.thread.workspace as string })
+  expect(readFileSync(path.join(copy, 'sum.js'), 'utf8')).toBe('let total = 1\nexport default total\n')
+  await openPlace(page, 'Pull requests'); await page.getByRole('dialog').getByRole('button', { name: /^Speed up totals/ }).click()
+  await button('More for this pull request').click(); await page.getByRole('menuitem', { name: 'Merge when the checks pass' }).click()
+  await page.getByText('It merges by itself').waitFor()
+  expect(asked().find((c) => c.args.includes('--auto'))!.args).toContain('a'.repeat(40))
+
   await button('Merge').click()
   await page.getByText('Merged.', { exact: true }).waitFor()
-  expect(asked().find((c) => c.args[1] === 'merge')!.args).toEqual(['pr', 'merge', '7', '--merge', '--match-head-commit', 'a'.repeat(40)])
+  expect(asked().findLast((c) => c.args[1] === 'merge')!.args).toEqual(['pr', 'merge', '7', '--merge', '--match-head-commit', 'a'.repeat(40)])
   await page.getByText(', merged').waitFor()
 
   model.script = [[{ tool: 'report_finding', args: { file: 'sum.js', line: 1, severity: 'high', text: 'total starts undefined' } }], 'One bug.']
@@ -64,7 +77,7 @@ it('shows pull requests, posts a review, and has the agent review and fix them',
   expect(JSON.stringify(model.requests[0].messages)).toContain('+let total')
 
   await openPlace(page, 'Pull requests')
-  await page.getByRole('dialog').getByRole('button', { name: /Speed up totals/ }).click()
+  await page.getByRole('dialog').getByRole('button', { name: /^Speed up totals/ }).click()
   model.script = ['Found it.']
   await button('Fix with agent').click()
   await expect.poll(() => page.locator('.chat .composer textarea').inputValue()).toContain('Find the cause')
