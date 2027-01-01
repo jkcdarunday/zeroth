@@ -20,7 +20,7 @@ import { keepPrompt, nextPoint, prompts } from './prompts'
 import { base64Of, pictureOf, view } from './Viewer'
 import { TalkButton } from './Talk'
 import { type Take, record } from './voice'
-import { GoalTime, StatusLine } from './StatusLine'
+import { GoalTime, StatusLine, inLine } from './StatusLine'
 import { pieces, smarten } from './typing'
 
 export { EFFORTS, MODES } from './Pickers'
@@ -353,7 +353,7 @@ export function Composer({ thread, editor, run, models, voice, talk, comments, h
           {editor && <button className={`context ${share ? 'on' : ''}`} aria-pressed={share} title={share ? (seen ? `Goes along with your message:\n${seen.text.slice(0, 600)}` : `Nothing of this project is open in ${editor.name}`) : `Let the agent know what is open in ${editor.name}`}
             onClick={() => { setShare(!share); localStorage.setItem('editor-context', share ? 'off' : 'on') }}><Code /><span>{editor.context?.selection && share && seen ? linesOf(editor.context.selection) : 'Editor'}</span></button>}
           <span className="grow" />
-          {showContext && thread.usage && !(statusLine.on && !statusLine.command && statusLine.items.includes('context')) && <Button className="flat" title="Tokens in context. See what fills it" onClick={() => setFilling(true)}>{Math.round((thread.usage.promptTokens + thread.usage.outputTokens) / 1000)}k{known?.contextWindow ? ` / ${Math.round(room! / 1000)}k` : ''}</Button>}
+          {showContext && thread.usage && !inLine(statusLine, 'context') && <Button className="flat" title="Tokens in context. See what fills it" onClick={() => setFilling(true)}>{Math.round((thread.usage.promptTokens + thread.usage.outputTokens) / 1000)}k{known?.contextWindow ? ` / ${Math.round(room! / 1000)}k` : ''}</Button>}
           <ModelPicker thread={thread} models={models} onPick={(model) => void update({ model })} />
           <EffortPicker thread={thread} onPick={(effort) => void update({ effort })} />
           {voice && !!navigator.mediaDevices && (typeof take === 'object'

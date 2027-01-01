@@ -24,6 +24,10 @@ export const STATUS_ITEMS: Record<StatusItem, [name: string, note: string]> = {
   goal: ['Goal', 'Turns taken, and for how long it is active'],
   plan: ['Plan', 'Steps done'],
 }
+/** Whether the line shows this at the moment. */
+export const inLine = (line: Settings['statusLine'], item: StatusItem) => line.on && !line.command && line.items.includes(item)
+/** The context in use stands in the line, or next to the model. */
+export const contextShown = (s: Settings) => s.showContext || inLine(s.statusLine, 'context')
 export const shortCount = (n: number) => (n < 1000 ? String(n) : n < 100_000 ? `${(n / 1000).toFixed(1)}k` : `${Math.round(n / 1000)}k`)
 /** For how long a goal is or was active. */
 export function GoalTime({ goal: g }: { goal: Goal }) {

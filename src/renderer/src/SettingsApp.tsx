@@ -13,6 +13,7 @@ import { modesFor } from './Pickers'
 import { FolderPick, GlobalKeys, Num, type PageProps, Pick, Row, Section, Segments, Sheet, Slider, Switch, Text } from './SettingsParts'
 import { GROUPS, SHORTCUTS, type ShortcutId, combosOf, comboOf } from './shortcuts'
 import { SOUNDS, play } from './sounds'
+import { contextShown } from './StatusLine'
 
 const EDITORS: Record<string, string> = { '': 'None', 'code -g {file}:{line}': 'VS Code', 'codium -g {file}:{line}': 'VSCodium', 'cursor -g {file}:{line}': 'Cursor', 'zed {file}:{line}': 'Zed', 'subl {file}:{line}': 'Sublime Text', 'idea --line {line} {file}': 'IntelliJ IDEA' }
 
@@ -75,7 +76,7 @@ export function General({ draft, set, state }: PageProps & { state: AppState }) 
       <Section title="Message box">
         <Row label="Suggest what to say next" note="After each run, which keeps the model busy for a moment. Tab takes the suggestion."><Switch on={draft.suggestions.followUp} onChange={(followUp) => set({ suggestions: { ...draft.suggestions, followUp } })} /></Row>
         <Row label="Plain message box" note="Leaves code and Markdown uncoloured while you write"><Switch on={!draft.formatted} onChange={(plain) => set({ formatted: !plain })} /></Row>
-        <Row label="Show the context in use" note="How close a thread is to its limit"><Switch on={draft.showContext} onChange={(showContext) => set({ showContext })} /></Row>
+        <Row label="Show the context in use" note="How close a thread is to its limit"><Switch on={contextShown(draft)} onChange={(showContext) => set({ showContext, ...(!showContext && { statusLine: { ...draft.statusLine, items: draft.statusLine.items.filter((i) => i !== 'context') } }) })} /></Row>
         <Row label="Send messages with" note="The other one starts a new line"><Pick value={draft.sendWith} options={{ enter: 'Enter', mod: 'Ctrl+Enter' }} onChange={(sendWith: Settings['sendWith']) => set({ sendWith })} /></Row>
         <Row label="A message while the agent works" note="Waits for the end of the run, or is read right away. Alt+Enter does the other one."><Segments value={draft.followUp} options={[['queue', 'Wait'], ['steer', 'Read now']]} onChange={(followUp) => set({ followUp })} /></Row>
       </Section>
