@@ -105,7 +105,7 @@ export function Browser({ alone, thread, hidden, running, state, settings, onSet
     setAt(-1)
     if (text.trim()) api.browserHistory(text, 6).then((l) => { const w = text.toLowerCase(), own = marks.filter((m) => `${m.url} ${m.title}`.toLowerCase().includes(w)).slice(0, 3); setGuesses([...own, ...l.filter((g) => !own.some((m) => m.url === g.url))].slice(0, 7)) }, () => setGuesses([])); else setGuesses([])
   }
-  const go = (to = at >= 0 ? guesses[at]?.url ?? draft : draft) => { if (to?.trim()) void nav({ url: addressOf(to, settings.browser.search) }); setDraft(undefined); setGuesses([]); address.current?.blur() }
+  const go = (to = at >= 0 ? guesses[at]?.url ?? draft : draft) => { if (to?.trim()) void nav({ url: addressOf(to, settings.browser.search), focus: true }); setDraft(undefined); setGuesses([]); address.current?.blur() }
   const host = info?.host.replace(/:\d+$/, '') ?? '', given = settings.browser.siteRights.find((s) => s.host === host)
   const rightNow = (k: SiteRight) => given?.[k] ?? (k === 'camera' || k === 'microphone' ? settings.browser[k] : settings.browser.rights[k])
   const right = (k: SiteRight, r: SiteRule) => { onSettings({ browser: { ...settings.browser, siteRights: [...settings.browser.siteRights.filter((s) => s !== given), { ...given, host, [k]: r }] } }); if (k === 'scripts' || k === 'sound') setTimeout(() => void nav('reload'), 300) }

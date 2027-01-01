@@ -511,7 +511,7 @@ export class AgentBrowser {
   /** A picture of one part of the page. */
   async cut(r: { x: number; y: number; w: number; h: number }): Promise<ImageData> {
     const { w, h } = await this.page<{ w: number; h: number }>('size()'), pad = 12
-    const data = await this.capture(w, h), all = nativeImage.createFromBuffer(Buffer.from(data, 'base64')), scale = all.getSize().width / w
+    const data = await this.unseen(() => this.capture(w, h)), all = nativeImage.createFromBuffer(Buffer.from(data, 'base64')), scale = all.getSize().width / w
     const x = Math.max(0, r.x - pad), y = Math.max(0, r.y - pad), to = (n: number) => Math.round(n * scale)
     const part = all.crop({ x: to(x), y: to(y), width: Math.max(1, to(Math.min(w, r.x + r.w + pad) - x)), height: Math.max(1, to(Math.min(h, r.y + r.h + pad) - y)) }), { width } = part.getSize()
     return { mime: 'image/png', base64: (width > MAX_SHOT ? part.resize({ width: MAX_SHOT, quality: 'best' }) : part).toPNG().toString('base64') }
@@ -586,6 +586,14 @@ export class AgentBrowser {
   }
   selectOption = (ref: number, option: string) => this.inOwner<{ error?: string }>(ref, (n) => `select(${n},${JSON.stringify(option)})`)
 
+  /** Takes a picture of the page without anybody seeing how: for that its pointer goes away, and a page that is shown smaller is drawn in full size for a moment. */
+  private async unseen<T>(work: () => Promise<T>): Promise<T> {
+    const end = await this.driver.cover?.()
+    try { return await work() } finally {
+      // It has to be back on the screen as it was.
+      if (end) void Promise.race([this.driver.run('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(1))))').catch(() => {}), sleep(200)]).then(() => sleep(50)).then(end)
+    }
+  }
   /** What is in sight. A page that is shown smaller is drawn in its own size, so that small text stays readable. */
   private async capture(w: number, h: number): Promise<string> {
     const zoom = this.driver.zoom?.() ?? 1
@@ -601,19 +609,21 @@ export class AgentBrowser {
   }
   /** `sight` is that of the agent; without it the picture is for the user, and clicks do not refer to it. */
   async screenshot(sight?: Sight): Promise<{ image: ImageData; shown: Shown; /** As it was taken, in PNG. */ full: Buffer }> {
-    await this.page('overlay(false)').catch(() => {})
-    try {
-      let page = await this.size(), data = await this.capture(page.w, page.h)
-      // Resized while it was taken: once more, or it would show something else than what is measured.
-      const after = await this.size()
-      if (moved(page, after)) { page = after; data = await this.capture(page.w, page.h) }
-      const shown = fit(page.w, page.h, sight ?? { points: 'pixel', ...USUAL })
-      if (sight) this.shown = { ...shown, page }
-      const full = Buffer.from(data, 'base64'), image = framed(nativeImage.createFromBuffer(full), shown)
-      return { image: { mime: 'image/jpeg', base64: image.toJPEG(85).toString('base64'), ...partOf(shown) }, shown, full }
-    } finally {
-      if (this.cursorOn) await this.page('overlay(true)').catch(() => {})
-    }
+    return this.unseen(async () => {
+      await this.page('overlay(false)').catch(() => {})
+      try {
+        let page = await this.size(), data = await this.capture(page.w, page.h)
+        // Resized while it was taken: once more, or it would show something else than what is measured.
+        const after = await this.size()
+        if (moved(page, after)) { page = after; data = await this.capture(page.w, page.h) }
+        const shown = fit(page.w, page.h, sight ?? { points: 'pixel', ...USUAL })
+        if (sight) this.shown = { ...shown, page }
+        const full = Buffer.from(data, 'base64'), image = framed(nativeImage.createFromBuffer(full), shown)
+        return { image: { mime: 'image/jpeg', base64: image.toJPEG(85).toString('base64'), ...partOf(shown) }, shown, full }
+      } finally {
+        if (this.cursorOn) await this.page('overlay(true)').catch(() => {})
+      }
+    })
   }
 
   /** Converts a point the model gave on the last screenshot into page coordinates. */

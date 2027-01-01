@@ -1,4 +1,5 @@
 import path from 'node:path'
+import { Cover } from './cover'
 import { type BrowserWindow, type Session, type WebContents, WebContentsView } from 'electron'
 import type { BrowserTab, PageView, Rect } from '../shared/types'
 
@@ -34,6 +35,8 @@ export interface PageDriver {
   readonly gone: boolean
   /** Number of the embedded page, by which its downloads and requests are recognised. */
   readonly contentsId?: number
+  /** Keeps what is on the screen there while the page behind it is drawn in another size. Returns what ends that. */
+  cover?(): Promise<() => void>
   /** What is on the screen of it right now, without touching it. Empty while it is out of sight. */
   glance?(): Promise<Electron.NativeImage>
   /** The embedded page itself. */
@@ -82,7 +85,7 @@ export function embeddedPage(first: BrowserWindow, session: Session, /** Shows p
   return (events: PageEvents): PageDriver => {
     let window = first
     let error: BrowserTab['error'], fault: { host: string; print: string } | undefined, acted = 0, rect: Rect | undefined, limit: PageView = {}
-    const view = new WebContentsView({ webPreferences: { session, preload: path.join(import.meta.dirname, '../preload/page.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false } })
+    const view = new WebContentsView({ webPreferences: { session, preload: path.join(import.meta.dirname, '../preload/page.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false, /* What the agent opens must not take the keyboard from somebody who types. */ focusOnNavigation: false } })
     view.setBackgroundColor('#ffffff')
     view.setBounds(PARKED)
     window.contentView.addChildView(view)
@@ -140,6 +143,9 @@ export function embeddedPage(first: BrowserWindow, session: Session, /** Shows p
     const refit = () => { if (!wc.isDestroyed()) place(rect) }
     const hostNow = () => hostOf(wc.getURL())
     const zoomFor = (host: string, to: Rect) => Math.min(5, Math.max(.25, (wide() && !limit.width ? fitFor(to.width) : 1) * (chosen.get(host) ?? 1)))
+    /** What lies over the page would stay behind when that moves. */
+    let covered = false
+    const uncover = () => { if (covered) { covered = false; if (!window.isDestroyed()) Cover.of(window).end() } }
     const place = (to?: Rect) => {
       if (to && hostNow()) {
         const factor = zoomFor(hostNow(), to)
@@ -148,7 +154,9 @@ export function embeddedPage(first: BrowserWindow, session: Session, /** Shows p
       // A page out of sight changes its size instead of its zoom, and keeps its layout.
       const z = to ? 1 : wc.getZoomFactor(), at = to ?? { ...PARKED, width: Math.round(PARKED.width * z), height: Math.round(PARKED.height * z) }
       const width = Math.min(limit.width ?? at.width, at.width), height = Math.min(limit.height ?? at.height, at.height)
-      view.setBounds({ x: at.x + Math.round((at.width - width) / 2), y: at.y, width, height })
+      const now = { x: at.x + Math.round((at.width - width) / 2), y: at.y, width, height }, was = view.getBounds()
+      if (now.x !== was.x || now.y !== was.y || width !== was.width || height !== was.height) uncover()
+      view.setBounds(now)
     }
     return {
       external: false, contentsId: wc.id, contents: wc,
@@ -162,11 +170,19 @@ export function embeddedPage(first: BrowserWindow, session: Session, /** Shows p
       info: () => ({ url: wc.getURL(), title: wc.getTitle(), loading: wc.isLoadingMainFrame(), canGoBack: nav.canGoBack(), canGoForward: nav.canGoForward(), error, muted: wc.isAudioMuted(), audible: wc.isCurrentlyAudible() }),
       trust: async () => { if (!error || !fault) return; trusted.set(fault.host, fault.print); await wc.loadURL(error.url).catch(() => {}) },
       size: (view) => { limit = view; place(rect) },
+      cover: async () => {
+        if (!rect) return () => {}
+        const now = await wc.capturePage().catch(() => undefined)
+        if (!now || now.isEmpty() || !rect || window.isDestroyed()) return () => {}
+        covered = true
+        const end = await Cover.of(window).over(view, now).catch(() => () => {})
+        return () => { covered = false; end() }
+      },
       glance: () => wc.capturePage(undefined, { stayHidden: true }),
       go: async (where) => wish(() => { if (where === 'back') nav.goBack(); else if (where === 'forward') nav.goForward(); else if (where === 'reloadAll') wc.reloadIgnoringCache(); else wc.reload() }),
       closeKindly: (closed) => { wc.once('destroyed', closed); wish(() => wc.close({ waitForBeforeUnload: true })) },
       place: (r) => { rect = r; place(r) },
-      moveTo: (to) => { if (to === window || to.isDestroyed()) return; if (!window.isDestroyed()) window.contentView.removeChildView(view); window = to; to.contentView.addChildView(view) },
+      moveTo: (to) => { if (to === window || to.isDestroyed()) return; uncover(); if (!window.isDestroyed()) window.contentView.removeChildView(view); window = to; to.contentView.addChildView(view) },
       refit: () => refit(),
       zoom: (steps, to) => {
         const host = hostNow(), fit = wc.getZoomFactor() / (chosen.get(host) ?? 1)

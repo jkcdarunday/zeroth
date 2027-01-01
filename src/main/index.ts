@@ -549,7 +549,8 @@ async function main() {
       const b = typeof action === 'string' ? browserFor(id).awake : browserFor(id).active
       if (typeof action === 'string') await b.driver.go(action)
       // Whoever closes a page does not wait for it any more.
-      else await b.open(action.url, true).catch((e) => { if (!b.driver.gone) throw e })
+      else if (action.focus) b.driver.contents?.focus()
+      if (typeof action !== 'string') await b.open(action.url, true).catch((e) => { if (!b.driver.gone) throw e })
     },
     browserText: async (id, tab) => { const t = browserFor(id).tabs.find((x) => x.id === tab); if (!t) throw new Error('That page is closed.'); return (await t.text(80_000)).text },
     browserTabs: async (id, action) => {

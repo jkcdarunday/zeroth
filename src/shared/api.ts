@@ -445,7 +445,7 @@ export interface Api {
   browserPlace(id: string, rect?: Rect): Promise<void>
   /** Shows the view for menus above the page, or hides it. */
   browserOver(rect?: Rect, focus?: boolean): Promise<void>
-  browserNavigate(id: string, action: 'back' | 'forward' | 'reload' | { url: string }): Promise<void>
+  browserNavigate(id: string, action: 'back' | 'forward' | 'reload' | { url: string; /** The user wrote it here, and goes on in the page. */ focus?: boolean }): Promise<void>
   /** Opens, selects or closes a tab, or takes the browser over from the agent and hands it back. */
   browserTabs(id: string, action: 'new' | 'take' | 'release' | 'reopen' | { select: number } | { close: number }): Promise<void>
   /** Lets the user click an element in the page, and describes it. */
