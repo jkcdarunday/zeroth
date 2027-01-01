@@ -21,6 +21,7 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 - Fixed: with full access switched off, projects set to it still started threads with it. Threads and projects that have it now go back to the default permissions.
 - The built-in browser asks before it leaves or closes a page that has something unsaved in it, such as a half-filled form.
 - Streamer mode also covers mail addresses, network addresses and phone numbers in threads.
+- Notifications: “Never” for finished runs no longer silences requests for approval and questions, which have switches of their own. With a sound chosen here, the system does not play its own on top.
 
 ## 0.0.4 (2026-12-31)
 

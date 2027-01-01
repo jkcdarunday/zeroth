@@ -195,13 +195,13 @@ export function Appearance({ draft, set }: PageProps) {
 }
 
 export function Notifications({ draft, set }: PageProps) {
-  const n = draft.notifyAbout, never = draft.notify === 'never'
+  const n = draft.notifyAbout
   return (
     <>
       <Section title="On the desktop">
         <Row label="A run is finished" note="Or has stopped with an error"><Pick value={draft.notify} options={{ unfocused: 'When Zeroth is in the background', always: 'Always', never: 'Never' }} onChange={(notify: Settings['notify']) => set({ notify })} /></Row>
-        <Row label="Permission requests" note="When the agent waits for your approval"><Switch on={n.approvals && !never} disabled={never} onChange={(approvals) => set({ notifyAbout: { ...n, approvals } })} /></Row>
-        <Row label="Questions" note="When the agent wants to know something"><Switch on={n.questions && !never} disabled={never} onChange={(questions) => set({ notifyAbout: { ...n, questions } })} /></Row>
+        <Row label="Permission requests" note="When the agent waits for your approval"><Switch on={n.approvals} onChange={(approvals) => set({ notifyAbout: { ...n, approvals } })} /></Row>
+        <Row label="Questions" note="When the agent wants to know something"><Switch on={n.questions} onChange={(questions) => set({ notifyAbout: { ...n, questions } })} /></Row>
       </Section>
       <Section title="Sounds">
         <Row label="Sound" note="For finished runs, requests and questions"><Pick value={draft.sounds ? draft.sound : ''} options={{ '': 'None', ...Object.fromEntries(Object.entries(SOUNDS).map(([k, v]) => [k, v.name])) }} onChange={(sound) => { const sounds = sound ? draft.sounds || 60 : 0; set({ ...(sound && { sound }), sounds }); if (sound) play('done', sounds, sound) }} /></Row>

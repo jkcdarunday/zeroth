@@ -131,12 +131,13 @@ async function main() {
     if (on && blocker === undefined) blocker = powerSaveBlocker.start('prevent-app-suspension')
     else if (!on && blocker !== undefined) { powerSaveBlocker.stop(blocker); blocker = undefined }
   }
-  const notify = (threadId: string, what: string, body: string) => {
+  const notify = (threadId: string, what: string, body: string, asks = false) => {
     const mode = engine.settings.notify
-    if (mode === 'never' || (mode === 'unfocused' && window.isFocused()) || !Notification.isSupported()) return
+    // "Never" is about finished runs; whatever waits for the user has switches of its own.
+    if ((mode === 'never' && !asks) || (mode !== 'always' && window.isFocused()) || !Notification.isSupported()) return
     const t = remotes.meta(threadId)
     if (!t) return
-    const note = new Notification({ title: `${t.title} ${what}`, body: body.slice(0, 200) })
+    const note = new Notification({ title: `${t.title} ${what}`, body: body.slice(0, 200), silent: engine.settings.sounds > 0 })
     note.on('click', () => { window.show(); window.focus(); emit({ type: 'open-thread', threadId: t.parentId ?? t.id }) })
     note.show()
   }
@@ -158,7 +159,7 @@ async function main() {
       keepAwake()
       windows?.menu()
     }
-    if (e.type === 'approval' && engine.settings.notifyAbout[e.request.options ? 'questions' : 'approvals']) notify(e.request.threadId, e.request.options ? 'has a question' : 'needs your approval', e.request.title)
+    if (e.type === 'approval' && engine.settings.notifyAbout[e.request.options ? 'questions' : 'approvals']) notify(e.request.threadId, e.request.options ? 'has a question' : 'needs your approval', e.request.title, true)
     if (!window.isDestroyed()) window.webContents.send('event', e)
     windows?.send('event', e)
     toDevices(e)
