@@ -38,7 +38,7 @@ public class Main extends Activity {
   private Worklet worklet;
   private IPC ipc;
   private String rest = "", home, code;
-  private boolean ready;
+  private boolean ready, failed;
   private WebView web;
   private TextView said;
   private LinearLayout first;
@@ -64,11 +64,12 @@ public class Main extends Activity {
       }
       @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
         if (!r.isForMainFrame()) return;
+        failed = true;
         web.setVisibility(View.GONE);
         say("Your computer cannot be reached. Is it on, with Zeroth open? Trying again…");
         ui.postDelayed(Main.this::open, 4000);
       }
-      @Override public void onPageCommitVisible(WebView v, String url) { if (url.startsWith("http")) { web.setVisibility(View.VISIBLE); first.setVisibility(View.GONE); } }
+      @Override public void onPageCommitVisible(WebView v, String url) { if (url.startsWith("http") && !failed) { code = null; web.setVisibility(View.VISIBLE); first.setVisibility(View.GONE); } }
     });
     web.setWebChromeClient(new WebChromeClient() {
       @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> done, FileChooserParams p) {
@@ -165,9 +166,9 @@ public class Main extends Activity {
   }
   private void open() {
     if (home == null) return;
-    String at = home + "/" + (code == null ? "" : "#" + code);
-    code = null;
-    web.loadUrl(at);
+    failed = false;
+    // The code is kept until the page is there, for another try.
+    web.loadUrl(home + "/" + (code == null ? "" : "#" + code));
   }
 
   @Override protected void onActivityResult(int what, int result, Intent data) {

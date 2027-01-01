@@ -2,23 +2,22 @@ import { randomBytes } from 'node:crypto'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { Duplex } from 'node:stream'
+import { type Line, type Link, Mux } from '../../android/js/mux.mjs'
 
-/** What is used of a connection of HyperDHT. Encrypted, and the other side has proved its key. */
-interface Link { remotePublicKey: Buffer; write(b: Buffer): boolean; end(): void; destroy(e?: Error): void; pause(): void; resume(): void; setKeepAlive(ms: number): void; on(what: string, fn: (x: any) => void): void }
+/** A connection of HyperDHT. Encrypted, and the other side has proved its key. */
+interface Peer extends Link { remotePublicKey: Buffer; setKeepAlive(ms: number): void }
 
 /** Node's web server wants a stream of its own kind. */
-function asNode(link: Link): Duplex {
-  let wrote: (() => void) | undefined
+function asNode(line: Line): Duplex {
+  let wrote: (() => void) | undefined, held = 0
   const go = () => { const w = wrote; wrote = undefined; w?.() }
   const d = new Duplex({
-    read() { link.resume() },
-    write(b: Buffer, _, done) { if (link.write(b)) done(); else wrote = done },
-    final(done) { link.end(); done() },
-    destroy(e, done) { link.destroy(); go(); done(e) },
+    read() { if (held) { line.used(held); held = 0 } },
+    write(b: Buffer, _, done) { if (line.write(b)) done(); else wrote = done },
+    final(done) { line.end(); done() },
+    destroy(e, done) { line.close(); go(); done(e) },
   })
-  link.on('data', (b: Buffer) => { if (!d.push(b)) link.pause() })
-  link.on('end', () => d.push(null)); link.on('drain', go)
-  link.on('error', () => d.destroy()); link.on('close', () => d.destroy())
+  line.on = { data: (b) => { if (d.push(Buffer.from(b))) line.used(b.length); else held += b.length }, end: () => d.push(null), drain: go, close: () => d.destroy() }
   d.on('error', () => {})
   return d
 }
@@ -36,7 +35,7 @@ export interface AnywhereOptions {
 /** Lets paired phones reach this computer through most routers, by its key instead of an address. */
 export class Anywhere {
   private dht?: { destroy(): Promise<void> }
-  private links = new Map<Link, string>()
+  private links = new Map<Peer, string>()
   key?: string
   constructor(private o: AnywhereOptions) {}
 
@@ -53,11 +52,11 @@ export class Anywhere {
     // Has native parts, so it is loaded only where this is switched on.
     const { default: DHT } = await import('hyperdht'), pair = DHT.keyPair(await this.seed()), dht = new DHT(this.o.bootstrap ? { bootstrap: this.o.bootstrap } : {})
     this.dht = dht
-    const server = dht.createServer({ firewall: (key: Buffer) => !this.o.allowed(key.toString('hex')) }, (link: Link) => {
+    const server = dht.createServer({ firewall: (key: Buffer) => !this.o.allowed(key.toString('hex')) }, (link: Peer) => {
       const peer = link.remotePublicKey.toString('hex')
       if (!this.o.allowed(peer)) return link.destroy()
       this.links.set(link, peer); link.on('close', () => this.links.delete(link)); link.setKeepAlive(20_000)
-      this.o.take(asNode(link), peer)
+      new Mux(link, { take: (line) => this.o.take(asNode(line), peer) })
     })
     try { await server.listen(pair) } catch (e) { await this.stop(); throw e }
     this.key = pair.publicKey.toString('hex')

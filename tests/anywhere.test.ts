@@ -19,7 +19,7 @@ it('lets a paired phone in from anywhere, and nobody else', async () => {
   await control.apply(); expect(control.error).toBeUndefined()
   const phone = async () => {
     const dht = new DHT({ bootstrap: points.bootstrap }), told: any[] = []
-    const s = relay({ net, dht, computer: Buffer.from(key, 'hex'), keyPair: DHT.keyPair(), tell: (x: object) => told.push(x) }); await new Promise<void>((r) => s.listen(0, '127.0.0.1', r))
+    const s = relay({ net, dht, computer: Buffer.from(key, 'hex'), keyPair: DHT.keyPair(), tries: 1, tell: (x: object) => told.push(x) }); await new Promise<void>((r) => s.listen(0, '127.0.0.1', r))
     const at = `http://127.0.0.1:${(s.address() as AddressInfo).port}`
     const post = (p: string, body: object, cookie = '') => fetch(at + p, { method: 'POST', headers: { 'content-type': 'application/json', origin: at, cookie }, body: JSON.stringify(body) })
     return { at, post, told, close: async () => { s.close(); await dht.destroy() } }
@@ -32,6 +32,8 @@ it('lets a paired phone in from anywhere, and nobody else', async () => {
     expect(r.ok).toBe(true); expect(settings.devices).toMatchObject([{ name: 'Android app', peer: expect.stringMatching(/^[0-9a-f]{64}$/) }])
     expect(await (await mine.post('/api', { method: 'listModels', args: [] }, cookie)).json()).toEqual({ ok: true, value: 'yes' })
     expect(((await (await mine.post('/api', { method: 'getThread', args: ['x'] }, cookie)).json()) as { value: string }).value).toHaveLength(3_000_000)
+    // All at once, over the one connection there is.
+    expect(await Promise.all(Array.from({ length: 30 }, async () => (await mine.post('/api', { method: 'listModels', args: [] }, cookie)).status))).toEqual(Array(30).fill(200)); expect(mine.told).toEqual([{ state: 'on' }])
     // The code is gone, so a stranger does not even get a connection, and the cookie is worth nothing without the key.
     await expect(fetch(other.at)).rejects.toThrow(); expect(other.told.at(-1)).toMatchObject({ state: 'off' })
     const near = new URL(url).origin; expect((await fetch(`${near}/api`, { method: 'POST', headers: { origin: near, cookie }, body: '{"method":"getState","args":[]}' })).status).toBe(401)
