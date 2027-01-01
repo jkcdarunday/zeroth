@@ -232,7 +232,7 @@ export class Engine {
   listThreads(): ThreadMeta[] {
     return [...this.threads.values()]
       .sort((a, b) => b.updatedAt - a.updatedAt)
-      .map(({ id, title, project, updatedAt, pinned, archived, unread, parentId, parentCall, loose, worktree, createdAt, side, temporary, webOnly, lasting, role, phase, branch, pull, follow, messages }) => ({ branch, pull, following: !!follow || undefined, lasting, role, phase, id, title, project, createdAt, updatedAt, pinned, archived, unread, parentId, parentCall, loose, side, temporary, worktree: !!worktree, empty: side ? messages.at(-1)?.synthetic === 'moved' || !messages.length : !messages.length }))
+      .map(({ id, title, project, updatedAt, pinned, archived, unread, parentId, parentCall, loose, worktree, createdAt, side, temporary, webOnly, noTools, lasting, role, phase, branch, pull, follow, messages }) => ({ branch, pull, following: !!follow || undefined, lasting, role, phase, id, title, project, createdAt, updatedAt, pinned, archived, unread, parentId, parentCall, loose, side, temporary, webOnly, noTools, worktree: !!worktree, empty: side ? messages.at(-1)?.synthetic === 'moved' || !messages.length : !messages.length }))
   }
 
   search(text: string): { id: string; excerpt?: string }[] {
@@ -268,7 +268,9 @@ export class Engine {
     return t
   }
 
-  async createThread(project: string, opts: { worktree?: boolean; base?: string; withChanges?: boolean; /** Off for code of other people, which a setup script would run. */ setup?: boolean; loose?: boolean; temporary?: boolean; webOnly?: boolean; start?: ThreadStart } = {}): Promise<Thread> {
+  async createThread(project: string, opts: { worktree?: boolean; base?: string; withChanges?: boolean; /** Off for code of other people, which a setup script would run. */ setup?: boolean; loose?: boolean; temporary?: boolean; webOnly?: boolean; noTools?: boolean; start?: ThreadStart } = {}): Promise<Thread> {
+    // A command or a file of the user would outlive the chat, so a private one has the web at most.
+    const noTools = opts.noTools || (opts.temporary && !opts.webOnly), limited = noTools || opts.webOnly
     const now = Date.now()
     const id = randomUUID()
     project = path.resolve(project)
@@ -276,7 +278,7 @@ export class Engine {
       ? await this.worktrees.create(id, project, { base: opts.base, withChanges: opts.withChanges ?? false })
       : { workspace: project }
     const t: Thread = {
-      id, title: 'New thread', project, ...place, loose: opts.loose ?? (this.isChat(project) || undefined), start: opts.start, ...(opts.temporary && { temporary: true, memories: 'off' as const }), ...(opts.webOnly && { webOnly: true, memories: 'off' as const }), queued: [], createdAt: now, updatedAt: now,
+      id, title: 'New thread', project, ...place, loose: opts.loose ?? (this.isChat(project) || undefined), start: opts.start, ...(opts.temporary && { temporary: true }), ...(limited && { webOnly: true, memories: 'off' as const }), ...(noTools && { noTools: true }), queued: [], createdAt: now, updatedAt: now,
       ...this.defaults(project),
       messages: [], compactedUpTo: 0, plan: [], allowedOrigins: [],
     }
@@ -1033,7 +1035,7 @@ export class Engine {
     const child: Thread = o.again ?? {
       id: randomUUID(), title, project: t.project, workspace: t.workspace, queued: [], createdAt: now, updatedAt: now,
       model: await this.roleModel(role, this.settings.subagentModel ?? t.model), effort: role.effort ?? t.effort,
-      approvalMode: t.approvalMode, messages: [], compactedUpTo: 0, plan: [], allowedOrigins: [...t.allowedOrigins], ...(t.webOnly && { webOnly: true, memories: 'off' as const }), parentId: t.id, parentCall: o.callId, role: role.name, phase: o.phase,
+      approvalMode: t.approvalMode, messages: [], compactedUpTo: 0, plan: [], allowedOrigins: [...t.allowedOrigins], ...(t.webOnly && { webOnly: true, memories: 'off' as const }), ...(t.temporary && { temporary: true }), parentId: t.id, parentCall: o.callId, role: role.name, phase: o.phase,
     }
     // Checked each time: the main thread's permissions may have been lowered since.
     child.approvalMode = role.readOnly || t.planning ? 'read-only' : t.approvalMode
@@ -1245,7 +1247,7 @@ export class Engine {
     // The branch can change during a run; the last one counts.
     const branch = () => void repoState(t.workspace).then((r) => { if (r?.branch !== t.branch && this.threads.has(t.id)) this.patch(t, { branch: r?.branch }) }, () => {})
     if (!t.loose) branch()
-    run.span = this.deps.telemetry?.start(t.parentId ? 'subagent' : 'run', { 'thread.id': t.id, model: t.model?.model, permissions: t.approvalMode, ...(this.deps.telemetry.content && { title: t.title }) }, t.parentId ? this.runs.get(t.parentId)?.span : undefined)
+    if (!t.temporary) run.span = this.deps.telemetry?.start(t.parentId ? 'subagent' : 'run', { 'thread.id': t.id, model: t.model?.model, permissions: t.approvalMode, ...(this.deps.telemetry.content && { title: t.title }) }, t.parentId ? this.runs.get(t.parentId)?.span : undefined)
     // Before the model server is asked anything, which can take seconds while it is busy.
     this.status(t, 'thinking')
     run.done = body(run)
@@ -1486,7 +1488,7 @@ export class Engine {
   }
   private allTools(t: Thread): Tool[] {
     const all = this.everyTool(t)
-    return t.webOnly ? all.filter((x) => forWebOnly(x.name)) : all
+    return t.noTools ? [] : t.webOnly ? all.filter((x) => forWebOnly(x.name)) : all
   }
   private everyTool(t: Thread): Tool[] {
     if (this.settings.lockdown) return [...this.tools.values()].filter((x) => LOCAL.has(x.name) && !(t.parentId && MAIN_ONLY.has(x.name)))
@@ -1596,7 +1598,7 @@ export class Engine {
         ? { id: 'transient', role: 'assistant', text: '', createdAt: Date.now() }
         : this.append(t, { role: 'assistant', text: '' })
       const specs: ToolSpec[] = tools.map(({ name, description, parameters }) => ({ name, description, parameters }))
-      const span = this.deps.telemetry?.start('model request', { model: ref.model, 'messages.count': messages.length, effort: t.effort }, run.span)
+      const span = t.temporary ? undefined : this.deps.telemetry?.start('model request', { model: ref.model, 'messages.count': messages.length, effort: t.effort }, run.span)
       counted = (o) => span?.end(o)
       const stream = api.chat({ model: ref.model, system, messages, tools: specs, effort: t.effort, contextWindow, ...this.sampling(ref, this.presetOf(t)) }, AbortSignal.any([signal, enough.signal]))
       let call: { at: number; args: string; told?: boolean } | undefined
@@ -1768,7 +1770,7 @@ export class Engine {
       tasks: (o) => manageTasks(this, t, o, ctx),
       pastThreads: ({ query, id }) => {
         // Only this project: other projects can hold things that are none of its business.
-        const mine = this.listThreads().filter((x) => (x.project === t.project || t.lasting) && x.id !== t.id && !x.parentId)
+        const mine = this.listThreads().filter((x) => !x.temporary && (x.project === t.project || t.lasting) && x.id !== t.id && !x.parentId)
         if (id) {
           const hit = id.length >= 6 && mine.find((x) => x.id.startsWith(id))
           if (!hit) throw new Error(`There is no earlier thread "${id}" in this project.`)
@@ -1820,8 +1822,8 @@ export class Engine {
       if (before.decision === 'ask') await this.askApproval(t, run, call.name, before.reason || `Use ${call.name}`, clip(JSON.stringify(args, null, 2), 6000), undefined, true)
       preApproved = before.decision === 'allow'
       run.args = args
-      const span = this.deps.telemetry?.start(`tool ${call.name}`, { 'tool.name': call.name, ...(this.deps.telemetry.content && { 'tool.arguments': JSON.stringify(args).slice(0, 4000) }) }, run.span)
-      const file = ['write_file', 'edit_file', 'make_document', 'generate_image'].includes(call.name) && typeof args.path === 'string' ? path.resolve(t.workspace, args.path) : undefined
+      const span = t.temporary ? undefined : this.deps.telemetry?.start(`tool ${call.name}`, { 'tool.name': call.name, ...(this.deps.telemetry.content && { 'tool.arguments': JSON.stringify(args).slice(0, 4000) }) }, run.span)
+      const file = ['write_file', 'edit_file', 'make_document', 'generate_image'].includes(call.name) && typeof args.path === 'string' && !t.temporary ? path.resolve(t.workspace, args.path) : undefined
       if (file) await this.deps.onWrote?.(t.id, file)
       result = await tool.run(args, ctx).catch((e: Error) => { span?.end({}, e.message); throw e })
       span?.end({ 'tool.failed': !!result.isError, ...(this.deps.telemetry?.content && { 'tool.result': result.text.slice(0, 4000) }) })

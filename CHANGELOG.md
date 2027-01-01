@@ -106,6 +106,9 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 - On phones, the thread and the side panel come along with the finger in both directions, text is larger everywhere, tabs keep their names, and search has a way back.
 - While the agent browses, pages no longer jump when it takes a picture of them, and what you type stays in the message instead of going into the page.
 - Pages of the computer can be zoomed with two fingers on a phone.
+- **Private chats:** the arrow next to the pencil at Chats starts one. Nothing of it is written to disk, other threads cannot read it, and it is gone when Zeroth closes. It has no tools, or only the web if you choose so. This replaces temporary chats, which could still run commands and left traces such as unsent drafts, browser history and the work of subagents.
+- "No tools" in the permissions of a new chat: the model only talks.
+- Chats that only have the web show their globe in the sidebar again.
 
 ## 0.0.4 (2026-12-31)
 

@@ -16,6 +16,8 @@ export interface TabsDeps {
   workspace(): string
   /** For a chat that only has the web, see core/webOnly.ts. */
   webOnly(): boolean
+  /** A private chat, of which nothing may be written down. */
+  unkept(): boolean
   /** Whose sign-ins its pages have. */
   profile(): Profile
   tempDir: string
@@ -195,7 +197,7 @@ export class BrowserTabs implements TabHost {
       if (this.current && lost.includes(this.current)) { this.current = undefined; if (this.tabs[0]) return this.select(this.tabs[0].id) }
     }
     const states = this.tabs.map((t) => t.state())
-    this.deps.data.keepTabs(this.threadId, states.filter((t) => !t.external && isWebPage(t.url)).map(({ url, title }) => ({ url, title })))
+    if (!this.deps.unkept()) this.deps.data.keepTabs(this.threadId, states.filter((t) => !t.external && isWebPage(t.url)).map(({ url, title }) => ({ url, title })))
     this.deps.emit({ type: 'browser', threadId: this.threadId, state: { tabs: states, active: this.current?.id ?? 0, acting: this.agent?.id, dialog: this.current?.dialog, popup: this.popup, closed: !!this.closed.length, ...(this.apart && { apart: true }), held: !!this.held, ...(this.taught && { taught: this.taught.steps.length }), signIn: this.signIn, found: this.found, save: this.unsaved && { origin: this.unsaved.origin, username: this.unsaved.username } } })
   }
 
@@ -326,7 +328,7 @@ export class BrowserTabs implements TabHost {
     const temp = path.join(this.deps.tempDir, randomUUID())
     item.setSavePath(temp)
     item.pause()
-    const name = fileName(item), site = isWebPage(from.url) ? from.url : item.getURL(), rule = this.deps.downloadRule(site), entry = this.deps.data.started(name, item.getURL(), item.getTotalBytes())
+    const name = fileName(item), site = isWebPage(from.url) ? from.url : item.getURL(), rule = this.deps.downloadRule(site), entry = this.deps.data.started(name, item.getURL(), item.getTotalBytes(), this.deps.unkept())
     const finished = new Promise<boolean>((resolve) => item.once('done', (_e, state) => resolve(state === 'completed')))
     const job = (async () => {
       const size = item.getTotalBytes()
@@ -364,7 +366,7 @@ export class BrowserTabs implements TabHost {
     // Without a path of ours, Electron asks where to save.
     if (askDownloads) item.setSaveDialogOptions({ defaultPath: file })
     else item.setSavePath(file)
-    const entry = this.deps.data.started(base + ext, item.getURL(), item.getTotalBytes())
+    const entry = this.deps.data.started(base + ext, item.getURL(), item.getTotalBytes(), this.deps.unkept())
     item.once('done', (_e, state) => { this.deps.data.ended(entry, state === 'completed' ? 'done' : 'failed', item.getSavePath() || undefined); this.changed() })
     this.changed()
   }

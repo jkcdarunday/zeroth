@@ -20,7 +20,7 @@ export function findProgram(name: string): string | undefined {
   return [...dirs, path.join(TOOLS, 'llama.cpp')].map((d) => path.join(d, exe)).find((f) => existsSync(f))
 }
 
-const alive = (pid: number) => { try { process.kill(pid, 0); return true } catch (e) { return (e as NodeJS.ErrnoException).code === 'EPERM' } }
+export const alive = (pid: number) => { try { process.kill(pid, 0); return true } catch (e) { return (e as NodeJS.ErrnoException).code === 'EPERM' } }
 /** Without a console on Windows there is no polite way, and the models of llama-server end with it. */
 const end = (pid: number, hard: boolean) => { try { if (win) execFileSync('taskkill', ['/PID', String(pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' }); else process.kill(pid, hard ? 'SIGKILL' : 'SIGTERM') } catch { /* it is gone already */ } }
 

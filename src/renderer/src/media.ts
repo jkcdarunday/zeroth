@@ -39,7 +39,7 @@ async function frames(f: File, count = 8): Promise<ImageData[]> {
 }
 
 /** Turns a recording or film into what the model can take. Undefined means that it is best left as a file. */
-export async function takeMedia(f: File, model: ModelInfo | undefined, speech: boolean): Promise<{ images?: ImageData[]; text?: TextFile; note?: string } | undefined> {
+export async function takeMedia(f: File, model: ModelInfo | undefined, speech: boolean, unkept = false): Promise<{ images?: ImageData[]; text?: TextFile; note?: string } | undefined> {
   const film = f.type.startsWith('video/') || /\.(mp4|webm|mov|mkv)$/i.test(f.name)
   if (film) {
     if (model?.video && f.size <= LIMIT) return { images: [{ mime: f.type || 'video/mp4', base64: await base64Of(f), name: f.name }] }
@@ -49,6 +49,6 @@ export async function takeMedia(f: File, model: ModelInfo | undefined, speech: b
   }
   if (model?.audio && f.size <= LIMIT) return { images: [/\.(mp3|wav|flac)$/i.test(f.name) ? { mime: { mp3: 'audio/mpeg', wav: 'audio/wav', flac: 'audio/flac' }[f.name.split('.').pop()!.toLowerCase()]!, base64: await base64Of(f), name: f.name } : { mime: 'audio/wav', base64: await base64Of(await toWav(f)), name: f.name }] }
   if (!speech) return undefined
-  const text = await api.transcribe(await base64Of(await toWav(f)))
+  const text = await api.transcribe(await base64Of(await toWav(f)), false, unkept)
   return { text: { name: `${f.name}, written down`, text }, note: `${f.name} was written down, because this model does not take sound.` }
 }

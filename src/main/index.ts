@@ -144,7 +144,8 @@ async function main() {
     if ((mode === 'never' && !asks) || (mode !== 'always' && window.isFocused()) || !Notification.isSupported()) return
     const t = remotes.meta(threadId)
     if (!t) return
-    const note = new Notification({ title: `${t.title} ${what}`, body: body.slice(0, 200), silent: engine.settings.sounds > 0 })
+    // The system keeps a list of these.
+    const note = new Notification({ title: `${t.temporary ? 'A private chat' : t.title} ${what}`, body: t.temporary ? '' : body.slice(0, 200), silent: engine.settings.sounds > 0 })
     note.on('click', () => { window.show(); window.focus(); emit({ type: 'open-thread', threadId: t.parentId ?? t.id }) })
     note.show()
   }
@@ -179,7 +180,7 @@ async function main() {
     // A thread on another computer has no files here, and its agent no hand in this browser.
     const threadOf = () => (remotes.hostOf(id) ? ({ ...remotes.meta(id)!, workspace: path.join(data, 'downloads') } as unknown as Thread) : engine.getThread(id))
     if (!b) browsers.set(id, (b = new BrowserTabs(id, window, {
-      emit, workspace: () => threadOf().workspace, webOnly: () => !!threadOf().webOnly, profile: () => profileOf(id), tempDir: path.join(data, 'downloads'), recordings: () => (engine.settings.recordBrowser && !remotes.hostOf(id) ? filmsOf(id) : undefined), confirm: (title, detail, right) => engine.confirm(id, title, detail, right),
+      emit, workspace: () => threadOf().workspace, webOnly: () => !!threadOf().webOnly, unkept: () => !!threadOf().temporary, profile: () => profileOf(id), tempDir: path.join(data, 'downloads'), recordings: () => (engine.settings.recordBrowser && !remotes.hostOf(id) && !threadOf().temporary ? filmsOf(id) : undefined), confirm: (title, detail, right) => engine.confirm(id, title, detail, right),
       data: browserData, settings: () => engine.settings.browser, working: () => busy.has(id), downloadRule: (url) => engine.siteAccess(threadOf(), url, false, 'download'), openOutside: openUrl,
       browseRule: (url) => engine.siteAccess(threadOf(), url, false, 'browse'), right: rightOf,
     })))

@@ -71,6 +71,8 @@ export class Channels {
   }
   private goesTo(threadId: string, what: 'questions' | 'approvals' | 'finished') {
     const t = this.o.meta(threadId), top = t?.parentId ?? threadId
+    // These go through the servers of others.
+    if (t?.temporary) return []
     // What was begun in a channel is always told there.
     return this.o.settings().channels.filter((c) => c.on && this.lines.has(c.id) && (this.kept.own[top] === c.id || c.about.includes(what))).map((c) => ({ c, top }))
   }
@@ -125,7 +127,7 @@ export class Channels {
     if (/^\/?new$/i.test(text)) { delete this.kept.now[id]; this.keep(); return this.say(id, 'What should I do?') }
     if (/^\/?threads$/i.test(text)) {
       const { threads } = await this.o.call('getState', [])
-      for (const t of threads.filter((x) => !x.parentId && !x.archived && !x.empty).sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 6)) await this.say(id, `${this.busy.has(t.id) ? '● ' : ''}${t.title}`, t.id)
+      for (const t of threads.filter((x) => !x.parentId && !x.archived && !x.empty && !x.temporary).sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 6)) await this.say(id, `${this.busy.has(t.id) ? '● ' : ''}${t.title}`, t.id)
       return
     }
     let thread = about ?? this.kept.now[id]

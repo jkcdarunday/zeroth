@@ -159,7 +159,7 @@ export class Windows {
     return taken
   }
   menu() {
-    const notes = this.deps.history(), newer = this.deps.newer(), busy = this.deps.busy(), threads = this.deps.threads().filter((t) => !t.parentId && !t.archived)
+    const notes = this.deps.history(), newer = this.deps.newer(), busy = this.deps.busy(), threads = this.deps.threads().filter((t) => !t.parentId && !t.archived && !t.temporary)
     const working = threads.filter((t) => busy.has(t.id)), recent = threads.filter((t) => !busy.has(t.id)).slice(0, 5)
     this.tray?.setContextMenu(Menu.buildFromTemplate([
       { label: 'Open Zeroth', click: () => this.showMain() },

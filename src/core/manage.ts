@@ -63,7 +63,7 @@ export async function manageThreads(engine: Engine, t: Thread, o: ThreadRequest,
     if (t.lasting) return `Thread ${n.id.slice(0, 8)} has started. You hear of it when it ends.`
     return `Thread ${n.id.slice(0, 8)} has started. It works by itself and reports to the user, not to you.`
   }
-  const other = o.id === 'this' || (!o.id && (o.action === 'places' || o.action === 'move')) ? t : engine.listThreads().filter((x) => (x.project === t.project || t.lasting) && !x.parentId).find((x) => o.id && o.id.length >= 6 && x.id.startsWith(o.id))
+  const other = o.id === 'this' || (!o.id && (o.action === 'places' || o.action === 'move')) ? t : engine.listThreads().filter((x) => !x.temporary && (x.project === t.project || t.lasting) && !x.parentId).find((x) => o.id && o.id.length >= 6 && x.id.startsWith(o.id))
   if (!other) throw new Error(`There is no thread "${o.id ?? ''}" in this project. Find it with past_threads.`)
   const full = engine.getThread(other.id), name = `"${full.title}"`
   if (o.action === 'send') {

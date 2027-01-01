@@ -1170,8 +1170,13 @@ it('moves a chat into a project, keeps temporary chats off the disk, and lets un
   await engine.moveTo(t.id, other)
   expect(t).toMatchObject({ project: other, workspace: other })
   expect(t.messages.at(-1)!.text).toContain(other)
-  const brief = await engine.createThread(workspace, { temporary: true })
+  const brief = await engine.createThread(workspace, { temporary: true, webOnly: true })
+  // Its helpers hear of it too.
+  script = [[{ tool: 'subagent', args: { role: 'research', task: 'about the secret' } }], 'a secret report', 'done']
   const over = idle(); await engine.send(brief.id, 'secret'); await over
+  expect(engine.listThreads().find((x) => x.parentId === brief.id)).toMatchObject({ temporary: true, webOnly: true })
+  // Threads are written a moment later.
+  await new Promise((r) => setTimeout(r, 700))
   const unused = await engine.createThread(workspace), chosen = await engine.createThread(workspace)
   engine.updateThread(chosen.id, { approvalMode: 'read-only' })
   engine.setSettings({ ...engine.settings, defaultApprovalMode: 'ask', defaultEffort: 'high' })
@@ -1294,6 +1299,21 @@ it('gives a chat that only has the web nothing of this computer, nor its subagen
     await expect(engine.moveTo(t.id, dir)).rejects.toThrow('stays where it is')
     expect((await engine.fork(t.id)).webOnly).toBe(true); expect((await engine.sideChat(t.id)).webOnly).toBe(true)
   } finally { more = [] }
+})
+
+it('gives a private chat no tools unless it may use the web, and lets no other thread read it', async () => {
+  const t = await engine.createThread(workspace, { loose: true, temporary: true })
+  expect(t).toMatchObject({ temporary: true, webOnly: true, noTools: true, memories: 'off' })
+  script = [[{ tool: 'shell', args: { command: 'id' } }, { tool: 'web_read', args: { url: 'https://example.com' } }], 'Only talk.']
+  let done = idle(); await engine.send(t.id, 'my secret'); await done
+  expect(requests[0]!.tools ?? []).toEqual([]); expect(requests[0]!.system).toContain('you only talk'); expect(requests[0]!.system).not.toContain(workspace)
+  expect(toolText(t.messages).every((x) => x.includes('no tool named'))).toBe(true)
+  expect(await engine.fork(t.id)).toMatchObject({ temporary: true, noTools: true })
+  const other = await engine.createThread(workspace, { loose: true })
+  script = [[{ tool: 'past_threads', args: { query: 'secret' } }, { tool: 'past_threads', args: { id: t.id.slice(0, 8) } }], 'ok']
+  done = idle(); await engine.send(other.id, 'look'); await done
+  const [found, read] = toolText(other.messages)
+  expect(found).toBe('Nothing found.'); expect(read).toContain('no earlier thread')
 })
 
 it('says that it works before the model server has answered anything', async () => {

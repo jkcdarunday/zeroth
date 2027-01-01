@@ -1,4 +1,5 @@
 import { Archive, ArchiveRestore, AppWindow, Columns2, Copy, FileText, Folder, FolderInput, FolderOpen, FolderPlus, FolderX, GitBranch, GitFork, GitPullRequest, Link, Mail, MailOpen, MessageCircle, Monitor, Pencil, Pin, PinOff, Plus, Rows3, SquareArrowOutUpRight, Settings2, Share, Trash2 } from 'lucide-react'
+import type { NewThreadOptions } from '../../shared/api'
 import type { Settings, Thread, ThreadMeta } from '../../shared/types'
 import { api, isRemote } from './api'
 import type { MenuEntry } from './Menu'
@@ -10,7 +11,7 @@ import { base64, sharePage } from './share'
 export interface Doings {
   settings: Settings; projects: string[]; current?: string
   open(id: string): void; beside(id: string): void; rename(id: string): void; removed(id: string): void
-  start(project?: string): void; /** Asks for the folder of another project. */ add(): void; configure(project: string): void; /** Asks before it takes a project off the list. */ remove(project: string): void; save(p: Partial<Settings>): Promise<void>
+  start(project?: string, o?: NewThreadOptions): void; /** Asks for the folder of another project. */ add(): void; configure(project: string): void; /** Asks before it takes a project off the list. */ remove(project: string): void; save(p: Partial<Settings>): Promise<void>
   pull(project: string, number: number): void; say(text: string): void; fail(e: unknown): void
 }
 

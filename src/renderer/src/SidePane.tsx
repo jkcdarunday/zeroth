@@ -96,7 +96,8 @@ export function SidePane({ alone, actions, jump, sides, members, panel: all, onP
     { label: 'Close those on the right', off: panel.items.at(-1)?.id === x.id, run: () => { for (const y of panel.items.slice(panel.items.indexOf(x) + 1)) shut(y) } },
     '-',
     { label: 'Reopen the last one closed', off: !panel.closed.length, run: () => onPanel(reopen) },
-    !alone && !isRemote && !inEditor && x.kind !== 'new' && { label: 'In a window of its own', icon: <AppWindow />, run: () => void api.popOutPane(thread.id, x.kind, x.of).then(() => { if (!['browser', 'terminal', 'android', 'desktop'].includes(x.kind)) onPanel((p) => close(p, x.id)) }, onError) },
+    // The two windows would talk through what the browser writes to disk.
+    !alone && !isRemote && !inEditor && !thread.temporary && x.kind !== 'new' && { label: 'In a window of its own', icon: <AppWindow />, run: () => void api.popOutPane(thread.id, x.kind, x.of).then(() => { if (!['browser', 'terminal', 'android', 'desktop'].includes(x.kind)) onPanel((p) => close(p, x.id)) }, onError) },
     x.kind === 'side' && { label: 'Go on as a thread of its own', run: () => void api.fork(x.of!).then((t) => onOpenThread(t.id)).catch(onError) },
   ]
   return (

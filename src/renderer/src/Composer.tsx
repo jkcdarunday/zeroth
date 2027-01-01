@@ -17,6 +17,7 @@ import { LookContext, enterSends } from './look'
 import { type Around, type Offer, mentionsFor, skillOffers } from './mentions'
 import { isMedia, takeMedia } from './media'
 import { Menu, MenuButton } from './Menu'
+import type { NewThreadOptions } from '../../shared/api'
 import { EffortPicker, ModelPicker, ModePicker, effortsFor } from './Pickers'
 import { Sketch } from './Sketch'
 import { inEditor } from './editorBridge'
@@ -57,7 +58,7 @@ export function Composer({ thread, editor, run, models, voice, talk, comments, h
   comments: ReviewComment[]; onClearComments(): void
   /** For the status line: saves it, opens its settings, shows the changes. */ onLine?(line: Settings['statusLine']): void; onLineSettings?(): void; onChanges?(): void
   /** Begins another chat instead of this one, which has not begun. */
-  onStart?(webOnly: boolean): void
+  onStart?(o: NewThreadOptions): void
   onSend(text: string, images: ImageData[], queue?: boolean, files?: TextFile[]): Promise<void>; onError(e: unknown): void
 }) {
   const [text, setText] = useState(() => draftOf(thread.id).text)
@@ -166,7 +167,7 @@ export function Composer({ thread, editor, run, models, voice, talk, comments, h
   const addFiles = async (files: Iterable<File>) => {
     for (const f of files) {
       if (isMedia(f)) {
-        const r = await takeMedia(f, models[thread.model?.providerId ?? '']?.models.find((m) => m.id === thread.model?.model), voice)
+        const r = await takeMedia(f, models[thread.model?.providerId ?? '']?.models.find((m) => m.id === thread.model?.model), voice, thread.temporary)
         if (!r) { await byPath(f); continue }
         if (r.images) setImages((x) => [...x, ...r.images!])
         if (r.text) setTexts((x) => [...x, r.text!])
@@ -216,7 +217,7 @@ export function Composer({ thread, editor, run, models, voice, talk, comments, h
     void api.hush(false).catch(() => {})
     try {
       const wav = await take.take.finish()
-      const said = wav && (await api.transcribe(wav))
+      const said = wav && (await api.transcribe(wav, false, thread.temporary))
       if (said) setText((t) => `${t && !/\s$/.test(t) ? `${t} ` : t}${said}`)
     } finally { setTake(undefined); setHeard(''); input.current?.focus() }
   }
@@ -299,7 +300,7 @@ export function Composer({ thread, editor, run, models, voice, talk, comments, h
         {heard && <p className="heard" translate="no">{heard}</p>}
         <div className="typed">{formatted && !!text && <div aria-hidden translate="no">{pieces(text).map((p, i) => (p.kind ? <span key={i} className={p.kind}>{p.text}</span> : p.text))}{'\n'}</div>}
         <textarea ref={input} className={formatted ? 'over' : ''} spellCheck={!!spell} aria-label="Message" value={text} rows={2} autoFocus={!onPhone()}
-          placeholder={running ? (queues ? 'Add a message for after this run' : 'Add a message for the agent to read next') : thread.planning ? 'Describe the task, or what to change in the plan' : onPhone() ? 'Describe a task' : 'Describe a task. / for commands, @ for tools and files'}
+          placeholder={running ? (queues ? 'Add a message for after this run' : 'Add a message for the agent to read next') : thread.planning ? 'Describe the task, or what to change in the plan' : thread.noTools ? 'Write a message' : onPhone() ? 'Describe a task' : 'Describe a task. / for commands, @ for tools and files'}
           onScroll={(e) => { const under = e.currentTarget.previousElementSibling; if (under) under.scrollTop = e.currentTarget.scrollTop }}
           onChange={(e) => {
             const field = e.target, typed = smart && (e.nativeEvent as InputEvent).inputType === 'insertText' ? smarten(field.value, field.selectionStart) : undefined
@@ -354,12 +355,12 @@ export function Composer({ thread, editor, run, models, voice, talk, comments, h
             { label: 'Attach files', note: 'Pictures, documents, anything', icon: <Paperclip />, run: () => picker.current!.click() },
             !isRemote && !inEditor && !thread.webOnly && { label: 'Mention a folder', note: 'The agent looks into it itself', icon: <FolderOpen />, run: () => void api.pickFolder().then((at) => at && mentionFolder(at), onError) },
             { label: 'Draw a sketch', icon: <PenLine />, run: () => setSketching(true) },
-            { label: 'Mention', note: 'Tools, files, threads, skills, pages, terminals', icon: <AtSign />, run: () => type('@') }, { label: 'Commands', icon: <Slash />, off: !!text.trim(), run: () => type('/') }, !isRemote && !thread.webOnly && { label: 'Run a command yourself', icon: <Terminal />, off: !!text.trim(), run: () => type('!') }, '-',
-            { label: 'Plan first', note: 'Nothing changes until you agree', icon: <Lightbulb />, on: !!thread.planning, run: () => void update({ planning: !thread.planning }) },
-            { label: 'Set a goal', note: 'Works until it is met', icon: <Target />, run: () => { setText(`/goal ${text.trim()}`); input.current?.focus() } },
-            { label: 'Work as an agent', note: thread.role ? `Now: ${thread.role}` : 'With the instructions and limits of an agent file', icon: <Bot />, off: run.status !== 'idle', run: () => void api.listRoles(thread.id).then(setAgents, onError) },
+            !thread.noTools && { label: 'Mention', note: 'Tools, files, threads, skills, pages, terminals', icon: <AtSign />, run: () => type('@') }, { label: 'Commands', icon: <Slash />, off: !!text.trim(), run: () => type('/') }, !isRemote && !thread.webOnly && { label: 'Run a command yourself', icon: <Terminal />, off: !!text.trim(), run: () => type('!') }, '-',
+            !thread.noTools && { label: 'Plan first', note: 'Nothing changes until you agree', icon: <Lightbulb />, on: !!thread.planning, run: () => void update({ planning: !thread.planning }) },
+            !thread.noTools && { label: 'Set a goal', note: 'Works until it is met', icon: <Target />, run: () => { setText(`/goal ${text.trim()}`); input.current?.focus() } },
+            !thread.noTools && { label: 'Work as an agent', note: thread.role ? `Now: ${thread.role}` : 'With the instructions and limits of an agent file', icon: <Bot />, off: run.status !== 'idle', run: () => void api.listRoles(thread.id).then(setAgents, onError) },
             !thread.webOnly && { label: 'Preset', note: thread.preset ? `Now: ${thread.preset}` : 'Instructions and sampling under one name', icon: <SlidersHorizontal />, items: [{ label: 'None', on: !thread.preset, run: () => void update({ preset: undefined }) }, ...limits.presets.map((p) => ({ label: p.name, own: true, on: p.name === thread.preset, run: () => void update({ preset: p.name }) })), ...(around ? ['-' as const, { label: 'Change them', run: () => around.onSetUp('configuration') }] : [])] },
-            !!onKeep && { label: 'Keep going', note: 'This thread goes on by itself until nothing is left to do', icon: <Repeat />, on: !!keep, run: () => onKeep(!keep) },
+            !!onKeep && !thread.noTools && { label: 'Keep going', note: 'This thread goes on by itself until nothing is left to do', icon: <Repeat />, on: !!keep, run: () => onKeep(!keep) },
           ]} />
           <input ref={picker} type="file" multiple hidden onChange={(e) => { const chosen = [...e.target.files!]; e.target.value = ''; addFiles(chosen).catch(onError) }} />
           <ModePicker thread={thread} onStart={thread.messages.length || thread.parentId ? undefined : onStart} onPick={(approvalMode, profile) => void update({ approvalMode, profile })} />

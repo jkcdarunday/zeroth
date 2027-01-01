@@ -6,6 +6,7 @@ import { Mark } from './Mark'
 import { NewVersion } from './NewVersion'
 import { inApp, phoneApp } from './phoneApp'
 import { api, isRemote } from './api'
+import { chatIcon, newChats } from './chatKinds'
 import { Button } from './Button'
 import { hasDraft } from './drafts'
 import { type Anchor, Menu, MenuButton, type MenuEntry } from './Menu'
@@ -120,7 +121,7 @@ export function Sidebar({ threads: all, second, statuses, approvals, hosts, doin
             }) : <p className="none">No projects</p>)}
           </section>}
           <section>
-            {heading('recents', !grouped ? 'Threads' : sidebar.recents === 'all' ? 'Recents' : 'Chats', <>{!grouped && <MenuButton icon={<ListFilter />} className="icon" label="Sort and group" title="Sort and group" items={() => sorting} />}<button className="icon" title="New chat without a project" aria-label="New chat without a project" onClick={() => d.start('')}><SquarePen /></button></>)}
+            {heading('recents', !grouped ? 'Threads' : sidebar.recents === 'all' ? 'Recents' : 'Chats', <>{!grouped && <MenuButton icon={<ListFilter />} className="icon" label="Sort and group" title="Sort and group" items={() => sorting} />}<button className="icon" title="New chat without a project" aria-label="New chat without a project" onClick={() => d.start('')}><SquarePen /></button><MenuButton icon={<ChevronDown />} className="icon" label="Kinds of chats" title="Private, or web only" items={() => newChats((o) => d.start('', o))} /></>)}
             {!folded.includes('recents') && (recents.length ? some('recents', recents) : <p className="none">{grouped ? 'No chats' : 'No threads'}</p>)}
           </section>
           {hosts.filter((h) => h.status !== 'on').map((h) => (
@@ -175,7 +176,7 @@ function ThreadRow({ thread: t, active, state, renaming, onRenamed, onMenu, doin
           onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { e.currentTarget.value = t.title; e.currentTarget.blur() } }}
           onBlur={(e) => { onRenamed(); const title = e.target.value.trim(); if (title && title !== t.title) go(api.updateThread(t.id, { title })) }} />
       ) : (
-        <Button className="open" translate="no" title={label ? `${t.title}: ${label}` : t.title} onClick={() => d.open(t.id)} onDoubleClick={() => d.rename(t.id)} icon={t.webOnly ? <Globe className="tiny" /> : t.temporary && <MessageCircle className="tiny" />}
+        <Button className="open" translate="no" title={label ? `${t.title}: ${label}` : t.title} onClick={() => d.open(t.id)} onDoubleClick={() => d.rename(t.id)} icon={chatIcon(t)}
           end={<>
             {t.worktree && <span className="copy" title="Works in its own copy of the project"><GitBranch /></span>}
             {state ? <span className={`dot ${state}`} /> : <time>{ago(t.updatedAt)}</time>}

@@ -6,7 +6,7 @@ export const GROUPS = [C, V, N, P, K, O] as const
 export const SHORTCUTS = {
   new: ['New thread', 'Ctrl+N Ctrl+Shift+O', '', C], chat: ['New chat without a project', 'Ctrl+Alt+O', '', C], side: ['New side chat', 'Ctrl+Alt+S', 'It does not interrupt the thread', C],
   web: ['New web-only chat', '', 'It has the web, and nothing of this computer', C],
-  temporary: ['New temporary chat', 'Ctrl+Shift+N', 'It is never written to disk', C],
+  temporary: ['New private chat', 'Ctrl+Shift+N', 'It is not saved, and has no tools unless you allow the web', C],
   attach: ['Attach files', 'Ctrl+U', '', C], mention: ['Mention a file', '', '', C], searchSent: ['Search what you sent before', '', 'Ctrl+R in the message box', C], background: ['Send, and start another thread', '', 'Ctrl+Shift+Enter in the message box', C],
   clearBox: ['Empty the message box', '', '', C],
   stop: ['Stop the agent', 'Ctrl+.', '', C], approve: ['Allow the request once', 'Ctrl+Shift+Y', '', C], deny: ['Deny the request', 'Ctrl+Shift+X', '', C],

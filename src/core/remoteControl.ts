@@ -179,6 +179,8 @@ export class RemoteControl {
     if (e.type === 'approval-resolved') return send({ done: e.id })
     if (!(ended || e.type === 'approval') || this.o.there?.()) return
     const { thread } = (await this.o.call('getThread', [e.type === 'approval' ? e.request.threadId : e.threadId])) as { thread: Thread }
+    // The phone keeps what it was told, so of a private chat it hears only that something is up.
+    if (thread.temporary) return void ((e.type === 'approval' || !thread.parentId) && send({ id: e.type === 'approval' ? e.request.id : thread.id, thread: thread.parentId ?? thread.id, title: 'Private chat', text: e.type === 'approval' ? 'Needs you' : 'Finished', ...(e.type === 'approval' && { asks: true }) }))
     if (e.type === 'approval') return send({ id: e.request.id, thread: thread.parentId ?? thread.id, title: e.request.options ? `${thread.title} has a question` : `${thread.title} needs your approval`, text: (e.request.options ? e.request.title : `${e.request.title}\n${e.request.detail}`).slice(0, 300), asks: true })
     if (!thread.parentId) send({ id: thread.id, thread: thread.id, title: thread.title, text: (thread.messages.findLast((m) => m.role === 'assistant' && m.text.trim())?.text ?? 'Finished').slice(0, 300) })
   }

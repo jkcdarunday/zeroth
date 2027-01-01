@@ -180,8 +180,10 @@ export class BrowserData {
 
   // --- downloads ---
 
-  started(name: string, url: string, size: number): BrowserDownload {
+  /** `unkept` ones belong to private chats and come on no list. */
+  started(name: string, url: string, size: number, unkept = false): BrowserDownload {
     const d: BrowserDownload = { id: randomUUID(), name, url, size, at: Date.now(), state: 'running' }
+    if (unkept) return d
     this.downloads = [d, ...this.downloads].slice(0, MAX_DOWNLOADS)
     this.save()
     return d

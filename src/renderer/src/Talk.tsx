@@ -32,7 +32,7 @@ export function Talk({ threadId, threads, statuses, approvals, settings, onThrea
       const wav = await hear(mine.signal, setLevel, now.current.settings.voice.microphone, onSpeech).finally(() => signal.removeEventListener('abort', off))
       if (!wav) continue
       if (!onSpeech) setStage('read')
-      const words = await api.transcribe(wav)
+      const words = await api.transcribe(wav, false, now.current.threads.some((t) => t.id === now.current.threadId && t.temporary))
       if (words.trim()) return words.trim()
     }
     return undefined

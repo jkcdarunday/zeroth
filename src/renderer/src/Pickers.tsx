@@ -1,10 +1,12 @@
-import { Box, ChevronDown, Globe, Lock, LockOpen, RefreshCw } from 'lucide-react'
+import { Box, ChevronDown, Globe, Lock, MessageCircle, LockOpen, RefreshCw } from 'lucide-react'
 import { useContext } from 'react'
+import type { NewThreadOptions } from '../../shared/api'
 import type { ApprovalMode, ModelInfo, ModelRef, NetMode, ReasoningEffort, Settings, Thread } from '../../shared/types'
 import type { ModelsByProvider } from './App'
 import { isRemote } from './api'
 import { inEditor } from './editorBridge'
 import { LookContext } from './look'
+import { limitChoices, limitOf } from './chatKinds'
 import { MenuButton, type MenuEntry } from './Menu'
 import { shortCount } from './StatusLine'
 
@@ -66,18 +68,20 @@ export function EffortPicker({ thread, efforts, onPick }: { thread: Thread; effo
   return <MenuButton arrow className="flat effort code-only" label="Reasoning effort" title="How much the model thinks" items={() => (Object.entries(EFFORTS) as [ReasoningEffort, string][]).filter(([k]) => efforts.includes(k) || k === thread.effort).map(([k, label]) => ({ label, on: k === thread.effort, run: () => onPick(k) }))}><span>{EFFORTS[thread.effort]}</span></MenuButton>
 }
 
-export const WEB_ONLY = 'It searches and reads the web in a browser without your sign-ins. It has no commands, none of your files, and does not reach this computer or its network.'
-export function ModePicker({ thread, onStart, onPick }: { thread: Thread; /** Begins another chat instead, for what holds from the start. */ onStart?(webOnly: boolean): void; onPick(m: ApprovalMode, profile?: string): void }) {
+export function ModePicker({ thread, onStart, onPick }: { thread: Thread; /** Begins another chat instead, for what holds from the start. */ onStart?(o: NewThreadOptions): void; onPick(m: ApprovalMode, profile?: string): void }) {
   const { fullAccess, modesOff, profiles, lockdown, contained, servers } = useContext(LookContext), own = profiles.find((p) => p.id === thread.profile), full = thread.approvalMode === 'full'
   if (lockdown) return <span className="flat permission locked" title="Lockdown is on in the settings: the agent only reads"><Lock />Lockdown</span>
   const agent = servers.find((s) => s.id === thread.model?.providerId && s.kind === 'agent')
   if (agent && !thread.webOnly) return <MenuButton icon={<LockOpen />} arrow className={`flat permission ${full ? 'danger' : ''}`} label="Permissions" title="It works with its own tools and rights. Zeroth's sandbox and rules do not hold for it." items={() => [
     { label: 'Pass its questions on to me', note: 'What it does without asking is up to its own settings', on: !full, run: () => onPick('ask') }, fullAccess && { label: 'Allow whatever it asks for', on: full, run: () => onPick('full') }]}>{full ? 'Allows everything' : 'Its own rights'}</MenuButton>
-  if (thread.webOnly) return onStart
-    ? <MenuButton icon={<Globe />} arrow className="flat permission" label="Permissions" title={WEB_ONLY} items={() => [{ label: 'Web only', note: 'Nothing of this computer', on: true }, { label: 'Ordinary chat', note: 'With commands and files', run: () => onStart(false) }]}>Web only</MenuButton>
-    : <span className="flat permission locked" title={WEB_ONLY}><Globe />Web only</span>
+  if (thread.webOnly) {
+    const { label, title, icon } = limitOf(thread)
+    return onStart
+      ? <MenuButton icon={icon} arrow className="flat permission" label="Permissions" title={title} items={() => [...limitChoices(thread, onStart), !thread.temporary && { label: 'Ordinary chat', note: 'With commands and files', icon: <MessageCircle />, run: () => onStart({}) }]}>{label}</MenuButton>
+      : <span className="flat permission locked" title={title}>{icon}{label}</span>
+  }
   return <MenuButton icon={full ? <LockOpen /> : <Lock />} arrow className={`flat permission ${full ? 'danger' : ''}`} label="Permissions" title="What the agent may do without asking" items={() => [...(Object.entries(MODES) as [ApprovalMode, string][]).filter(([k]) => k === thread.approvalMode || (!modesOff.includes(k) && (k !== 'full' || fullAccess))).map(([k, label]) => ({
     label, note: contained && k === 'full' ? 'No questions in the container; leaving it asks' : MODE_NOTES[k], on: !own && k === thread.approvalMode, bad: k === 'full',
     run: () => { if (k !== 'full' || full || contained || localStorage.getItem('full-access-known') === 'yes' || confirm('With full access the agent runs commands and changes files anywhere on this computer without asking and without a sandbox. Something it reads on the web or in a file could lead it astray. Go on?')) { if (k === 'full' && !contained) localStorage.setItem('full-access-known', 'yes'); onPick(k) } },
-  })), ...(profiles.length ? [{ title: 'Your profiles' }, ...profiles.map((p) => ({ label: p.name, own: true, note: `${MODES[p.mode]}; ${NETS[p.net].toLowerCase()}`, on: p === own, run: () => onPick(p.mode, p.id) }))] : []), ...(onStart ? ['-' as const, { label: 'Web only', note: 'Starts a chat with the web and nothing of this computer', icon: <Globe />, run: () => onStart(true) }] : [])]}>{own ? <span translate="no">{own.name}</span> : <span>{MODES[thread.approvalMode]}</span>}</MenuButton>
+  })), ...(profiles.length ? [{ title: 'Your profiles' }, ...profiles.map((p) => ({ label: p.name, own: true, note: `${MODES[p.mode]}; ${NETS[p.net].toLowerCase()}`, on: p === own, run: () => onPick(p.mode, p.id) }))] : []), ...(onStart ? ['-' as const, { title: 'Starts a limited chat' }, ...limitChoices(thread, onStart)] : [])]}>{own ? <span translate="no">{own.name}</span> : <span>{MODES[thread.approvalMode]}</span>}</MenuButton>
 }

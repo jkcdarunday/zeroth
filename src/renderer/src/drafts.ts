@@ -1,4 +1,5 @@
 import type { ImageData, TextFile } from '../../shared/types'
+import { keptOnly } from './unkept'
 
 /** What was typed but not sent, by thread. Words outlive a restart; attachments only a change of thread. */
 export interface Draft { text: string; images: ImageData[]; texts: TextFile[] }
@@ -12,7 +13,7 @@ let timer: ReturnType<typeof setTimeout> | undefined
 const write = () => {
   clearTimeout(timer)
   timer = undefined
-  try { localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(Object.entries(words).slice(-MAX)))) } catch { /* Full; the draft still lasts until the window closes. */ }
+  try { localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(Object.entries(keptOnly(words)).slice(-MAX)))) } catch { /* Full; the draft still lasts until the window closes. */ }
 }
 window.addEventListener('pagehide', write)
 

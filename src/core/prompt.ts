@@ -100,7 +100,13 @@ export async function buildSystemPrompt(thread: Thread, parts: PromptParts): Pro
     own && `The user's own instructions:\n${clip(own, limit)}`,
     project.text && `Project instructions:\n${project.text}`,
   ].filter(Boolean)
-  const sections = [
+  const talk = `You are Zeroth, an assistant on the user's own computer. In this chat you only talk: you have no tools, no files and no web.
+
+Date: ${new Date(thread.createdAt).toISOString().slice(0, 10)}
+- Answer from what you know and from what the user gives you. Say so when you are not sure, or when something may have changed since you were trained.
+- If a task needs the web, files or commands, say so and suggest another kind of chat.
+- A mermaid code block in your reply is shown as a diagram.`
+  const sections = thread.noTools ? [talk, ...yours] : [
     thread.webOnly ? `You are Zeroth, an agent running on the user's own computer. In this chat you find things out on the web.${parts.role ? `\n\n${parts.role.prompt}` : ''}
 
 Date: ${new Date(thread.createdAt).toISOString().slice(0, 10)}
