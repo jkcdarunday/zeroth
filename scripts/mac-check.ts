@@ -5,6 +5,7 @@ import { createServer } from 'node:http'
 import path from 'node:path'
 import { type Page, chromium } from 'playwright-core'
 import { projectStep } from './project-check'
+import { scrollStep } from './scroll-check'
 import { FakeModel } from '../e2e/fake-model'
 
 const root = process.env.ROOT!, out = path.join(root, 'out'), data = path.join(root, 'data'), work = path.join(root, 'work/app'), bundle = path.join(root, 'app/zeroth.app')
@@ -95,6 +96,7 @@ try {
     await say('behind'); await allowAll('Behind done.')
     need(readFileSync(note, 'utf8') === 'Behind ü\nline two' && /Calculator/.test(front1), `${JSON.stringify(readFileSync(note, 'utf8'))} | ${front1} | ${last()}`)
   })
+  await step('scrolls faster with Shift', async () => { model.script = [`${'Line.\n\n'.repeat(150)}Lines done.`]; await say('lines'); await page.getByText('Lines done.').waitFor(); await page.waitForTimeout(500); return scrollStep(page) })
   await step('makes a project by its name, and deletes it into the trash', () => projectStep(page, (n) => page.screenshot({ path: path.join(out, `${n}.png`) })))
 } finally {
   await page!?.screenshot({ path: path.join(out, 'end.png') }).catch(() => {})
