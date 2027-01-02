@@ -4,6 +4,8 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 
 ## Next
 
+## 0.0.6 (2027-01-02)
+
 ### Highlights
 
 - **Android app:** reaches Zeroth on your computer from anywhere, to follow threads, write to the agent and answer it. Switch on "Reachable from anywhere" in Settings, Connections, and scan the code. It knows several computers and can notify you while it is closed. See docs/ANDROID.md.
