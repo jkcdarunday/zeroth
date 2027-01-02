@@ -6,7 +6,7 @@ It shows Zeroth on your computer, from anywhere: follow threads, write to the ag
 2. On the computer, open **Settings, Connections**. Switch on **Remote control** and **Reachable from anywhere**, and choose **Pair a device**.
 3. In the app, choose **Scan the code**, or copy the link over and choose **Paste the link**.
 
-The phone finds the computer by a key, over [HyperDHT](https://github.com/holepunchto/hyperdht), and talks to it directly. Nothing is stored in between, and the connection is encrypted from end to end. Only paired phones get in, and each can be removed in the same place. What they may do beyond talking to the agent is chosen there too.
+The phone finds the computer by a key, over [HyperDHT](https://github.com/holepunchto/hyperdht), and talks to it directly: both open a way through their routers at the same moment, which is called hole punching. So there is no server to run and no port to open. Nothing is stored in between, and the connection is encrypted from end to end. Only paired phones get in, and each can be removed in the same place. What they may do beyond talking to the agent is chosen there too.
 
 **On a tablet**, or a phone on its side, the list stays beside the thread, and a button or a swipe puts it away. Where there is room, the side panel stands beside them.
 
@@ -15,6 +15,10 @@ The phone finds the computer by a key, over [HyperDHT](https://github.com/holepu
 **Settings** below the list has what holds only for this device: the size of the text, light or dark, whether Enter sends, and notifications.
 
 **Photos:** "Take a photo" in the + menu opens the camera app and attaches what it took. The photo does not go into the gallery, and the app deletes its copy a minute later.
+
+**Files:** the Files panel has a button that saves a file of the project in the downloads of the phone, and pictures and diagrams have one as well.
+
+**Bad reception:** what you send without a network waits up to two minutes and then goes out, once. After that it is back in the message box. Downloads go on where they stopped.
 
 **Notifications:** switch them on in these settings. The app then stays connected while it is closed, since there is no server in between that could wake it. Android shows a silent entry for that, and it takes some battery. Nothing is sent to the phone while you are using Zeroth on the computer.
 

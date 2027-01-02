@@ -31,7 +31,7 @@ node scripts/rename.mjs "New Name" --dry       # what giving the app another nam
 scripts/repos.sh FROM TO                    # repositories for pacman, apt and dnf from the packages of a release; needs the signing key
 scripts/icons.sh                            # every size of the icon, after a change to build/icon.svg, icon-small.svg or icon-tray.svg
 node scripts/version.mjs patch              # the version everywhere, see docs/RELEASING.md; `check` compares the files
-scripts/demo.sh [agent] [phone]             # records the README's GIFs again; with LIVE_LLAMA a real model does the work, as in those there now
+scripts/demo.sh [agent] [phone]             # records the README's GIFs again, and with `app` the pictures of the phone app; with LIVE_LLAMA a real model does the work, as in those there now
 scripts/android-helper.sh                   # the helper inside the Android phone; ANDROID_JAR and D8 name the tools
 scripts/android-app.sh [x86_64]             # the Android app, for phones or the emulator; ANDROID_JAR and BUILD_TOOLS name the tools. ANDROID_APP=1 tries it with e2e/phone-app.test.ts, over the public network
 scripts/wayland.sh sway | setup | kde | remove  # desktop control on Wayland, in hidden sessions

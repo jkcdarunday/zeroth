@@ -6,7 +6,7 @@
 
 ### A desktop agent for the models on your own computer
 
-Zeroth gives a local model a project to work in, a browser, an Android phone and a terminal. You watch what it does, step in when you like, and decide what it may touch.
+Zeroth gives a local model a project to work in, a browser, an Android phone and a terminal. You watch what it does, step in when you like, also from your phone, and decide what it may touch.
 
 Works with **[QVAC](https://github.com/tetherto/qvac)**, **llama.cpp**, **Ollama** and any server with the OpenAI interface.
 
@@ -30,6 +30,10 @@ Download it from **[Releases](https://github.com/jkcdarunday/zeroth/releases/lat
 | **macOS** 12 or newer | `zeroth-…-arm64.dmg` for Apple silicon, `zeroth-….dmg` for Intel | Drag it to Applications. If macOS blocks it: **System Settings → Privacy & Security → Open Anyway** |
 
 These two are not signed yet, hence the warnings.
+
+### Android
+
+Get `zeroth-android-….apk` from **[Releases](https://github.com/jkcdarunday/zeroth/releases/latest)**, for Android 10 or newer. It is [the way to your computer from your phone](#goes-with-you-on-your-phone), so Zeroth has to run there.
 
 ### Linux
 
@@ -95,7 +99,22 @@ A model that is good at calling tools makes the biggest difference. **Try it out
 
 The browser sits beside the chat, with a cursor that shows where the agent is. Take over at any time, sign in yourself, or mark a spot on the page and say what should change. It has tabs, zoom, passwords and developer tools, and a project can have sign-ins of its own.
 
-### Uses an Android phone
+### Goes with you on your phone
+
+<img src="docs/media/app.png" alt="Zeroth on a phone: the list of threads, an agent asking whether it may push a branch, and a message that waits for the network" width="100%">
+
+<sub>The threads in these pictures are made up.</sub>
+
+Start threads, follow them, answer what the agent asks and get a notification when it needs you, with the **[Android app](docs/ANDROID.md)** for phones and tablets. The work and the models stay on your computer.
+
+- **From anywhere, without a server or open ports:** the phone and your computer find each other by their keys over [HyperDHT](https://github.com/holepunchto/hyperdht) and connect directly through your routers, by hole punching. There is no account and no cloud in between, and everything is encrypted from end to end. Where a network allows no direct way, you can run [a relay](docs/ANDROID.md#when-no-connection-comes-about) of your own, which cannot read anything.
+- **Made for bad reception:** what you send without a network waits and goes out once, and the app connects again by itself.
+- **Most of Zeroth is there:** look at files and changes, save files to the phone, attach photos, watch the agent's browser.
+- **You decide what a phone may do:** only paired devices get in, and editing files, terminals, the browser and Git are closed to them until you open them.
+
+In the same network, any browser can do this too.
+
+### Uses an Android phone of its own
 
 <img src="docs/media/phone.gif" alt="An agent opens the settings of an Android phone and turns on dark theme" width="100%">
 
@@ -114,7 +133,7 @@ A phone from Google's emulator, set up from the side panel, for you and the agen
 | **Worktrees** | Several threads work on the same project without getting in each other's way |
 | **Containers** | Give a project its own Docker or Podman container, also from its `devcontainer.json` |
 | **Terminals** | Yours and the agent's, side by side |
-| **Other computers** | Projects and model servers over SSH, and your threads from your phone, with an [Android app](docs/ANDROID.md) that reaches them from anywhere |
+| **Other computers** | Projects and model servers over SSH |
 | **Other agents** | OpenCode, Qwen Code, Goose, Gemini CLI and others that speak the [Agent Client Protocol](https://agentclientprotocol.com) can take a thread |
 | **Editors** | Extensions for VS Code and JetBrains IDEs, and one for Chrome |
 
@@ -159,6 +178,7 @@ git diff | 0th run -p read-only -        # read the task from a pipe
 
 ## Docs
 
+- [The Android app](docs/ANDROID.md)
 - [Extensions for other model servers](docs/EXTENSIONS.md)
 - [Plugins](docs/PLUGINS.md)
 - [Zeroth in CI](docs/CI.md)

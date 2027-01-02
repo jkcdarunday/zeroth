@@ -1,8 +1,11 @@
 #!/bin/sh
-# Records the pictures in motion of the README again: scripts/demo.sh [agent] [phone]. Needs a build, and ffmpeg and gifsicle in the container.
+# Records the pictures in motion of the README again: scripts/demo.sh [agent] [phone]. `app` takes those of the phone app instead. Needs a build, and ffmpeg and gifsicle in the container.
 # With LIVE_LLAMA=http://127.0.0.1:8084 a real model does the work, which is how those in the README were made. LIVE_NAME is what it is called in them.
 # Waiting for the model is then shown 10 times as fast, and what it does at its real speed. MEDIA is where they go.
 cd "$(dirname "$0")/.." || exit 1
+if [ "$1" = app ]; then
+  exec docker compose exec -T -e DEMO_APP=1 -e E2E_PROJECT=webshop -e E2E_DISPLAY=:87 desktop sh -c 'npx vitest run e2e/demo-app.test.ts && python3 scripts/demo-app.py'
+fi
 MEDIA=${MEDIA:-docs/media}; mkdir -p "$MEDIA"; n=6
 for d in ${@:-agent phone}; do
   n=$((n+1))
