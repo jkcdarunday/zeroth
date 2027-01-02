@@ -4,6 +4,9 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 
 ## Next
 
+- A page that does not answer no longer holds up the agent for ever: scrolling, clicks and typing give up after 10 seconds. Stop also ends work that does not react to it.
+- A thread shows that it is working while only its subagents are, also in the background. When a restart has to wait, it names what is still working.
+
 ## 0.0.6 (2027-01-02)
 
 ### Highlights

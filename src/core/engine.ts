@@ -187,6 +187,16 @@ export function fileOf(tool: string, args: string): string | undefined {
   return ['write_file', 'edit_file', 'make_document'].includes(tool === 'use_tool' ? named('name') ?? '' : tool) ? named('path') : undefined
 }
 
+/** After Stop a tool gets a moment to tidy up. One that does not come back is left behind, or the thread would work for ever. */
+function unlessStuck<T>(work: Promise<T>, signal: AbortSignal, moment = 5000): Promise<T> {
+  return new Promise((resolve, reject) => {
+    let timer: NodeJS.Timeout | undefined
+    const stopped = () => { timer = setTimeout(() => reject(signal.reason as Error), moment) }
+    if (signal.aborted) stopped(); else signal.addEventListener('abort', stopped, { once: true })
+    void work.then(resolve, reject).finally(() => { clearTimeout(timer); signal.removeEventListener('abort', stopped) })
+  })
+}
+
 export class Engine {
   private threads = new Map<string, Thread>()
   private runs = new Map<string, Run>()
@@ -306,7 +316,7 @@ export class Engine {
     const start = t.start
     if (!start) return
     if (start.worktree && !t.worktree && !t.loose) {
-      this.status(t, 'tool', 'Making a separate copy')
+      this.emit({ type: 'status', threadId: t.id, status: 'tool', detail: 'Making a separate copy' })
       try {
         this.patch(t, { ...(await this.worktrees.create(t.id, t.project, { base: start.base, withChanges: start.withChanges ?? false })), start: undefined })
       } finally { this.status(t, 'idle') }
@@ -739,6 +749,8 @@ export class Engine {
     return message
   }
   private status(t: Thread, status: RunStatus, detail?: string) {
+    // What a tool still does after its run has ended must not make the thread look busy for good.
+    if (status !== 'idle' && !this.runs.has(t.id)) return
     this.emit({ type: 'status', threadId: t.id, status, detail })
   }
 
@@ -1924,7 +1936,7 @@ export class Engine {
       const span = t.temporary ? undefined : this.deps.telemetry?.start(`tool ${call.name}`, { 'tool.name': call.name, ...(this.deps.telemetry.content && { 'tool.arguments': JSON.stringify(args).slice(0, 4000) }) }, run.span)
       const file = ['write_file', 'edit_file', 'make_document', 'generate_image'].includes(call.name) && typeof args.path === 'string' && !t.temporary ? path.resolve(t.workspace, args.path) : undefined
       if (file) await this.deps.onWrote?.(t.id, file)
-      result = await tool.run(args, ctx).catch((e: Error) => { span?.end({}, e.message); throw e })
+      result = await unlessStuck(tool.run(args, ctx), signal).catch((e: Error) => { span?.end({}, e.message); throw e })
       span?.end({ 'tool.failed': !!result.isError, ...(this.deps.telemetry?.content && { 'tool.result': result.text.slice(0, 4000) }) })
       if (file && !result.isError) await this.deps.onWrote?.(t.id, file)
       const after = await this.hook(t, 'after_tool', { tool: call.name, args, result: result.text, isError: !!result.isError }, signal)
@@ -2123,6 +2135,7 @@ export class Engine {
 
   /** Shows a request to the user and waits for the answer. */
   private request(t: Thread, signal: AbortSignal, about: Omit<ApprovalRequest, 'id' | 'threadId'>): Promise<{ decision: ApprovalDecision | 'late'; note?: string }> {
+    if (signal.aborted) return Promise.reject(signal.reason as Error)
     const id = randomUUID()
     const running = this.runs.has(t.id)
     if (running) this.status(t, 'approval', about.title)

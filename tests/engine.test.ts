@@ -418,6 +418,20 @@ it('stopping the parent stops the subagent', async () => {
   await vi.waitFor(() => expect(engine.listThreads().some((x) => engine.isRunning(x.id))).toBe(false))
 })
 
+it('ends a run whose tool does not listen to Stop, and stays idle when that tool goes on', async () => {
+  let finish!: () => void
+  more = [{ name: 'stuck', description: '', parameters: { type: 'object', properties: {} }, run: async (_a, ctx) => { await new Promise<void>((r) => { finish = r }); await ctx.approve('Late', 'x'); return { text: 'late' } } }]
+  script = [[{ tool: 'stuck', args: {} }]]
+  const { t, done } = await run('go')
+  await vi.waitFor(() => expect(finish).toBeDefined())
+  engine.stop(t.id)
+  await done
+  more = []
+  expect(engine.isRunning(t.id)).toBe(false); expect(toolText(t.messages)[0]).toContain('Interrupted')
+  finish(); await new Promise((r) => setTimeout(r, 50))
+  expect(events.findLast((e) => e.type === 'status')).toMatchObject({ status: 'idle' }); expect(engine.pendingApprovals()).toEqual([])
+}, 10_000)
+
 it('reviews uncommitted changes and records findings', async () => {
   await initRepo(); await put('a.txt', 'two\n')
   script = [[{ tool: 'report_finding', args: { file: 'a.txt', line: 1, severity: 'high', text: 'Should be three' } }], 'Not ready.']

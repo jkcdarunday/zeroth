@@ -20,7 +20,7 @@ interface Deps {
   file: string; version: string; fs: Fs
   found(): void
   /** Threads at work, and programs that run in terminals. */
-  working(): { threads: number; programs: number }
+  working(): { threads: number; names?: string[]; programs: number }
   /** Nobody is in the middle of something in the window. */
   unwatched(): boolean
   restart(): void

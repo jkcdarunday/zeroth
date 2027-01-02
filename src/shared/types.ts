@@ -222,7 +222,7 @@ export interface CatalogueEntry { /** A single skill instead of a plugin. */ ski
 export interface Catalogue { source: string; name: string; plugins: CatalogueEntry[] }
 
 /** Another version was put in the place of the one that runs. */
-export interface InstalledInfo { version?: string; /** Restarts by itself once all is done. */ waiting: boolean; threads: number; programs: number }
+export interface InstalledInfo { version?: string; /** Restarts by itself once all is done. */ waiting: boolean; threads: number; /** What they are called. */ names?: string[]; programs: number }
 export interface UpdateInfo { current: string; /** A newer one. */ version?: string; notes?: string; size?: number; /** There is a package for this computer. */ available: boolean }
 export interface ProjectEnvironment extends ContainerChoice { name: string; setup?: string; vars?: Record<string, string> }
 export interface ContainerChoice {

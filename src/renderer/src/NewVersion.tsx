@@ -21,6 +21,7 @@ export function NewVersion({ onError }: { onError(e: unknown): void }) {
       <b>{`Zeroth ${info.version} is installed`}</b>
       {info.waiting ? <><small>It starts once every thread is done and you are not busy here.</small><div><Button onClick={() => restart('never')}>Cancel</Button><Button onClick={() => restart('now')}>Restart now</Button></div></>
         : asking ? <><small>{[info.threads && `${count(info.threads, 'thread is', 'threads are')} still working.`, info.programs && `${count(info.programs, 'program in a terminal ends', 'programs in terminals end')} with a restart.`].filter(Boolean).join(' ')}</small>
+          {info.threads > 0 && info.names?.slice(0, 3).map((n, i) => <small key={i} translate="no">{n}</small>)}
           <div>{info.threads > 0 && <Button kind="primary" onClick={() => restart('idle')}>When done</Button>}<Button onClick={() => restart('now')}>Restart now</Button><Button kind="plain" onClick={() => setAsking(false)}>Later</Button></div></>
         : <><small>This window still runs the earlier version.</small><div><Button kind="primary" onClick={start}>Restart</Button></div></>}
     </div>

@@ -414,7 +414,13 @@ export class AgentBrowser {
   }
 
   private cdp<T = unknown>(method: string, params: object = {}, sessionId?: string): Promise<T> {
-    return this.driver.cdp(method, params, sessionId)
+    const work = this.driver.cdp<T>(method, params, sessionId)
+    // These take as long as the page's own code does.
+    if (/^(Runtime|WebMCP)\./.test(method)) return work
+    // A page that is busy or being replaced may never confirm a scroll or a click.
+    const limit = method.startsWith('Input.') ? 10 : 30
+    let timer: NodeJS.Timeout | undefined
+    return Promise.race([work, new Promise<never>((_, no) => { timer = setTimeout(() => no(new Error(`The page did not respond within ${limit} s. Look at it again, or reload it.`)), limit * 1000) })]).finally(() => clearTimeout(timer))
   }
 
   /** Calls a method of the in-page helper, installing it first when the document is new. */

@@ -22,6 +22,7 @@ beforeAll(async () => {
     if (req.url === '/inner') return html('<input placeholder="Card holder" id=i><button onclick="fetch(\'/framed\',{method:\'POST\',body:document.getElementById(\'i\').value}).then(()=>{document.body.append(\'thanks\')})">Pay</button><select><option>one<option>two</select>')
     if (req.url === '/long') return html('<h1>Long</h1><div style="height:5000px"></div>')
     if (req.url === '/drawn') return html('<script>const first = innerWidth; document.write("<button>Drawn for " + first + "</button>"); setTimeout(() => document.body.append(first === innerWidth ? "It fits" : "It is " + innerWidth), 300)</script>')
+    if (req.url === '/stuck') return html('<div style="height:5000px">Stuck</div><script>addEventListener("wheel", () => { const until = Date.now() + 25000; while (Date.now() < until); }, { passive: false })</script>')
     if (req.url === '/second') return html('<h1>Second page</h1>')
     html(`<h1>Shop</h1><form action="/upload" method="post" enctype="multipart/form-data"><input type="file" name="f" id="f" aria-label="Photo"><button>Send photo</button></form>
       <a href="/second" target="_blank">Open second</a> <a href="/file.txt">Get report</a>
@@ -132,6 +133,20 @@ it('lets the user take over, hand back, and comment on an element', async () => 
   expect(model.lastUser()).toContain('body > p#total "Total 42"`\n  Make this bigger')
   expect(existsSync(path.join(a.workspace, 'downloads'))).toBe(false)
 })
+
+it('gives up on a page that freezes, and shows that a subagent in the background is at work', async () => {
+  a = await launch(model.settings())
+  const { page } = a, steps: Reply[] = [[{ tool: 'browser_open', args: { url: `http://localhost:${port}/stuck` } }], [{ tool: 'browser_scroll', args: { direction: 'down' } }], 'It froze.']
+  await newThread(page)
+  // Both ask the model at the same time, so each request is answered by what is in it.
+  const reply = (body: any) => (body.messages[1].content === 'Scroll it' ? steps.shift() ?? 'Done.' : 'Noted.') as string
+  model.script = [[{ tool: 'subagent', args: { role: 'worker', task: 'Scroll it', background: true } }], ...Array(6).fill(reply)]
+  await send(page, 'Have it scrolled.')
+  await expect.poll(() => steps.length, { timeout: 20_000 }).toBe(1)
+  await waitIdle(page); await page.locator('.sidebar .thread.running').waitFor(); await page.waitForTimeout(500); await page.screenshot({ path: '.artifacts/tour/behind.png' })
+  await expect.poll(() => results().some((x: string) => x.includes('did not respond within')), { timeout: 30_000 }).toBe(true)
+  await page.locator('.sidebar .thread.running').waitFor({ state: 'detached' })
+}, 60_000)
 
 it('does not click by an old picture after the page was resized or scrolled', async () => {
   a = await launch(model.settings())

@@ -40,7 +40,8 @@ export function Sidebar({ threads: all, second, statuses, approvals, hosts, doin
 
   const parentOf = new Map(all.map((t) => [t.id, t.parentId ?? t.id]))
   const waiting = (id: string) => approvals.some((a) => parentOf.get(a.threadId) === id)
-  const running = (id: string) => (statuses[id]?.status ?? 'idle') !== 'idle'
+  // With its subagents, which have no row of their own.
+  const atWork = new Set(Object.entries(statuses).filter(([, s]) => s.status !== 'idle').map(([id]) => parentOf.get(id) ?? id)), running = (id: string) => atWork.has(id)
   const seen = (id: string) => id === current || id === second
   const stateOf = (t: ThreadMeta) => (waiting(t.id) ? 'waiting' : running(t.id) ? 'running' : t.unread && !seen(t.id) ? 'unread' : '')
   const sorted = threads.toSorted((a, b) => (sidebar.sort === 'name' ? a.title.localeCompare(b.title) : sidebar.sort === 'created' ? b.createdAt - a.createdAt : b.updatedAt - a.updatedAt))

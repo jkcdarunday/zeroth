@@ -283,7 +283,7 @@ async function main() {
   const updates = new Updates({ version: app.getVersion(), folder: path.join(data, 'updates'), url: () => engine.settings.updates.url, found: (info) => { emit({ type: 'update', info }); if (Notification.isSupported()) new Notification({ title: `Zeroth ${info.version} is there`, body: 'It is in the settings, under General.' }).show() } })
   const replaced: Installed = new Installed({
     file: path.join(process.resourcesPath, 'app.asar'), version: app.getVersion(), fs: originalFs.promises,
-    working: () => ({ threads: busy.size, programs: host.terminals.programs() }),
+    working: () => ({ threads: busy.size, names: engine.listThreads().filter((t) => busy.has(t.id)).map((t) => (t.parentId ? `${t.title} (subagent)` : t.title)), programs: host.terminals.programs() }),
     unwatched: () => !window.isFocused() || powerMonitor.getSystemIdleTime() >= 30,
     found: () => {
       emit({ type: 'installed' }); windows?.menu()
