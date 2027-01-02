@@ -1,4 +1,4 @@
-import { Monitor, Archive, Bot, Globe, Box, LibraryBig, NotebookPen, PanelsTopLeft, ShieldCheck, AtSign, Bell, Check, ChevronDown, ChevronRight, CircleHelp, Clock, Ellipsis, Folder, FolderOpen, FolderPlus, GitBranch, GitPullRequest, GripVertical, Keyboard, LayoutGrid, ListFilter, MailCheck, MessageCircle, PawPrint, Pin, PinOff, Search, Server, Settings, SlidersHorizontal, SquarePen } from 'lucide-react'
+import { Monitor, Archive, Bot, Globe, Box, LibraryBig, NotebookPen, PanelsTopLeft, ShieldCheck, AtSign, Bell, Check, ChevronDown, ChevronRight, CircleHelp, Clock, Ellipsis, Folder, FolderOpen, FolderPlus, GitBranch, GitPullRequest, GripVertical, Keyboard, LayoutGrid, ListFilter, MailCheck, MessageCircle, PawPrint, Pin, PinOff, Search, Server, Settings, SlidersHorizontal, SquarePen, MessagesSquare } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { HostInfo } from '../../shared/api'
 import type { ApprovalRequest, RunStatus, SidebarEntry, ThreadMeta } from '../../shared/types'
@@ -178,6 +178,7 @@ function ThreadRow({ thread: t, active, state, renaming, onRenamed, onMenu, doin
       ) : (
         <Button className="open" translate="no" title={label ? `${t.title}: ${label}` : t.title} onClick={() => d.open(t.id)} onDoubleClick={() => d.rename(t.id)} icon={chatIcon(t)}
           end={<>
+            {!!t.waitsFor?.length && <span className="copy" title="Waits for an answer from another thread"><MessagesSquare /></span>}
             {t.worktree && <span className="copy" title="Works in its own copy of the project"><GitBranch /></span>}
             {state ? <span className={`dot ${state}`} /> : <time>{ago(t.updatedAt)}</time>}
           </>}>{t.title}</Button>

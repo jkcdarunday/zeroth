@@ -110,6 +110,9 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 - "No tools" in the permissions of a new chat: the model only talks.
 - Chats that only have the web show their globe in the sidebar again.
 - **Security:** a message that the agent of one thread wrote into another arrived as if you had written it, so "Approve for me" could take it for your permission. Such messages now name their sender and allow nothing.
+- **Threads can ask each other:** name one with `@`, as in "ask @Login fix which port it uses". It works on the question, and its answer wakes the thread that asked. An agent that has the idea itself asks you first. After 10 messages without you, both stop and ask.
+- An agent can also leave a note that wakes nobody, or start a thread and get its result back.
+- "Messages from other threads" in the menu of a thread allows them, asks you about each, or keeps them out. Settings has a switch for all.
 
 ## 0.0.4 (2026-12-31)
 

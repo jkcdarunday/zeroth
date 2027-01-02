@@ -34,7 +34,7 @@ export interface Api {
   projectInfo(project: string): Promise<RepoInfo | undefined>
   /** An empty project makes a chat without one. */
   createThread(project: string, opts?: NewThreadOptions): Promise<Thread>
-  updateThread(id: string, patch: Partial<Pick<Thread, 'memories' | 'title' | 'model' | 'approvalMode' | 'effort' | 'pinned' | 'unread' | 'planning' | 'findings' | 'start' | 'profile' | 'grants' | 'recap' | 'follow' | 'persistent' | 'preset'>>): Promise<void>
+  updateThread(id: string, patch: Partial<Pick<Thread, 'memories' | 'title' | 'model' | 'approvalMode' | 'effort' | 'pinned' | 'unread' | 'planning' | 'findings' | 'start' | 'profile' | 'grants' | 'recap' | 'follow' | 'persistent' | 'preset' | 'inbox'>>): Promise<void>
   /** Goes on with a thread in another project. */
   moveTo(id: string, project: string): Promise<void>
   /** A conversation beside a thread, which knows it so far and does not interrupt it. */

@@ -11,6 +11,7 @@ import { isDeepStrictEqual } from 'node:util'
 import path from 'node:path'
 import type { Answer, Preset, Decision, Judged, ContextUse, CoordinateSpace, AgentQuestion, ApprovalDecision, ApprovalRequest, EngineEvent, Finding, Goal, Grant, Hook, HookEvent, ImageData, McpServer, PackInfo, Message, ModelInfo, ModelRef, ModelSettings, RunStatus, Settings, TextFile, Thread, ThreadMeta, ThreadStart, ToolCall, SiteAction, SiteRule, Sender } from '../shared/types'
 import { type AgentRole, REVIEWER, loadRoles, roleAllows } from './agents'
+import { namedThread, threadKey } from './fromThread'
 import { type HookOutput, runHooks } from './hooks'
 import { type Parcel, type RepoFacts, arrivingMode, carry, packFiles } from './move'
 import { type Pack, type Plugin, loadPack, loadPlugins, packInfo } from './packs'
@@ -58,7 +59,7 @@ import { titleOf } from './title'
 
 type NewMessage = Omit<Message, 'id' | 'createdAt'>
 const answerOf = ({ text, reasoning, thought, createdAt }: Message): Answer => ({ text, reasoning, thought, createdAt })
-export type ThreadPatch = Partial<Pick<Thread, 'title' | 'model' | 'approvalMode' | 'effort' | 'pinned' | 'unread' | 'planning' | 'findings' | 'start' | 'profile' | 'grants' | 'recap' | 'follow' | 'persistent' | 'preset'>>
+export type ThreadPatch = Partial<Pick<Thread, 'title' | 'model' | 'approvalMode' | 'effort' | 'pinned' | 'unread' | 'planning' | 'findings' | 'start' | 'profile' | 'grants' | 'recap' | 'follow' | 'persistent' | 'preset' | 'inbox'>>
 
 /** Keeps the time that a goal is active, whatever changes it. */
 function timed(was: Goal | undefined, goal: Goal): Goal {
@@ -218,6 +219,8 @@ export class Engine {
       // Saved by a version without these fields.
       t.project ??= t.workspace
       t.queued ??= []
+      // No run goes on that could give these answers.
+      t.owes = t.waitsFor = undefined
       // What it had not read when Zeroth ended is kept for the user to send again.
       if (t.coming) { t.queued.unshift(...t.coming); t.coming = undefined }
       t.approvalMode = withoutFull(t.approvalMode, this.settings)
@@ -232,7 +235,7 @@ export class Engine {
   listThreads(): ThreadMeta[] {
     return [...this.threads.values()]
       .sort((a, b) => b.updatedAt - a.updatedAt)
-      .map(({ id, title, project, updatedAt, pinned, archived, unread, parentId, parentCall, loose, worktree, createdAt, side, temporary, webOnly, noTools, lasting, role, phase, branch, pull, follow, messages }) => ({ branch, pull, following: !!follow || undefined, lasting, role, phase, id, title, project, createdAt, updatedAt, pinned, archived, unread, parentId, parentCall, loose, side, temporary, webOnly, noTools, worktree: !!worktree, empty: side ? messages.at(-1)?.synthetic === 'moved' || !messages.length : !messages.length }))
+      .map(({ id, title, project, updatedAt, pinned, archived, unread, parentId, parentCall, loose, worktree, createdAt, side, temporary, webOnly, noTools, inbox, waitsFor, lasting, role, phase, branch, pull, follow, messages }) => ({ branch, pull, following: !!follow || undefined, lasting, role, phase, id, title, project, createdAt, updatedAt, pinned, archived, unread, parentId, parentCall, loose, side, temporary, webOnly, noTools, inbox, waitsFor, worktree: !!worktree, empty: side ? messages.at(-1)?.synthetic === 'moved' || !messages.length : !messages.length }))
   }
 
   search(text: string): { id: string; excerpt?: string }[] {
@@ -310,7 +313,7 @@ export class Engine {
     await this.wake(id)
     closeOpenCalls(messages, 'This was still running when the side chat began.')
     const side: Thread = {
-      ...structuredClone({ ...t, messages: [] }), messages, id: randomUUID(), title: 'Side chat', judgedSites: undefined, worktree: undefined, goal: undefined, queued: [], coming: undefined, start: undefined, findings: undefined, planning: false, planDoc: undefined, plan: [],
+      ...structuredClone({ ...t, messages: [] }), messages, id: randomUUID(), title: 'Side chat', owes: undefined, waitsFor: undefined, chatter: undefined, judgedSites: undefined, worktree: undefined, goal: undefined, queued: [], coming: undefined, start: undefined, findings: undefined, planning: false, planDoc: undefined, plan: [],
       approvalMode: 'read-only', parentId: id, side: true, pinned: false, unread: false, createdAt: Date.now(), updatedAt: Date.now(),
     }
     this.threads.set(side.id, side)
@@ -457,7 +460,7 @@ export class Engine {
     const place = repo || copyFiles ? await this.worktrees.create(newId, t.workspace, { withChanges: true, repo }) : {}
     const copy: Thread = {
       ...structuredClone(t), ...place, id: newId, title: t.side ? 'From a side chat' : `${t.title} (fork)`, side: undefined, start: undefined, messages, createdAt: Date.now(), updatedAt: Date.now(),
-      judgedSites: undefined, goal: undefined, queued: [], coming: undefined, usage: undefined, took: undefined, parentId: undefined, parentCall: undefined, role: undefined, pinned: false, archived: false, unread: false,
+      owes: undefined, waitsFor: undefined, chatter: undefined, judgedSites: undefined, goal: undefined, queued: [], coming: undefined, usage: undefined, took: undefined, parentId: undefined, parentCall: undefined, role: undefined, pinned: false, archived: false, unread: false,
       ...(end < t.compactedUpTo ? { compactedUpTo: 0, summary: undefined } : {}),
     }
     this.threads.set(copy.id, copy)
@@ -846,6 +849,13 @@ export class Engine {
       // A quarter of what the model can take in, at about four letters for a token.
       const room = Math.max(8000, Math.min(100_000, await this.contextWindow(t).catch(() => 100_000)))
       for (const f of opts.files) {
+        const other = own && f.thread ? this.threads.get(f.thread) : undefined
+        if (other && other.project === t.project && !other.parentId && this.allTools(t).some((x) => x.name === 'manage_threads')) {
+          // Naming it is the user's yes to writing there.
+          if (!t.allowedOrigins.includes(threadKey(other.id))) this.patch(t, { allowedOrigins: [...t.allowedOrigins, threadKey(other.id)] })
+          context.push(namedThread(other, f.text))
+          continue
+        }
         const kept = f.text.length > room && !f.source && !t.webOnly ? await this.deps.keepText?.(f.name, f.text, (message.kept ??= randomUUID())) : undefined
         context.push(kept ? `[Attached file ${JSON.stringify(f.name)}. It is too long to stand here whole, with ${f.text.length} letters in ${f.text.split('\n').length} lines. All of it lies in ${kept}: look for words in it with the tool "search", and read parts of it with "read_file" and "offset". It begins like this:]\n${clip(f.text, room >> 2)}\n[End of the beginning]`
           : `[Attached file ${JSON.stringify(f.name)}:]\n${clip(f.text, 100_000)}\n[End of file]`)
@@ -932,6 +942,9 @@ export class Engine {
       const base = t.goal && m.synthetic === 'goal' ? t.goal.condition : m.text
       this.updateThread(t.id, { title: titleOf(base) || 'Image' })
     }
+    // Whatever two threads talk about, the user has the last word on how long.
+    if (t.chatter && (!m.synthetic || m.synthetic === 'wake')) this.patch(t, { chatter: undefined })
+    if (m.from?.wants) this.owe(t, m.from.id)
     const run = this.runs.get(t.id), left = opts.waited ? { queued: t.queued.filter((q) => q.id !== opts.waited) } : undefined
     // Steering: the model sees it before its next step.
     if (run) {
@@ -968,8 +981,36 @@ export class Engine {
     this.stop(id)
   }
 
+  private owe(t: Thread, to: string) {
+    const asker = this.threads.get(to)
+    if (!asker) return
+    this.patch(t, { owes: [...new Set([...(t.owes ?? []), to])] })
+    this.patch(asker, { waitsFor: [...new Set([...(asker.waitsFor ?? []), t.id])] })
+  }
+  /** Takes words from one thread to another. An idle one begins to work on them, unless they are only a note. */
+  async tellThread(from: Thread, to: Thread, text: string, kind: Sender['kind'], o: { wants?: boolean; unattended?: boolean } = {}) {
+    const n = Math.max(from.chatter ?? 0, kind === 'answer' ? to.chatter ?? 0 : 0) + 1, sender: Sender = { id: from.id, title: from.title, kind, ...(o.wants && { wants: true }) }
+    if (kind === 'note' && !this.runs.has(to.id)) { this.append(to, { role: 'user', synthetic: 'thread', from: sender, text }); this.patch(to, { unread: true }) }
+    else await this.send(to.id, text, [], { from: sender, unattended: o.unattended })
+    this.patch(from, { chatter: n }); this.patch(to, { chatter: Math.max(n, to.chatter ?? 0) })
+    this.emit({ type: 'threads', threads: this.listThreads() })
+  }
+  /** Gives the threads that wait for this one what it said. One that the user stopped meanwhile, or put away, is not woken by it. */
+  async answerThreads(t: Thread, text: string, only?: string) {
+    for (const id of (t.owes ?? []).filter((x) => !only || x === only)) {
+      const to = this.threads.get(id), waits = !!to?.waitsFor?.includes(t.id) && !to.archived
+      this.patch(t, { owes: t.owes?.filter((x) => x !== id) })
+      if (!to) continue
+      this.patch(to, { waitsFor: to.waitsFor?.filter((x) => x !== t.id) })
+      // Into a run it goes by the queue, since nothing may come between a tool call and its result.
+      if (waits || this.runs.has(id)) await this.tellThread(t, to, text, 'answer')
+      else this.append(to, { role: 'user', synthetic: 'thread', from: { id: t.id, title: t.title, kind: 'answer' }, text })
+    }
+  }
+
   /** `told` lets hooks know that the user did it. */
   stop(id: string, told = false) {
+    if (told && this.threads.get(id)?.waitsFor?.length) this.patch(this.getThread(id), { waitsFor: undefined })
     if (told && this.runs.has(id)) void this.tell(this.getThread(id), 'interrupt', {})
     this.runs.get(id)?.abort.abort(new DOMException('Stopped by the user', 'AbortError'))
   }
@@ -1275,6 +1316,11 @@ export class Engine {
         run.span?.end({ steps: run.step + 1 }, run.error)
         if (!t.parentId) this.deps.onRan?.(t, Date.now() - since)
         this.deps.onIdle?.(t, failed)
+        if (!again && t.owes?.length) {
+          const said = t.messages.findLast((m) => m.role === 'assistant' && m.text.trim())?.text ?? '(It said nothing.)'
+          void this.answerThreads(t, failed ? `(It stopped with an error: ${run.error})` : run.abort.signal.aborted ? '(It was stopped before it could answer.)' : t.planDoc?.status === 'waiting' ? `(It made a plan that waits for the user.)\n\n${clip(t.planDoc.text, 8000)}` : clip(said, 20_000))
+            .catch((e: Error) => this.emit({ type: 'error', threadId: t.id, message: e.message }))
+        }
         if (again) return void this.startRun(t, (r) => this.loop(t, r), unattended)
         const next = !failed && !run.abort.signal.aborted ? t.queued[0] : undefined
         if (next && this.threads.has(t.id)) {
@@ -1367,6 +1413,12 @@ export class Engine {
         }
       }
       const again = this.settings.stopCircles ? run.circles.text(message.text) : undefined
+      // A goal goes on, but not in circles around an answer that is still to come.
+      if (t.goal?.status === 'active' && t.waitsFor?.length) {
+        this.status(t, 'tool', 'Waiting for another thread')
+        while (t.waitsFor?.length && !run.queue.length) { run.abort.signal.throwIfAborted(); await new Promise((r) => setTimeout(r, 300)) }
+        if (run.queue.length) continue
+      }
       if (t.goal?.status === 'active') {
         if (t.goal.turns >= t.goal.maxTurns) {
           this.patch(t, { goal: { ...t.goal, status: 'exhausted', lastReason: `Stopped after ${t.goal.maxTurns} continuations.` } })
@@ -1378,7 +1430,7 @@ export class Engine {
         this.append(t, { role: 'user', synthetic: 'goal', text: goalContinueText(goal) })
         continue
       }
-      const open = (t.persistent ?? this.settings.persistent) && !t.parentId && !t.planning ? t.plan.filter((s) => s.status !== 'completed') : []
+      const open = (t.persistent ?? this.settings.persistent) && !t.parentId && !t.planning && !t.waitsFor?.length ? t.plan.filter((s) => s.status !== 'completed') : []
       // Two replies in a row without any work mean that it waits for the user, or is done.
       if (again && open.length) this.stopCircling(t, again)
       if (open.length && (run.pushed?.count ?? 0) < this.settings.goalMaxTurns && run.pushed?.at !== run.step - 1) {
@@ -1387,7 +1439,7 @@ export class Engine {
         continue
       }
       // Without a plan it looks once more after every answer that came after work, and is done when it finds nothing to do.
-      if (t.persistent && !open.length && !t.parentId && !t.planning && !t.webOnly && run.step > (run.pushed?.at ?? -1) + 1 && (run.pushed?.count ?? 0) < this.settings.goalMaxTurns) {
+      if (t.persistent && !t.waitsFor?.length && !open.length && !t.parentId && !t.planning && !t.webOnly && run.step > (run.pushed?.at ?? -1) + 1 && (run.pushed?.count ?? 0) < this.settings.goalMaxTurns) {
         if (again) this.stopCircling(t, again)
         run.pushed = { count: (run.pushed?.count ?? 0) + 1, at: run.step }
         this.append(t, { role: 'user', synthetic: 'goal', text: KEEP_GOING })
@@ -1768,7 +1820,7 @@ export class Engine {
       workflow: (o) => this.runWorkflow(t, run, call.id, o, ctx.approve),
       board: (o) => this.useBoard(t, o),
       helpers: (o: HelperRequest) => manageHelpers(this, t, o, signal, () => run.queue.length > 0),
-      threads: (o) => manageThreads(this, t, o, ctx),
+      threads: (o) => manageThreads(this, t, o, ctx, run.unattended),
       tasks: (o) => manageTasks(this, t, o, ctx),
       pastThreads: ({ query, id }) => {
         // Only this project: other projects can hold things that are none of its business.

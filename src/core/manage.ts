@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { ApprovalMode, ScheduledTask, Thread } from '../shared/types'
 import type { Engine } from './engine'
+import { threadKey } from './fromThread'
 import { parseSchedule } from './schedule'
 import type { HelperAction, TaskAction, ThreadAction } from './tools/manage'
 import { type ToolContext, clip } from './tools/types'
@@ -10,7 +11,7 @@ import { titleOf } from './title'
 export const RANK: Record<ApprovalMode, number> = { 'read-only': 0, ask: 1, review: 2, auto: 2, never: 2, full: 3 }
 
 export interface HelperRequest { action: HelperAction; id?: string; message?: string; seconds: number }
-export interface ThreadRequest { action: ThreadAction; id?: string; message?: string; title?: string; to?: string; project?: string; copy?: boolean }
+export interface ThreadRequest { action: ThreadAction; id?: string; message?: string; title?: string; to?: string; project?: string; copy?: boolean; /** The other thread's answer should come back. */ answer?: boolean }
 export interface TaskRequest { action: TaskAction; id?: string; name?: string; when?: string; prompt?: string; here?: boolean; enabled?: boolean }
 /** The commands of the message box can do things that have an approval of their own. */
 const plain = (text: string) => { if (text.trim().startsWith('/')) throw new Error('A message cannot begin with "/".'); return text }
@@ -44,7 +45,19 @@ export async function manageHelpers(engine: Engine, t: Thread, o: HelperRequest,
   return done ? `${line(done)}. Its report follows as a message.` : interrupted() ? 'The user wrote something, so the wait ended early.' : `Still working after ${o.seconds} seconds.`
 }
 
-export async function manageThreads(engine: Engine, t: Thread, o: ThreadRequest, ctx: Asks): Promise<string> {
+/** So many messages may go between threads before the user has to agree to more. */
+const CHATTER = 10
+const WAITS = 'The answer comes to you as a message. If you cannot go on without it, end your turn now and say what you wait for.'
+/** What was sent last from one thread to another. */
+const sent = new Map<string, { text: string; at: number }>()
+
+export async function manageThreads(engine: Engine, t: Thread, o: ThreadRequest, ctx: Asks, unattended?: boolean): Promise<string> {
+  const talkative = (t.chatter ?? 0) >= CHATTER
+  /** Two agents can keep each other busy for ever. */
+  const enough = async (about: string) => {
+    await ctx.approve('Let the threads go on writing to each other?', `They exchanged ${t.chatter} messages since you last wrote. Next:\n\n${about}`, { always: true })
+    t.chatter = 0
+  }
   const allow = async (title: string, detail: string, again = true) => {
     if (again && ctx.remembered('threads')) return
     await ctx.approve(title, detail, again ? { origin: 'threads' } : undefined)
@@ -55,26 +68,42 @@ export async function manageThreads(engine: Engine, t: Thread, o: ThreadRequest,
     // Only an assistant that stays looks after more than one project.
     const where = t.lasting ? engine.settings.recentWorkspaces.filter((p) => !p.startsWith('ssh://')).find((p) => o.project && (p === o.project || p.split(/[\\/]/).at(-1) === o.project)) : t.project
     if (!where) throw new Error(`"project" must be one of:\n${engine.settings.recentWorkspaces.filter((p) => !p.startsWith('ssh://')).join('\n')}`)
-    await allow('Start another thread', `${t.lasting ? `In ${where}\n\n` : ''}${o.title ? `${o.title}\n\n` : ''}${o.message}`)
+    if (o.answer && !engine.settings.threadMessages) throw new Error('Messages between threads are switched off in the settings. Start it without "answer".')
+    if (talkative && !t.lasting) await enough(`Start another thread\n${o.message}`)
+    else await allow('Start another thread', `${t.lasting ? `In ${where}\n\n` : ''}${o.title ? `${o.title}\n\n` : ''}${o.message}`)
     const n = await engine.createThread(where, { worktree: o.copy, withChanges: false })
     engine.updateThread(n.id, { ...(o.title && { title: o.title }), approvalMode: t.lasting ? engine.getThread(n.id).approvalMode : t.planning ? 'read-only' : t.approvalMode, model: t.model, effort: t.effort })
     n.startedBy = t.id
     engine.began?.(t.id, n.id)
-    await engine.send(n.id, plain(o.message), [], { from: { id: t.id, title: t.title, kind: 'task' } })
+    await engine.tellThread(t, n, plain(o.message), 'task', { wants: o.answer && !t.lasting, unattended })
     if (t.lasting) return `Thread ${n.id.slice(0, 8)} has started. You hear of it when it ends.`
+    if (o.answer) return `Thread ${n.id.slice(0, 8)} has started. ${WAITS}`
     return `Thread ${n.id.slice(0, 8)} has started. It works by itself and reports to the user, not to you.`
   }
-  const other = o.id === 'this' || (!o.id && (o.action === 'places' || o.action === 'move')) ? t : engine.listThreads().filter((x) => !x.temporary && (x.project === t.project || t.lasting) && !x.parentId).find((x) => o.id && o.id.length >= 6 && x.id.startsWith(o.id))
+  const other = o.id === 'this' || (!o.id && (o.action === 'places' || o.action === 'move')) ? t : engine.listThreads().filter((x) => !x.temporary && !x.webOnly && (x.project === t.project || t.lasting) && !x.parentId).find((x) => o.id && o.id.length >= 6 && x.id.startsWith(o.id))
   if (!other) throw new Error(`There is no thread "${o.id ?? ''}" in this project. Find it with past_threads.`)
   const full = engine.getThread(other.id), name = `"${full.title}"`
   if (o.action === 'send') {
     if (other.id === t.id) throw new Error('That is this thread.')
     if (!o.message) throw new Error('"message" is missing.')
     plain(o.message)
-    // Words sent to a thread that may do more would be a way around the limits of this one.
-    await allow(`Send a message to ${name}`, o.message, RANK[full.approvalMode] <= RANK[ctx.mode])
-    await engine.send(other.id, o.message, [], { from: { id: t.id, title: t.title, kind: 'ask' } })
-    return 'Sent.'
+    if (!engine.settings.threadMessages) throw new Error('Messages between threads are switched off in the settings.')
+    const way = `${t.id} ${other.id}`, last = sent.get(way)
+    if (last?.text === o.message && Date.now() - last.at < 600_000) throw new Error('You sent exactly this a moment ago. Wait for the answer.')
+    const answers = !!t.owes?.includes(other.id)
+    if (!answers) {
+      if (full.inbox === 'never') throw new Error(`The user keeps ${name} free of messages from other threads.`)
+      // Words sent to a thread that may do more would be a way around the limits of this one.
+      const more = RANK[full.approvalMode] > RANK[ctx.mode]
+      if (talkative) await enough(`To ${name}:\n${o.message}`)
+      else if (more || full.inbox === 'ask') await ctx.approve(`Send a message to ${name}`, `${o.message}\n\n${more ? 'That thread may do more than this one.' : 'You want to be asked about messages to it.'}`, { always: true })
+      else if (!ctx.remembered(threadKey(other.id)) && !full.allowedOrigins.includes(threadKey(t.id))) await ctx.approve(`Send a message to ${name}`, o.message, { origin: threadKey(other.id) })
+    }
+    sent.set(way, { text: o.message, at: Date.now() })
+    if (answers) { await engine.answerThreads(t, o.message, other.id); return `Your answer went to ${name}.` }
+    const wants = o.answer !== false
+    await engine.tellThread(t, full, o.message, wants ? 'ask' : 'note', { wants, unattended })
+    return wants ? `Sent to ${name}. ${WAITS}` : `Left as a note for ${name}, which reads it when it next works.`
   }
   if (o.action === 'places' || o.action === 'move') {
     if (!engine.away) throw new Error('No other computers can be reached from here.')

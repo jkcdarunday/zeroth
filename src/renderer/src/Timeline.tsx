@@ -292,7 +292,7 @@ function Approval({ a, keys, fromChild, onError }: { a: ApprovalRequest; keys: b
       ) : (
         <div className="row">
           {a.origin
-            ? <><Button kind="primary" onClick={() => answer('always')}>Allow {/^(app|android|site tool|developer tools|send) /.test(a.origin) ? 'this' : 'this site'} in this thread</Button><Button {...once}>Allow once</Button>{a.site && <Button title={`For ${a.site}, in all threads`} onClick={() => answer('site')}>Always allow</Button>}</>
+            ? <><Button kind="primary" onClick={() => answer('always')}>{a.origin.startsWith('thread ') ? 'Allow between these two' : <>Allow {/^(app|android|site tool|developer tools|send) /.test(a.origin) ? 'this' : 'this site'} in this thread</>}</Button><Button {...once}>Allow once</Button>{a.site && <Button title={`For ${a.site}, in all threads`} onClick={() => answer('site')}>Always allow</Button>}</>
             : <Button kind="primary" {...once}>Allow once</Button>}
           {a.right && <Button title={`For ${a.right.host}, in all threads. Settings, Browser lists it.`} onClick={() => answer('site')}>Always allow {{ browse: 'this site', download: 'downloads', upload: 'uploads', tools: 'its tools' }[a.right.what]} here</Button>}
           {a.rule && <Button title="Commands starting like this will run in this project without a sandbox and without asking" onClick={() => answer('always')}>Always allow <code>{a.rule.join(' ').slice(0, 60)}</code></Button>}
@@ -413,7 +413,7 @@ export function summarize(c: ToolCall): string {
     case 'subagents': return `Subagents: ${a.action}`
     case 'board': return a.text ? `Note on the board${a.to ? ` for ${a.to}` : ''}` : 'Read the board'
     case 'run_workflow': return `Workflow ${a.name ?? ''}`.trim()
-    case 'manage_threads': return `Threads: ${a.action}${a.title ? ` "${a.title}"` : ''}`
+    case 'manage_threads': return a.action === 'send' ? `${a.answer === false ? 'Left a note for' : 'Wrote to'} another thread: ${String(a.message ?? '').replace(/\s+/g, ' ').slice(0, 90)}` : `Threads: ${a.action}${a.title ? ` "${a.title}"` : ''}`
     case 'scheduled_tasks': return `Scheduled tasks: ${a.action}${a.name ? ` "${a.name}"` : ''}`
     case 'subagent': return `Subagent (${a.role}): ${a.name ?? a.task}`
     case 'terminal_start': return `Started ${a.command}`

@@ -13,7 +13,7 @@ import { farParts, farProject } from '../shared/far'
 
 /** What another machine gets of the settings. Keys, personal hooks and MCP servers stay here. */
 const SHARED = ['defaultModel', 'defaultApprovalMode', 'defaultEffort', 'coordinateSpace', 'contextLimit', 'presets', 'requestTimeoutSec', 'goalMaxTurns', 'goalJudge', 'instructions',
-  'recap', 'modelSettings', 'tools', 'subagentModel', 'planModel', 'maxCopies', 'privateFiles', 'commandHosts', 'commandNet', 'commandPorts', 'fileRules', 'profiles', 'modesOff', 'fullAccess', 'reviewer', 'lockdown', 'trustNew', 'compactAt', 'compactPrompt', 'instructionNames', 'instructionLimit', 'stopCircles', 'retries', 'copies', 'persistent', 'verbosity', 'style', 'confetti', 'commandEnv', 'siteRules', 'browser', 'questionMinutes', 'skillsOff'] as const satisfies (keyof Settings)[]
+  'recap', 'threadMessages', 'modelSettings', 'tools', 'subagentModel', 'planModel', 'maxCopies', 'privateFiles', 'commandHosts', 'commandNet', 'commandPorts', 'fileRules', 'profiles', 'modesOff', 'fullAccess', 'reviewer', 'lockdown', 'trustNew', 'compactAt', 'compactPrompt', 'instructionNames', 'instructionLimit', 'stopCircles', 'retries', 'copies', 'persistent', 'verbosity', 'style', 'confetti', 'commandEnv', 'siteRules', 'browser', 'questionMinutes', 'skillsOff'] as const satisfies (keyof Settings)[]
 export type RemoteSettings = Pick<Settings, (typeof SHARED)[number] | 'providers' | 'rules' | 'projects' | 'trusted' | 'tasks'>
 
 export const remoteProject = farProject

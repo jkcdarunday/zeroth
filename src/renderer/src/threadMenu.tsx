@@ -1,4 +1,4 @@
-import { Archive, ArchiveRestore, AppWindow, Columns2, Copy, FileText, Folder, FolderInput, FolderOpen, FolderPlus, FolderX, GitBranch, GitFork, GitPullRequest, Link, Mail, MailOpen, MessageCircle, Monitor, Pencil, Pin, PinOff, Plus, Rows3, SquareArrowOutUpRight, Settings2, Share, Trash2 } from 'lucide-react'
+import { Archive, ArchiveRestore, AppWindow, Columns2, Copy, FileText, Folder, FolderInput, FolderOpen, FolderPlus, FolderX, GitBranch, GitFork, GitPullRequest, Link, Mail, MailOpen, MessageCircle, Monitor, Pencil, Pin, PinOff, Plus, Rows3, SquareArrowOutUpRight, Settings2, Share, Trash2, MessagesSquare } from 'lucide-react'
 import type { NewThreadOptions } from '../../shared/api'
 import type { Settings, Thread, ThreadMeta } from '../../shared/types'
 import { api, isRemote } from './api'
@@ -54,6 +54,7 @@ export function threadMenu(t: ThreadMeta, d: Doings): MenuEntry[] {
       { label: 'Show it', run: () => d.pull(t.project, t.pull!) },
       { label: 'Follow it', note: 'Failed checks and new comments go to the agent', on: !!t.following, run: () => go(api.updateThread(t.id, { follow: t.following ? undefined : { told: [], rounds: 0 } })) },
     ] },
+    !t.loose && !t.webOnly && !t.parentId && d.settings.threadMessages && { label: 'Messages from other threads', icon: <MessagesSquare />, items: ([[undefined, 'Allow', 'Agents ask before they first write'], ['ask', 'Ask me', 'About each message'], ['never', 'Never', 'Answers to what it asked still come']] as const).map(([inbox, label, note]) => ({ label, note, on: t.inbox === inbox, run: () => go(api.updateThread(t.id, { inbox })) })) },
     { label: 'Fork', icon: <GitFork />, items: [
       { label: t.worktree ? 'Into another copy' : 'Into the same folder', icon: <Folder />, run: () => fork(false) },
       !t.worktree && !t.loose && { label: 'Into a separate copy', icon: <GitBranch />, run: () => fork(true) },

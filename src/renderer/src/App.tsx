@@ -29,7 +29,7 @@ import { EMPTY, type PaneKind, type Panel, inPane, itemAt, itemOf, lasting, pane
 import { Pulls } from './Pulls'
 import { localCommand } from './commands'
 import { FindInThread } from './FindInThread'
-import { FollowUps, Recap, Suggestions } from './Suggestions'
+import { FollowUps, Recap, Suggestions, Waiting } from './Suggestions'
 import { contextOf } from '../../shared/context'
 import { PRIVATE, PrivateNote, limitOf, newChats } from './chatKinds'
 import { LOOK_AGAIN, MANAGE, manageModels } from './Pickers'
@@ -819,6 +819,7 @@ export function App() {
             <div className="aside"><div><strong>{aside.question}</strong><Button aria-label="Dismiss" onClick={() => setAside(undefined)}>×</Button></div>{aside.answer ? <Markdown text={aside.answer} /> : <span>Thinking about it…</span>}</div>
           )}
           <Approvals approvals={approvals.filter((a) => family.has(a.threadId))} current={thread.id} onError={fail} />
+          {run.status === 'idle' && <Waiting thread={thread} threads={state.threads} onOpen={(id) => void openThread(id).catch(fail)} />}
           {run.status === 'idle' && <Recap thread={thread} />}
           {state.settings.suggestions.followUp && run.status === 'idle' && thread.messages.at(-1)?.role === 'assistant' && <FollowUps key={`next-${thread.messages.at(-1)!.id}`} id={thread.id} onText={(x) => composer.current?.insert(x)} />}
           {beginning && !thread.temporary && !thread.webOnly && <StartStrip thread={thread} doings={doings} hosts={state.hosts} onOther={other} onMove={(p) => void start(p)} />}

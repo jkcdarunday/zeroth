@@ -312,8 +312,8 @@ export interface ImportItem { id: string; source: ImportSource; kind: 'instructi
 export interface Suggestion { label: string; text: string; /** Opens this thread instead. */ threadId?: string }
 
 /** `task` began this thread; the sender of an `ask` gets what is said at the end of the turn; a `note` wakes nobody. */
-export interface Sender { id: string; title: string; kind: 'task' | 'ask' | 'note' | 'answer' }
-export interface TextFile { name: string; text: string; /** The name is a file of the project, perhaps with lines. */ source?: boolean }
+export interface Sender { id: string; title: string; kind: 'task' | 'ask' | 'note' | 'answer'; /** It gets what is said at the end of the turn. */ wants?: boolean }
+export interface TextFile { name: string; text: string; /** It stands for this thread, to which the agent may then write. */ thread?: string; /** The name is a file of the project, perhaps with lines. */ source?: boolean }
 export interface QueuedMessage { id: string; text: string; images?: ImageData[]; files?: TextFile[]; /** Not the user's words. */ wake?: boolean }
 
 export interface Thread {
@@ -364,6 +364,13 @@ export interface Thread {
   side?: boolean
   /** How to begin once the first message is sent. */
   start?: ThreadStart
+  /** Whether agents of other threads may write here. Without it they may, since sending is asked about already. */
+  inbox?: 'ask' | 'never'
+  /** Threads that wait for what is said at the end of this turn, and those this one waits for. */
+  owes?: string[]
+  waitsFor?: string[]
+  /** Messages between threads that led here since the user last wrote. */
+  chatter?: number
   /** The thread whose agent began this one. What the user said there counts when actions are judged here. */
   startedBy?: string
   /** A private chat: never written to disk, and gone when Zeroth ends. Always `webOnly` as well. */
@@ -418,7 +425,7 @@ export interface ContextUse { total: number; counted: boolean; parts: { kind: Co
 export interface BoardPost { n: number; from: string; to?: string; text: string; at: number }
 /** A separate copy to work in, and what it starts from. */
 export interface ThreadStart { worktree?: boolean; base?: string; withChanges?: boolean }
-export type ThreadMeta = Pick<Thread, 'pull' | 'branch' | 'id' | 'title' | 'project' | 'createdAt' | 'updatedAt' | 'side' | 'temporary' | 'webOnly' | 'noTools' | 'lasting' | 'pinned' | 'archived' | 'unread' | 'parentId' | 'parentCall' | 'loose' | 'role' | 'phase'> & { worktree: boolean; following?: boolean; /** Nothing was said yet. */ empty?: boolean }
+export type ThreadMeta = Pick<Thread, 'pull' | 'branch' | 'id' | 'title' | 'project' | 'createdAt' | 'updatedAt' | 'side' | 'temporary' | 'webOnly' | 'noTools' | 'inbox' | 'waitsFor' | 'lasting' | 'pinned' | 'archived' | 'unread' | 'parentId' | 'parentCall' | 'loose' | 'role' | 'phase'> & { worktree: boolean; following?: boolean; /** Nothing was said yet. */ empty?: boolean }
 
 /** What would be gone with the folder of a project. */
 export interface FolderLoss {
@@ -555,6 +562,8 @@ export interface Settings {
   efforts: ReasoningEffort[]
   /** Goes on by itself while the plan has open steps. */
   persistent: boolean
+  /** Agents can write to other threads of their project. */
+  threadMessages: boolean
   /** Tells a model that repeats itself, and ends the run when that does not help. */
   stopCircles: boolean
   /** How often a request is sent again when the model server does not answer. */

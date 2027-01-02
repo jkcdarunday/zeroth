@@ -58,7 +58,7 @@ export const DEFAULTS: Settings = {
   archiveAfter: 0,
   compressHistory: true,
   efforts: ['default', 'low', 'medium', 'high', 'xhigh'],
-  persistent: false, stopCircles: true, retries: 4, questionMinutes: 0, openMade: true,
+  persistent: false, threadMessages: true, stopCircles: true, retries: 4, questionMinutes: 0, openMade: true,
   fullAccess: true, profiles: [], fileRules: [], commandNet: 'ask', commandPorts: [], windowsSandbox: false, photos: [], commandEnv: { pass: 'safe', keep: [], drop: [], set: {} }, modesOff: [], reviewer: { policy: '', risk: 'medium', limit: 3 }, lockdown: false, trustNew: false,
   updates: { url: RELEASES }, telemetry: { url: '', content: false }, certificates: '', proxy: '',
   pluginsOn: true,

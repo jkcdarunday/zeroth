@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { History, X } from 'lucide-react'
-import type { Suggestion, Thread } from '../../shared/types'
+import { History, X, MessagesSquare } from 'lucide-react'
+import type { Suggestion, Thread, ThreadMeta } from '../../shared/types'
 import { api } from './api'
 import { Button } from './Button'
 
@@ -9,6 +9,12 @@ export function Recap({ thread: t }: { thread: Thread }) {
   const r = t.recap
   if (!r || r.after !== t.messages.at(-1)?.id) return null
   return <div className="recap" role="note" aria-label="Recap"><History /><p><strong>Recap</strong> <span translate="no">{r.text}</span></p><button className="icon" aria-label="Close the recap" title="Close. Settings, General has a switch for recaps." onClick={() => void api.updateThread(t.id, { recap: { ...r, after: '' } }).catch(() => {})}><X /></button></div>
+}
+
+/** Which threads have not answered yet. */
+export function Waiting({ thread: t, threads, onOpen }: { thread: Thread; threads: ThreadMeta[]; onOpen(id: string): void }) {
+  const of = threads.filter((x) => t.waitsFor?.includes(x.id))
+  return of.length ? <div className="recap waiting" role="status"><MessagesSquare /><p>Waiting for an answer from {of.map((x, i) => <span key={x.id}>{i > 0 && ', '}<button className="link" translate="no" onClick={() => onOpen(x.id)}>{x.title}</button></span>)}. You can keep writing.</p></div> : null
 }
 
 /** What could be done here, for a thread that has not begun. */
