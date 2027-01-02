@@ -152,3 +152,12 @@ it('has settings of its own for the device', async () => {
   await p.evaluate(() => localStorage.removeItem('here')); await p.setViewportSize({ width: 1280, height: 800 })
   try { await open(); expect(await size()).toBe('15px'); await p.waitForTimeout(200); await p.screenshot({ path: '.artifacts/tour/here-tablet.png' }); await p.getByRole('button', { name: 'Close' }).tap(); await p.locator('.thread .open').first().tap(); await p.waitForTimeout(600); await p.screenshot({ path: '.artifacts/tour/here-thread.png' }) } finally { await p.setViewportSize({ width: 390, height: 800 }) }
 })
+
+it('attaches a photo from the camera, and keeps it a JPEG', async () => {
+  await p.reload(); await p.locator('.thread .open').first().tap(); await p.getByRole('button', { name: 'Add', exact: true }).tap()
+  const asked = p.waitForEvent('filechooser'); await p.getByText('Take a photo').tap(); const camera = await asked
+  expect(await camera.element().getAttribute('capture')).toBe('environment')
+  const photo = await p.evaluate(() => { const c = document.createElement('canvas'); c.width = 40; c.height = 30; return c.toDataURL('image/jpeg').split(',')[1]! })
+  await camera.setFiles({ name: 'photo.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(photo, 'base64') })
+  expect(await p.getByRole('img', { name: 'Attachment' }).getAttribute('src')).toMatch(/^data:image\/jpeg;/)
+})

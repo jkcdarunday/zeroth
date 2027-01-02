@@ -4,6 +4,7 @@ import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
@@ -17,6 +18,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.provider.MediaStore;
 import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
@@ -41,7 +43,7 @@ import org.json.JSONObject;
 
 /** Shows the interface of Zeroth on one of the user's computers. */
 public class Main extends Activity implements Link.Heard {
-  private static final int PICK = 1, SCAN = 2, NOTIFY = 3;
+  private static final int PICK = 1, SCAN = 2, NOTIFY = 3, PHOTO = 4;
   private final Handler ui = new Handler(Looper.getMainLooper());
   private Link link;
   /** What the web view shows, or tries to. */
@@ -101,6 +103,7 @@ public class Main extends Activity implements Link.Heard {
       @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> done, FileChooserParams p) {
         if (picking != null) picking.onReceiveValue(null);
         picking = done;
+        if (p.isCaptureEnabled()) { photo(); return true; }
         try { startActivityForResult(p.createIntent(), PICK); } catch (ActivityNotFoundException e) { picking = null; return false; }
         return true;
       }
@@ -208,11 +211,29 @@ public class Main extends Activity implements Link.Heard {
     if (!getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName())) try { startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName()))); } catch (ActivityNotFoundException e) { /* Then it works as well as it can. */ }
   }
   @Override public void onRequestPermissionsResult(int what, String[] names, int[] results) {
+    if (what == PHOTO) {
+      if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) { photo(); return; }
+      picked(null);
+      new AlertDialog.Builder(this).setMessage("Android does not let Zeroth use the camera. That can be changed in the settings of the app.").setPositiveButton("Settings", (d, n) -> startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())))).setNegativeButton("Close", null).show();
+      return;
+    }
     if (what != NOTIFY) return;
     if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) { notifying(); return; }
     link.notifies(false);
     new AlertDialog.Builder(this).setMessage("Android does not let Zeroth show notifications. That can be changed in the settings of the app.").setPositiveButton("Settings", (d, n) -> startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()))).setNegativeButton("Close", null).setOnDismissListener((d) -> web.reload()).show();
   }
+
+  /** Has the camera app take a picture for a message. */
+  private void photo() {
+    // Android wants this from apps that use the camera themselves, as the scanner does.
+    if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) { requestPermissions(new String[] {Manifest.permission.CAMERA}, PHOTO); return; }
+    Photo.file(this).delete();
+    Intent i = new Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, Photo.PLACE).addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+    i.setClipData(ClipData.newRawUri(null, Photo.PLACE));
+    try { startActivityForResult(i, PHOTO); } catch (ActivityNotFoundException e) { picked(null); new AlertDialog.Builder(this).setMessage("There is no camera app on this device.").setPositiveButton("OK", null).show(); }
+  }
+  /** Answers the page, which waits for files. */
+  private void picked(Uri[] files) { if (picking != null) picking.onReceiveValue(files); picking = null; }
 
   private void computers() {
     int n = link.computers.size();
@@ -293,9 +314,12 @@ public class Main extends Activity implements Link.Heard {
   @Override protected void onActivityResult(int what, int result, Intent data) {
     if (what == SCAN && result == RESULT_OK) pair(data.getStringExtra("link"));
     if (what == SCAN && result == RESULT_FIRST_USER) new AlertDialog.Builder(this).setMessage("The camera cannot be used right now. Copy the link from Zeroth on your computer and paste it instead.").setPositiveButton("Paste the link", (d, i) -> paste()).setNegativeButton("Close", null).show();
-    if (what != PICK || picking == null) return;
-    picking.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data));
-    picking = null;
+    if (what == PHOTO) {
+      picked(result == RESULT_OK && Photo.file(this).length() > 0 ? new Uri[] {Photo.PLACE} : null);
+      // The page has read it by then.
+      ui.postDelayed(() -> Photo.file(this).delete(), 60_000);
+    }
+    if (what == PICK) picked(WebChromeClient.FileChooserParams.parseResult(result, data));
   }
   @Override public void onBackPressed() {
     if (web.getVisibility() != View.VISIBLE) { super.onBackPressed(); return; }

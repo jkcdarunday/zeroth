@@ -252,7 +252,7 @@ it('attaches PDFs as text or pictures, and lets the agent read them', async () =
   await newThread(page)
   const manual = makePdf(['The kestrel hovers.\nIt faces the wind, and holds its head still.', 'Second page about owls, which fly at night.'])
   writeFileSync(path.join(a.workspace, 'manual.pdf'), manual); writeFileSync(path.join(a.workspace, 'scan.pdf'), makePdf(['']))
-  const attach = (name: string, buffer: Buffer) => page.locator('.composer input[type=file]').setInputFiles({ name, mimeType: 'application/pdf', buffer })
+  const attach = (name: string, buffer: Buffer) => page.locator('.composer input[type=file][multiple]').setInputFiles({ name, mimeType: 'application/pdf', buffer })
   await attach('manual.pdf', manual)
   await button('manual.pdf').waitFor()
   await attach('scan.pdf', makePdf(['', '']))

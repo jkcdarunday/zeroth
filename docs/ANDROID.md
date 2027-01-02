@@ -14,6 +14,8 @@ The phone finds the computer by a key, over [HyperDHT](https://github.com/holepu
 
 **Settings** below the list has what holds only for this device: the size of the text, light or dark, whether Enter sends, and notifications.
 
+**Photos:** "Take a photo" in the + menu opens the camera app and attaches what it took. The photo does not go into the gallery, and the app deletes its copy a minute later.
+
 **Notifications:** switch them on in these settings. The app then stays connected while it is closed, since there is no server in between that could wake it. Android shows a silent entry for that, and it takes some battery. Nothing is sent to the phone while you are using Zeroth on the computer.
 
 ## When no connection comes about

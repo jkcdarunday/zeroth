@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.github.jkcdarunday.zeroth" android:versionCode="4" android:versionName="0.0.4">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.github.jkcdarunday.zeroth" android:versionCode="5" android:versionName="0.0.5">
   <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="34" />
   <uses-permission android:name="android.permission.INTERNET" />
   <uses-permission android:name="android.permission.CAMERA" />
@@ -17,6 +17,7 @@
       <intent-filter><action android:name="android.intent.action.VIEW" /><category android:name="android.intent.category.DEFAULT" /><category android:name="android.intent.category.BROWSABLE" /><data android:scheme="zeroth" android:host="pair" /></intent-filter>
     </activity>
     <activity android:name="zeroth.Scan" android:exported="false" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density" />
+    <provider android:name="zeroth.Photo" android:authorities="io.github.jkcdarunday.zeroth.photo" android:exported="false" android:grantUriPermissions="true" />
     <service android:name="zeroth.Watch" android:exported="false" android:foregroundServiceType="remoteMessaging" />
     <receiver android:name="zeroth.Boot" android:exported="false"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /></intent-filter></receiver>
   </application>

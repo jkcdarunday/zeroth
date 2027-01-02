@@ -1,6 +1,6 @@
 import { contextOf } from '../../shared/context'
 import { ContextView } from './ContextView'
-import { ArrowUp, ArrowDown, AtSign, Bot, Code, Film, CornerDownRight, FileText, FolderOpen, Gauge, Lightbulb, LoaderCircle, Mic, Paperclip, PenLine, Pencil, Plus, Repeat, SlidersHorizontal, Slash, Square, Target, Terminal, X } from 'lucide-react'
+import { Camera, ArrowUp, ArrowDown, AtSign, Bot, Code, Film, CornerDownRight, FileText, FolderOpen, Gauge, Lightbulb, LoaderCircle, Mic, Paperclip, PenLine, Pencil, Plus, Repeat, SlidersHorizontal, Slash, Square, Target, Terminal, X } from 'lucide-react'
 import { draftOf, keepDraft } from './drafts'
 import { contextFile } from './editorContext'
 import { Fragment, type RefObject, useContext, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
@@ -66,7 +66,7 @@ export function Composer({ thread, editor, run, models, voice, talk, comments, h
   const [texts, setTexts] = useState<TextFile[]>(() => draftOf(thread.id).texts)
   useEffect(() => keepDraft(thread.id, { text, images, texts }), [thread.id, text, images, texts])
   const input = useRef<HTMLTextAreaElement>(null)
-  const picker = useRef<HTMLInputElement>(null)
+  const picker = useRef<HTMLInputElement>(null), camera = useRef<HTMLInputElement>(null)
   /** Where the cursor belongs after the text was changed from here; React would put it at the end. */
   const caret = useRef<number>(undefined)
   useLayoutEffect(() => { if (caret.current !== undefined) input.current?.setSelectionRange(caret.current, caret.current); caret.current = undefined }, [text])
@@ -200,7 +200,9 @@ export function Composer({ thread, editor, run, models, voice, talk, comments, h
       canvas.width = bitmap.width * scale
       canvas.height = bitmap.height * scale
       canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
-      setImages((x) => [...x, { mime: 'image/png', base64: canvas.toDataURL('image/png').split(',')[1]! }])
+      // Photos stay photos: as PNG they would be many times larger, on their way from a phone too.
+      const mime = f.type === 'image/jpeg' ? f.type : 'image/png', base64 = canvas.toDataURL(mime, .9).split(',')[1]!
+      setImages((x) => [...x, { mime, base64 }])
     }
   }
 
@@ -353,6 +355,7 @@ export function Composer({ thread, editor, run, models, voice, talk, comments, h
         <div className="controls">
           <MenuButton icon={<Plus />} className="icon" label="Add" title="Add files and more" above items={() => [
             { label: 'Attach files', note: 'Pictures, documents, anything', icon: <Paperclip />, run: () => picker.current!.click() },
+            byTouch() && { label: 'Take a photo', icon: <Camera />, run: () => camera.current!.click() },
             !isRemote && !inEditor && !thread.webOnly && { label: 'Mention a folder', note: 'The agent looks into it itself', icon: <FolderOpen />, run: () => void api.pickFolder().then((at) => at && mentionFolder(at), onError) },
             { label: 'Draw a sketch', icon: <PenLine />, run: () => setSketching(true) },
             !thread.noTools && { label: 'Mention', note: 'Tools, files, threads, skills, pages, terminals', icon: <AtSign />, run: () => type('@') }, { label: 'Commands', icon: <Slash />, off: !!text.trim(), run: () => type('/') }, !isRemote && !thread.webOnly && { label: 'Run a command yourself', icon: <Terminal />, off: !!text.trim(), run: () => type('!') }, '-',
@@ -362,6 +365,7 @@ export function Composer({ thread, editor, run, models, voice, talk, comments, h
             !thread.webOnly && { label: 'Preset', note: thread.preset ? `Now: ${thread.preset}` : 'Instructions and sampling under one name', icon: <SlidersHorizontal />, items: [{ label: 'None', on: !thread.preset, run: () => void update({ preset: undefined }) }, ...limits.presets.map((p) => ({ label: p.name, own: true, on: p.name === thread.preset, run: () => void update({ preset: p.name }) })), ...(around ? ['-' as const, { label: 'Change them', run: () => around.onSetUp('configuration') }] : [])] },
             !!onKeep && !thread.noTools && { label: 'Keep going', note: 'This thread goes on by itself until nothing is left to do', icon: <Repeat />, on: !!keep, run: () => onKeep(!keep) },
           ]} />
+          <input ref={camera} type="file" accept="image/*" capture="environment" hidden aria-label="Photo" onChange={(e) => { const chosen = [...e.target.files!]; e.target.value = ''; addFiles(chosen).catch(onError) }} />
           <input ref={picker} type="file" multiple hidden onChange={(e) => { const chosen = [...e.target.files!]; e.target.value = ''; addFiles(chosen).catch(onError) }} />
           <ModePicker thread={thread} onStart={thread.messages.length || thread.parentId ? undefined : onStart} onPick={(approvalMode, profile) => void update({ approvalMode, profile })} />
           {thread.planning && <Button title="The agent only plans until you approve. Click to turn this off." className="planning" onClick={() => update({ planning: false })}>Plan first ×</Button>}
