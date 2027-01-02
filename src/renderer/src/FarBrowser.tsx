@@ -30,7 +30,8 @@ export function FarBrowser({ thread, state, search, may, onError }: { thread: Th
       drawing = true
       while (next && !over) {
         const f = next, as = way.current.as; next = undefined
-        const picture = await createImageBitmap(f.data).catch(() => undefined), c = canvas.current
+        const picture = f.data.size ? await createImageBitmap(f.data).catch(() => undefined) : undefined, c = canvas.current
+        if (!f.data.size && !over && as === way.current.as) { way.current.done = f.done; place() }
         if (picture && c && !over && as === way.current.as) {
           if (c.width !== picture.width || c.height !== picture.height) { c.width = picture.width; c.height = picture.height }
           c.getContext('2d')!.drawImage(picture, 0, 0); picture.close(); c.dataset.n = String(f.n)
@@ -40,7 +41,7 @@ export function FarBrowser({ thread, state, search, may, onError }: { thread: Th
       }
       drawing = false
     }
-    const stop = watchPage(id, () => { seen = told = 0; next = undefined; way.current = { at: { x: .5, y: .5 }, as: crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join(''), n: 0, to: { x: 0, y: 0 }, done: { x: 0, y: 0 }, open: 0 }; return way.current.as }, innerWidth * devicePixelRatio, (f) => { next = f; void draw() })
+    const stop = watchPage(id, () => { seen = told = 0; next = undefined; way.current = { at: { x: .5, y: .5 }, as: crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join(''), n: 0, to: { x: 0, y: 0 }, done: { x: 0, y: 0 }, open: 0 }; return way.current.as }, innerWidth * devicePixelRatio, (f) => { next = f.data.size || !next ? f : { ...f, data: next.data }; void draw() })
     return () => { over = true; stop() }
   }, [id])
   useEffect(() => { look.current = { by: 1, x: 0, y: 0 }; place() }, [url, state?.active])

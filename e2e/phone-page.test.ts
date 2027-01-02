@@ -87,6 +87,9 @@ it('taps and scrolls a page of the computer where the finger is', async () => {
     let held = 0
     await swipe(r.x + r.width / 2, r.y + 260, 0, -200, async () => { await p.waitForTimeout(400); held = await inside('scrollY') as number }); expect(held).toBeGreaterThan(150)
     await swipe(r.x + r.width / 2, r.y + 260, 0, -200); await p.waitForTimeout(1500); expect(await inside('scrollY') as number - held).toBeGreaterThan(held * 1.3)
+    // Where the page cannot go, the picture comes back to its place: sideways, and above the top.
+    await inside('scrollTo(0, 0)'); await p.waitForTimeout(1500)
+    for (const [dx, dy] of [[160, 0], [-160, 0], [0, 200]] as const) { await swipe(r.x + r.width / 2 - dx / 2, r.y + 150, dx, dy); await expect.poll(() => img.evaluate((e) => e.style.transform), { timeout: 3000 }).toBe('') }
     // Two fingers look closer, a tap then still meets what is under it, and one finger moves about before it scrolls the page.
     await inside('scrollTo(0, 0); document.title = "fresh"'); await p.waitForTimeout(500)
     const pinch = async (from: number, to: number) => { const c = await p.context().newCDPSession(p), mid = { x: r.x + (r.width - n.w * by) / 2 + at[0] * n.w * by - 30, y: r.y + at[1] * n.h * by + 40 }, t = (d: number) => [{ x: mid.x - d, y: mid.y, id: 0 }, { x: mid.x + d, y: mid.y, id: 1 }]

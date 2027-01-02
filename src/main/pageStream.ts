@@ -82,7 +82,7 @@ export class PageStream {
   private alone<T>(w: Watch, work: () => Promise<T>): Promise<T> { const next = w.lock.then(work, work); w.lock = next.catch(() => {}); return next }
 
   private async run(as: string, w: Watch) {
-    let last: Buffer | undefined, changed = performance.now(), sharp = false, woken = false, wake = () => {}
+    let last: Buffer | undefined, told = w.done, changed = performance.now(), sharp = false, woken = false, wake = () => {}
     const there = () => this.all.get(as) === w, pause = (ms: number) => new Promise<void>((r) => { if (woken) { woken = false; return r() } const t = setTimeout(r, ms); wake = () => { clearTimeout(t); r() } })
     w.stir = () => { woken = true; wake() }
     while (there()) {
@@ -96,7 +96,9 @@ export class PageStream {
         if (!there()) return
         if (other) { changed = began; last = bits }
         // Once it stands still, the same again in full.
-        if (other || (!sharp && began - changed > 250)) { sharp = !other; this.picture(w, now, sharp ? LEVELS[0]! : LEVELS[w.level]!, done) }
+        if (other || (!sharp && began - changed > 250)) { sharp = !other; this.picture(w, now, sharp ? LEVELS[0]! : LEVELS[w.level]!, told = done) }
+        // At an edge the finger goes on and the page does not. The phone has to hear that too, or its picture stays where the finger left it.
+        else if (done !== told) this.send(w, Buffer.alloc(0), told = done)
         // A page in the user's own Chrome is asked for a full picture each time.
         const rest = b.external ? 700 : sharp && began - changed > 1000 ? 200 : 33
         woken = false
@@ -106,9 +108,13 @@ export class PageStream {
   }
   private picture(w: Watch, full: NativeImage, { quality, scale }: (typeof LEVELS)[number], done: Way) {
     const size = full.getSize(), width = Math.round(Math.min(size.width, w.width) * scale), data = (width < size.width ? full.resize({ width, quality: 'good' }) : full).toJPEG(quality)
+    w.times.set(w.sent + 1, performance.now())
+    this.send(w, data, done)
+  }
+  /** Without data it is still the picture from before. */
+  private send(w: Watch, data: Buffer, done: Way) {
     const meta = Buffer.from(JSON.stringify({ n: ++w.sent, done })), head = Buffer.alloc(8)
     head.writeUInt32BE(meta.length, 0); head.writeUInt32BE(data.length, 4)
-    w.times.set(w.sent, performance.now())
     w.send(Buffer.concat([head, meta, data]))
   }
 }

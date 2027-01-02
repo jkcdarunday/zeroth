@@ -67,7 +67,7 @@ export const webBridge: Bridge = {
 }
 
 /** What a picture of a page says about itself: its number, and how far the page had come along with the finger. */
-export interface Frame { n: number; done: { x: number; y: number }; data: Blob }
+export interface Frame { n: number; done: { x: number; y: number }; /** Empty when it is still the picture from before. */ data: Blob }
 /** The pages of a thread as pictures, pushed by the computer, for as long as somebody looks. */
 export function watchPage(thread: string, as: () => string, width: number, fn: (f: Frame) => void): () => void {
   let stop = new AbortController(), ended = false
