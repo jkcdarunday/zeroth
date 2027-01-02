@@ -42,21 +42,22 @@ export async function manageHelpers(engine: Engine, t: Thread, o: HelperRequest,
   while (watched.every((c) => engine.isRunning(c.id)) && Date.now() < until && !interrupted()) { signal.throwIfAborted(); await new Promise((r) => setTimeout(r, 300)) }
   const done = watched.find((c) => !engine.isRunning(c.id))
   // The report itself arrives as a message, so it is not repeated here.
-  return done ? `${line(done)}. Its report follows as a message.` : interrupted() ? 'The user wrote something, so the wait ended early.' : `Still working after ${o.seconds} seconds.`
+  return done ? `${line(done)}. Its report follows as a message.` : interrupted() ? 'A message arrived, so the wait ended early.' : `Still working after ${o.seconds} seconds.`
 }
 
 /** So many messages may go between threads before the user has to agree to more. */
 const CHATTER = 10
 const WAITS = 'The answer comes to you as a message. If you cannot go on without it, end your turn now and say what you wait for.'
 /** What was sent last from one thread to another. */
-const sent = new Map<string, { text: string; at: number }>()
+const sent = new Map<string, string>()
 
 export async function manageThreads(engine: Engine, t: Thread, o: ThreadRequest, ctx: Asks, unattended?: boolean): Promise<string> {
   const talkative = (t.chatter ?? 0) >= CHATTER
   /** Two agents can keep each other busy for ever. */
   const enough = async (about: string) => {
     await ctx.approve('Let the threads go on writing to each other?', `They exchanged ${t.chatter} messages since you last wrote. Next:\n\n${about}`, { always: true })
-    t.chatter = 0
+    // Both begin anew, as what is sent next sets the count of the other.
+    t.chatter = undefined
   }
   const allow = async (title: string, detail: string, again = true) => {
     if (again && ctx.remembered('threads')) return
@@ -72,7 +73,7 @@ export async function manageThreads(engine: Engine, t: Thread, o: ThreadRequest,
     if (talkative && !t.lasting) await enough(`Start another thread\n${o.message}`)
     else await allow('Start another thread', `${t.lasting ? `In ${where}\n\n` : ''}${o.title ? `${o.title}\n\n` : ''}${o.message}`)
     const n = await engine.createThread(where, { worktree: o.copy, withChanges: false })
-    engine.updateThread(n.id, { ...(o.title && { title: o.title }), approvalMode: t.lasting ? engine.getThread(n.id).approvalMode : t.planning ? 'read-only' : t.approvalMode, model: t.model, effort: t.effort })
+    engine.updateThread(n.id, { ...(o.title && { title: o.title }), ...(!t.lasting && { profile: t.profile }), approvalMode: t.lasting ? engine.getThread(n.id).approvalMode : t.planning ? 'read-only' : t.approvalMode, model: t.model, effort: t.effort })
     n.startedBy = t.id
     engine.began?.(t.id, n.id)
     await engine.tellThread(t, n, plain(o.message), 'task', { wants: o.answer && !t.lasting, unattended })
@@ -88,21 +89,20 @@ export async function manageThreads(engine: Engine, t: Thread, o: ThreadRequest,
     if (!o.message) throw new Error('"message" is missing.')
     plain(o.message)
     if (!engine.settings.threadMessages) throw new Error('Messages between threads are switched off in the settings.')
-    const way = `${t.id} ${other.id}`, last = sent.get(way)
-    if (last?.text === o.message && Date.now() - last.at < 600_000) throw new Error('You sent exactly this a moment ago. Wait for the answer.')
-    const answers = !!t.owes?.includes(other.id)
+    const way = `${t.id} ${other.id}`, wants = o.answer !== false
+    if (sent.get(way) === o.message && (t.waitsFor?.includes(other.id) || !wants)) throw new Error(wants ? 'You sent exactly this already, and the answer is still to come.' : 'You left exactly this note already.')
+    const answers = !!t.owes?.some((x) => x.to === other.id)
     if (!answers) {
       if (full.inbox === 'never') throw new Error(`The user keeps ${name} free of messages from other threads.`)
       // Words sent to a thread that may do more would be a way around the limits of this one.
-      const more = RANK[full.approvalMode] > RANK[ctx.mode]
+      const more = RANK[full.approvalMode] > RANK[ctx.mode] || engine.hasOtherRights(full, t)
       if (talkative) await enough(`To ${name}:\n${o.message}`)
-      else if (more || full.inbox === 'ask') await ctx.approve(`Send a message to ${name}`, `${o.message}\n\n${more ? 'That thread may do more than this one.' : 'You want to be asked about messages to it.'}`, { always: true })
+      else if (more || full.inbox === 'ask') await ctx.approve(`Send a message to ${name}`, `${o.message}\n\n${more ? 'That thread may do things that this one may not.' : 'You want to be asked about messages to it.'}`, { always: true })
       else if (!ctx.remembered(threadKey(other.id)) && !full.allowedOrigins.includes(threadKey(t.id))) await ctx.approve(`Send a message to ${name}`, o.message, { origin: threadKey(other.id) })
     }
-    sent.set(way, { text: o.message, at: Date.now() })
     if (answers) { await engine.answerThreads(t, o.message, other.id); return `Your answer went to ${name}.` }
-    const wants = o.answer !== false
     await engine.tellThread(t, full, o.message, wants ? 'ask' : 'note', { wants, unattended })
+    sent.set(way, o.message)
     return wants ? `Sent to ${name}. ${WAITS}` : `Left as a note for ${name}, which reads it when it next works.`
   }
   if (o.action === 'places' || o.action === 'move') {

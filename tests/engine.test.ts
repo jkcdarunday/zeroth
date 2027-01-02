@@ -1373,7 +1373,7 @@ it('asks another thread and wakes with its answer', async () => {
   expect(request).toMatchObject({ origin: `thread ${b.id}`, detail: 'Which port?' })
   expect(a.waitsFor ?? []).toEqual([])
   engine.resolveApproval(request.id, 'always'); await quiet()
-  expect(b.messages.find((m) => m.from)).toMatchObject({ text: 'Which port?', from: { kind: 'ask', wants: true } })
+  expect(b.messages.find((m) => m.from)).toMatchObject({ text: 'Which port?', from: { kind: 'ask', wants: expect.any(String) } })
   expect(a.messages.find((m) => m.from)).toMatchObject({ text: '4173', from: { id: b.id, kind: 'answer' } })
   expect(a.messages.at(-1)!.text).toBe('It is 4173, thanks.')
   expect([a.waitsFor, b.owes]).toEqual([[], []])
@@ -1382,7 +1382,7 @@ it('asks another thread and wakes with its answer', async () => {
   await engine.send(b.id, 'And back'); await quiet()
   expect(events.some((e) => e.type === 'approval')).toBe(false); expect(a.messages.some((m) => m.text === 'Done?')).toBe(true)
   await engine.send(b.id, 'And back again'); await quiet()
-  expect(toolText(b.messages).at(-1)).toContain('exactly this')
+  expect(toolText(b.messages).at(-1)).toContain('Sent to')
 })
 
 it('leaves notes without waking, respects a closed inbox, and needs the user for threads that may do more', async () => {
@@ -1396,7 +1396,7 @@ it('leaves notes without waking, respects a closed inbox, and needs the user for
   expect(toolText(a.messages).at(-1)).toContain('free of messages')
   engine.updateThread(b.id, { inbox: undefined, approvalMode: 'full' })
   await engine.send(a.id, 'Ask it again')
-  const { request } = await next((e) => e.type === 'approval'); expect(request.detail).toContain('may do more'); expect(request.origin).toBeUndefined()
+  const { request } = await next((e) => e.type === 'approval'); expect(request.detail).toContain('may do things'); expect(request.origin).toBeUndefined()
   engine.resolveApproval(request.id, 'deny'); await quiet()
   engine.setSettings({ ...engine.settings, threadMessages: false }); await engine.send(a.id, 'Ask once more'); await quiet()
   expect(toolText(a.messages).at(-1)).toContain('switched off')
@@ -1438,4 +1438,48 @@ it('has a goal wait for the answer of another thread instead of pushing on', asy
   const asked = requests.length; await new Promise((r) => setTimeout(r, 900)); expect(requests.length).toBe(asked)
   go(); await quiet()
   expect(a.messages.some((m) => m.text === '4173')).toBe(true)
+})
+
+it('passes the answer on through a chain of threads, and not the word that it waits', async () => {
+  const a = await talked('Checkout'), b = await talked('Login'), c = await talked('Server')
+  a.allowedOrigins.push(`thread ${b.id}`); b.allowedOrigins.push(`thread ${c.id}`)
+  answering((last) => last.startsWith('I need') ? ask(b.id, 'Which address?') : last.includes('Which address?') ? ask(c.id, 'Which port?') : last.includes('Which port?') ? '4173' : last.includes('4173') && !last.includes('localhost') ? 'localhost:4173' : last.includes('localhost') ? 'Thanks.' : 'I wait.')
+  await engine.send(a.id, 'I need the address'); await vi.waitFor(() => expect(a.messages.at(-1)!.text).toBe('Thanks.')); await quiet()
+  expect(a.messages.filter((m) => m.from).map((m) => m.text)).toEqual(['localhost:4173'])
+  expect([a.waitsFor, b.owes, b.waitsFor, c.owes]).toEqual([[], [], [], []])
+  // In a ring each says what it can, instead of all waiting for ever.
+  c.allowedOrigins.push(`thread ${a.id}`); let n = 0
+  answering((last) => last.startsWith('Round') || last.includes('To B') ? ask(last.startsWith('Round') ? b.id : c.id, last.startsWith('Round') ? 'To B' : 'To C') : last.includes('To C') ? ask(a.id, 'To A') : `Said ${n++}`)
+  await engine.send(a.id, 'Round'); await vi.waitFor(() => { for (const t of [a, b, c]) { expect(engine.isRunning(t.id)).toBe(false); expect([t.waitsFor ?? [], t.owes ?? []]).toEqual([[], []]) } })
+})
+
+it('keeps an answer that cannot wake its thread, and one that a restart cut short', async () => {
+  const a = await talked('Checkout'), b = await talked('Login'); a.allowedOrigins.push(`thread ${b.id}`)
+  let go = () => {}; const slow = new Promise<void>((r) => { go = r })
+  answering((last) => last.startsWith('Ask') ? ask(b.id, 'Slow?') : last.includes('Slow?') ? (async function* () { await slow; yield { type: 'text', delta: '/compact is the answer' } as StreamEvent })() : 'ok')
+  await engine.send(a.id, 'Ask it'); await vi.waitFor(() => { expect(a.waitsFor).toEqual([b.id]); expect(engine.isRunning(a.id)).toBe(false) })
+  const model = a.model; a.model = undefined; go(); await vi.waitFor(() => expect(a.messages.at(-1)!.text).toBe('/compact is the answer')); a.model = model
+  expect(a.messages.at(-1)!.from?.kind).toBe('answer'); expect(a.waitsFor).toEqual([])
+  let end = () => {}; const late = new Promise<void>((r) => { end = r })
+  answering((last) => last.startsWith('Ask') ? ask(b.id, 'Never?') : last.includes('Never?') ? (async function* () { await late; yield { type: 'text', delta: 'Late' } as StreamEvent })() : 'ok')
+  await engine.send(a.id, 'Ask again'); await vi.waitFor(() => { expect(a.waitsFor).toEqual([b.id]); expect(engine.isRunning(a.id)).toBe(false) }); await new Promise((r) => setTimeout(r, 700))
+  const later = make(engine.settings, new Store(dir)); await later.load(); const same = later.getThread(a.id)
+  expect(same.messages.at(-1)).toMatchObject({ text: '(Zeroth was closed before it answered.)', from: { id: b.id, kind: 'answer' } }); expect([same.waitsFor, later.getThread(b.id).owes]).toEqual([undefined, undefined])
+  end(); await vi.waitFor(() => expect(a.messages.some((m) => m.text === 'Late')).toBe(true)); await quiet()
+})
+
+it('asks about a thread with other rights even when it may write there, and only once after the limit', async () => {
+  const a = await talked('Checkout'), b = await talked('Login'); a.allowedOrigins.push(`thread ${b.id}`)
+  a.chatter = 10; b.chatter = 10
+  answering((last) => last.startsWith('Ask') ? ask(b.id, last) : last.includes('From another thread, "Checkout"') ? 'Yes' : 'ok')
+  await engine.send(a.id, 'Ask first'); await quiet()
+  // The user wrote, so nothing is asked, although the other one still counts.
+  expect(events.some((e) => e.type === 'approval')).toBe(false); expect(a.chatter).toBe(2); expect(b.chatter).toBe(2)
+  b.grants = [{ kind: 'folder', value: '/somewhere', write: true }]; await engine.send(a.id, 'Ask again')
+  const { request } = await next((e) => e.type === 'approval'); expect(request.detail).toContain('may do things'); engine.resolveApproval(request.id, 'deny'); await quiet()
+})
+
+it('takes no command into a private chat that would leave something behind', async () => {
+  const t = await engine.createThread(workspace, { loose: true, temporary: true })
+  for (const c of ['/schedule every day at 9:00 say hello', '/security all']) await expect(engine.send(t.id, c)).rejects.toThrow('private chat')
 })

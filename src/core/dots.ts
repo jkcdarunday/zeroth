@@ -45,7 +45,8 @@ export class Dots {
     if (!d) throw new Error('That assistant is gone.')
     Object.assign(d, c)
     if (c.name) this.engine.updateThread(d.threadId, { title: c.name.slice(0, 40) })
-    if (c.paused && this.engine.isRunning(d.threadId)) this.engine.stop(d.threadId)
+    // Also when it only waits for another thread, whose answer would wake it.
+    if (c.paused) this.engine.stop(d.threadId, true)
     this.save()
   }
   cancelWake(id: string, wake: string) { const d = this.list.find((x) => x.id === id); if (d) { d.wakes = d.wakes.filter((w) => w.id !== wake); this.save() } }
@@ -110,13 +111,13 @@ export class Dots {
       this.save()
       return quiet
     }
-    for (const x of this.list) if (x.started.includes(t.id) && !x.paused) void this.tell(x, `The thread "${t.title}" (${t.id.slice(0, 8)}), which you started, ${failed ? 'stopped with an error' : t.planDoc?.status === 'waiting' ? 'has a plan that waits for the user' : 'has finished'}. Its last words:\n\n${last.slice(0, 4000)}`)
+    for (const x of this.list) if (x.started.includes(t.id) && !x.paused && !t.owes?.some((o) => o.to === x.threadId)) void this.tell(x, `The thread "${t.title}" (${t.id.slice(0, 8)}), which you started, ${failed ? 'stopped with an error' : t.planDoc?.status === 'waiting' ? 'has a plan that waits for the user' : 'has finished'}. Its last words:\n\n${last.slice(0, 4000)}`, true)
     return false
   }
 
-  private async tell(d: Dot, text: string) {
+  private async tell(d: Dot, text: string, echo = false) {
     this.woken.add(d.threadId)
-    await this.engine.send(d.threadId, `[${new Date().toLocaleString()}] ${text}`, [], { queue: true, wake: true }).catch((e: Error) => { this.note(d, 'needs', `Could not wake: ${e.message}`); this.save() })
+    await this.engine.send(d.threadId, `[${new Date().toLocaleString()}] ${text}`, [], { queue: true, wake: true, echo }).catch((e: Error) => { this.note(d, 'needs', `Could not wake: ${e.message}`); this.save() })
   }
   private async tick(now: number) {
     for (const d of this.list) {

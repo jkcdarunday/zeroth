@@ -312,7 +312,7 @@ export interface ImportItem { id: string; source: ImportSource; kind: 'instructi
 export interface Suggestion { label: string; text: string; /** Opens this thread instead. */ threadId?: string }
 
 /** `task` began this thread; the sender of an `ask` gets what is said at the end of the turn; a `note` wakes nobody. */
-export interface Sender { id: string; title: string; kind: 'task' | 'ask' | 'note' | 'answer'; /** It gets what is said at the end of the turn. */ wants?: boolean }
+export interface Sender { id: string; title: string; kind: 'task' | 'ask' | 'note' | 'answer'; /** Names the question, when it gets what is said at the end of the turn. */ wants?: string }
 export interface TextFile { name: string; text: string; /** It stands for this thread, to which the agent may then write. */ thread?: string; /** The name is a file of the project, perhaps with lines. */ source?: boolean }
 export interface QueuedMessage { id: string; text: string; images?: ImageData[]; files?: TextFile[]; /** Not the user's words. */ wake?: boolean }
 
@@ -367,8 +367,10 @@ export interface Thread {
   /** Whether agents of other threads may write here. Without it they may, since sending is asked about already. */
   inbox?: 'ask' | 'never'
   /** Threads that wait for what is said at the end of this turn, and those this one waits for. */
-  owes?: string[]
+  owes?: { to: string; question: string; /** Nobody watched the one that asked. */ unattended?: boolean }[]
   waitsFor?: string[]
+  /** Words of other threads that came during a run and are not in the messages yet. */
+  arrived?: Message[]
   /** Messages between threads that led here since the user last wrote. */
   chatter?: number
   /** The thread whose agent began this one. What the user said there counts when actions are judged here. */

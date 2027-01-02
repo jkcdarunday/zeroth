@@ -127,7 +127,7 @@ export interface EngineDeps {
   onSettings?(): void
 }
 
-export interface SendOptions { queue?: boolean; files?: TextFile[]; /** Nobody is there to answer, so anything that asks is denied. */ unattended?: boolean; /** Not the user's words. */ wake?: boolean; /** The one of the waiting messages this is. */ waited?: string; /** Another thread wrote it. */ from?: Sender }
+export interface SendOptions { queue?: boolean; files?: TextFile[]; /** Nobody is there to answer, so anything that asks is denied. */ unattended?: boolean; /** Not the user's words. */ wake?: boolean; /** The one of the waiting messages this is. */ waited?: string; /** Another thread wrote it. */ from?: Sender; /** With `wake`: it comes of what the thread itself had begun. */ echo?: boolean }
 
 interface Run {
   abort: AbortController
@@ -155,6 +155,8 @@ interface Run {
   ended?: string
   /** Stopped only so that the user's message is read at once. */
   hurried?: boolean
+  /** It showed a plan, and ends with that. */
+  planned?: boolean
   /** End the run after the current tool calls and wait for the user. */
   pause?: boolean
   error?: string
@@ -213,13 +215,16 @@ export class Engine {
   }
 
   async load() {
+    const lost: [Thread, string][] = []
     for (const t of await this.store.loadThreads()) {
       closeOpenCalls(t.messages, 'Interrupted: Zeroth was closed before this finished.')
       if (t.goal?.status === 'active') Object.assign(t.goal, { status: 'paused', since: undefined, active: (t.goal.active ?? 0) + Math.max(0, t.updatedAt - (t.goal.since ?? t.updatedAt)) })
       // Saved by a version without these fields.
       t.project ??= t.workspace
       t.queued ??= []
+      if (t.arrived) { t.messages.push(...t.arrived); t.arrived = undefined }
       // No run goes on that could give these answers.
+      for (const id of t.waitsFor ?? []) lost.push([t, id])
       t.owes = t.waitsFor = undefined
       // What it had not read when Zeroth ended is kept for the user to send again.
       if (t.coming) { t.queued.unshift(...t.coming); t.coming = undefined }
@@ -228,6 +233,10 @@ export class Engine {
     }
     // Started from a chat by a version that took its folder for a project.
     for (const t of this.threads.values()) if (!t.loose && this.isChat(t.project)) t.loose = true
+    for (const [t, id] of lost) {
+      const of = this.threads.get(id)
+      if (of) { t.messages.push({ id: randomUUID(), createdAt: Date.now(), role: 'user', synthetic: 'thread', from: { id, title: of.title, kind: 'answer' }, text: '(Zeroth was closed before it answered.)' }); this.save(t) }
+    }
   }
 
   // --- threads ---
@@ -313,7 +322,7 @@ export class Engine {
     await this.wake(id)
     closeOpenCalls(messages, 'This was still running when the side chat began.')
     const side: Thread = {
-      ...structuredClone({ ...t, messages: [] }), messages, id: randomUUID(), title: 'Side chat', owes: undefined, waitsFor: undefined, chatter: undefined, judgedSites: undefined, worktree: undefined, goal: undefined, queued: [], coming: undefined, start: undefined, findings: undefined, planning: false, planDoc: undefined, plan: [],
+      ...structuredClone({ ...t, messages: [] }), messages, id: randomUUID(), title: 'Side chat', owes: undefined, waitsFor: undefined, arrived: undefined, chatter: undefined, judgedSites: undefined, worktree: undefined, goal: undefined, queued: [], coming: undefined, start: undefined, findings: undefined, planning: false, planDoc: undefined, plan: [],
       approvalMode: 'read-only', parentId: id, side: true, pinned: false, unread: false, createdAt: Date.now(), updatedAt: Date.now(),
     }
     this.threads.set(side.id, side)
@@ -437,6 +446,7 @@ export class Engine {
     if (archived) {
       if (!t.parentId) await this.tell(t, 'thread_end', { reason: 'archived' })
       await this.halt(id)
+      void this.answerThreads(t, '(It was put into the archive before it could answer.)')
       await this.deps.terminals.closeThread(id)
       for (const child of [...this.threads.values()].filter((x) => x.parentId === id)) await this.halt(child.id)
     }
@@ -460,7 +470,7 @@ export class Engine {
     const place = repo || copyFiles ? await this.worktrees.create(newId, t.workspace, { withChanges: true, repo }) : {}
     const copy: Thread = {
       ...structuredClone(t), ...place, id: newId, title: t.side ? 'From a side chat' : `${t.title} (fork)`, side: undefined, start: undefined, messages, createdAt: Date.now(), updatedAt: Date.now(),
-      owes: undefined, waitsFor: undefined, chatter: undefined, judgedSites: undefined, goal: undefined, queued: [], coming: undefined, usage: undefined, took: undefined, parentId: undefined, parentCall: undefined, role: undefined, pinned: false, archived: false, unread: false,
+      owes: undefined, waitsFor: undefined, arrived: undefined, chatter: undefined, judgedSites: undefined, goal: undefined, queued: [], coming: undefined, usage: undefined, took: undefined, parentId: undefined, parentCall: undefined, role: undefined, pinned: false, archived: false, unread: false,
       ...(end < t.compactedUpTo ? { compactedUpTo: 0, summary: undefined } : {}),
     }
     this.threads.set(copy.id, copy)
@@ -491,7 +501,10 @@ export class Engine {
       await applyPatch(t.workspace, patch, 'revert').catch((e: Error) => { throw new Error(`The files could not be put back: ${e.message}`) })
     }
     t.messages.splice(at)
-    this.patch(t, { usage: undefined, ...(at < t.compactedUpTo ? { compactedUpTo: 0, summary: undefined } : {}) })
+    // What was asked, here or from here, is gone with it.
+    void this.answerThreads(t, '(The user took back what it was working on, so there is no answer.)')
+    for (const x of this.threads.values()) if (x.owes?.some((o) => o.to === id)) this.patch(x, { owes: x.owes.filter((o) => o.to !== id) })
+    this.patch(t, { usage: undefined, waitsFor: undefined, ...(at < t.compactedUpTo ? { compactedUpTo: 0, summary: undefined } : {}) })
     this.emit({ type: 'truncated', threadId: id, length: at })
     this.save(t)
     return message
@@ -595,6 +608,7 @@ export class Engine {
   async deleteThread(id: string) {
     await this.halt(id)
     const t = this.getThread(id)
+    void this.answerThreads(t, '(It was deleted before it could answer.)')
     for (const child of [...this.threads.values()].filter((x) => x.parentId === id)) await this.deleteThread(child.id)
     await this.deps.terminals.closeThread(id)
     if (t.worktree) { await this.dropContainer(t); await this.worktrees.remove(id, t.worktree) }
@@ -604,6 +618,11 @@ export class Engine {
   }
 
   isRunning = (id: string) => this.runs.has(id)
+  /** Whether a thread has rights of its own that another does not have, apart from how it asks. */
+  hasOtherRights(t: Thread, than: Thread): boolean {
+    const ref = this.modelFor(t), alone = (r?: ModelRef) => !!r && !!this.settings.providers.some((p) => p.id === r.providerId) && !!this.provider(r).api.agent
+    return t.profile !== than.profile || !!t.grants?.some((g) => !than.grants?.some((x) => JSON.stringify(x) === JSON.stringify(g))) || (alone(ref) && !alone(this.modelFor(than)))
+  }
   childrenOf = (id: string) => [...this.threads.values()].filter((x) => x.parentId === id && !x.side)
   /** The thread that a subagent works for, and the name it goes by on the board. */
   private topOf(t: Thread): Thread { while (t.parentId && !t.side && this.threads.has(t.parentId)) t = this.threads.get(t.parentId)!; return t }
@@ -822,7 +841,7 @@ export class Engine {
       if (run) run.auditedAt = undefined
       return this.submit(t, { role: 'user', text: goalStartText(goal), images: images.length ? images : undefined, synthetic: 'goal' }, opts)
     }
-    const compact = /^\/compact(?:\s+([\s\S]+))?$/.exec(text.trim())
+    const compact = own ? /^\/compact(?:\s+([\s\S]+))?$/.exec(text.trim()) : undefined
     if (compact) {
       if (this.runs.has(id)) throw new Error('Wait for the current run to finish before compacting.')
       this.startRun(t, async (run) => this.compact(t, run, true, compact[1]))
@@ -830,6 +849,7 @@ export class Engine {
     }
     const command = own ? /^\/([\w][\w.-]*)(?:\s+([\s\S]*))?$/.exec(text.trim()) : undefined
     const rest = command?.[2]?.trim() ?? ''
+    if (t.temporary && /^(security|schedule|memories)$/.test(command?.[1] ?? '')) throw new Error(`Nothing of a private chat is kept, so /${command![1]} does not work here.`)
     if (command?.[1] === 'plan') {
       if (rest === 'off' || !rest) return this.patch(t, { planning: rest !== 'off' })
       this.patch(t, { planning: true, planDoc: undefined })
@@ -943,13 +963,18 @@ export class Engine {
       this.updateThread(t.id, { title: titleOf(base) || 'Image' })
     }
     // Whatever two threads talk about, the user has the last word on how long.
-    if (t.chatter && (!m.synthetic || m.synthetic === 'wake')) this.patch(t, { chatter: undefined })
-    if (m.from?.wants) this.owe(t, m.from.id)
+    if (t.chatter && (!m.synthetic || (m.synthetic === 'wake' && !opts.echo && !opts.waited))) this.patch(t, { chatter: undefined })
+    if (m.from?.wants) {
+      const { id: to, wants: question } = m.from, asker = this.threads.get(to)
+      this.patch(t, { owes: [...(t.owes ?? []), { to, question, ...(opts.unattended && { unattended: true }) }] })
+      if (asker) this.patch(asker, { waitsFor: [...new Set([...(asker.waitsFor ?? []), t.id])] })
+    }
     const run = this.runs.get(t.id), left = opts.waited ? { queued: t.queued.filter((q) => q.id !== opts.waited) } : undefined
     // Steering: the model sees it before its next step.
     if (run) {
       const id = randomUUID()
       run.queue.push({ id, createdAt: Date.now(), ...m })
+      if (m.from) this.patch(t, { arrived: run.queue.filter((x) => x.from) })
       // Shown as waiting, since the step under way can take minutes.
       this.patch(t, { ...left, ...(!m.synthetic && { coming: [...(t.coming ?? []), { id, text: m.text, images: m.images, files: opts.files }] }) })
       if (!opts.unattended && !m.from) run.unattended = false
@@ -969,7 +994,7 @@ export class Engine {
   private takeIn(t: Thread, run: Run): boolean {
     const all = run.queue.splice(0)
     if (run.steer.signal.aborted) run.steer = new AbortController()
-    if (t.coming) this.patch(t, { coming: undefined })
+    if (t.coming || t.arrived) this.patch(t, { coming: undefined, arrived: undefined })
     for (const { id: _, createdAt: __, ...m } of all) this.append(t, m)
     return all.some((m) => !m.synthetic || !!m.from)
   }
@@ -981,36 +1006,53 @@ export class Engine {
     this.stop(id)
   }
 
-  private owe(t: Thread, to: string) {
-    const asker = this.threads.get(to)
-    if (!asker) return
-    this.patch(t, { owes: [...new Set([...(t.owes ?? []), to])] })
-    this.patch(asker, { waitsFor: [...new Set([...(asker.waitsFor ?? []), t.id])] })
+  /** Whether it will go on by itself and can answer better then: it waits for a helper or another thread, and not in a ring. */
+  private stillWaits(t: Thread): boolean {
+    if (this.childrenOf(t.id).some((c) => this.runs.has(c.id))) return true
+    const seen = new Set<string>(), leadsBack = (id: string): boolean => {
+      if (id === t.id) return true
+      if (seen.has(id)) return false
+      seen.add(id)
+      return !!this.threads.get(id)?.waitsFor?.some(leadsBack)
+    }
+    return !!t.waitsFor?.length && !t.waitsFor.some(leadsBack)
   }
   /** Takes words from one thread to another. An idle one begins to work on them, unless they are only a note. */
   async tellThread(from: Thread, to: Thread, text: string, kind: Sender['kind'], o: { wants?: boolean; unattended?: boolean } = {}) {
-    const n = Math.max(from.chatter ?? 0, kind === 'answer' ? to.chatter ?? 0 : 0) + 1, sender: Sender = { id: from.id, title: from.title, kind, ...(o.wants && { wants: true }) }
+    const n = (from.chatter ?? 0) + 1, sender: Sender = { id: from.id, title: from.title, kind, ...(o.wants && { wants: randomUUID() }) }
     if (kind === 'note' && !this.runs.has(to.id)) { this.append(to, { role: 'user', synthetic: 'thread', from: sender, text }); this.patch(to, { unread: true }) }
     else await this.send(to.id, text, [], { from: sender, unattended: o.unattended })
-    this.patch(from, { chatter: n }); this.patch(to, { chatter: Math.max(n, to.chatter ?? 0) })
+    this.patch(from, { chatter: n }); this.patch(to, { chatter: n })
     this.emit({ type: 'threads', threads: this.listThreads() })
   }
-  /** Gives the threads that wait for this one what it said. One that the user stopped meanwhile, or put away, is not woken by it. */
-  async answerThreads(t: Thread, text: string, only?: string) {
-    for (const id of (t.owes ?? []).filter((x) => !only || x === only)) {
-      const to = this.threads.get(id), waits = !!to?.waitsFor?.includes(t.id) && !to.archived
-      this.patch(t, { owes: t.owes?.filter((x) => x !== id) })
-      if (!to) continue
-      this.patch(to, { waitsFor: to.waitsFor?.filter((x) => x !== t.id) })
+  /** Gives the threads that wait for this one what it said, or only `to` what it asked so far. One that the user stopped meanwhile, or put away, is not woken by it. */
+  async answerThreads(t: Thread, text?: string, to?: string) {
+    const due = (t.owes ?? []).filter((o) => !to || (o.to === to && t.messages.some((m) => m.from?.wants === o.question)))
+    if (!due.length) return
+    this.patch(t, { owes: t.owes?.filter((o) => !due.includes(o)) })
+    text ??= clip(t.messages.findLast((m) => m.role === 'assistant' && m.text.trim())?.text ?? '(It said nothing.)', 20_000)
+    for (const id of new Set(due.map((o) => o.to))) {
+      const asker = this.threads.get(id)
+      if (!asker) continue
+      const waits = !!asker.waitsFor?.includes(t.id) && !asker.archived
+      if (!t.owes?.some((o) => o.to === id)) this.patch(asker, { waitsFor: asker.waitsFor?.filter((x) => x !== t.id) })
+      const put = () => this.append(asker, { role: 'user', synthetic: 'thread', from: { id: t.id, title: t.title, kind: 'answer' }, text: text! })
       // Into a run it goes by the queue, since nothing may come between a tool call and its result.
-      if (waits || this.runs.has(id)) await this.tellThread(t, to, text, 'answer')
-      else this.append(to, { role: 'user', synthetic: 'thread', from: { id: t.id, title: t.title, kind: 'answer' }, text })
+      if (!waits && !this.runs.has(id)) { put(); continue }
+      try { await this.tellThread(t, asker, text, 'answer', { unattended: due.some((o) => o.to === id && o.unattended) }) } catch (e) {
+        // It cannot begin to work, but what was said must not be lost, nor may others wait for it in turn.
+        const why = (e as Error).message
+        put(); this.patch(asker, { unread: true }); this.emit({ type: 'error', threadId: id, message: why })
+        await this.answerThreads(asker, `(It could not go on: ${why})`)
+      }
     }
   }
 
   /** `told` lets hooks know that the user did it. */
   stop(id: string, told = false) {
-    if (told && this.threads.get(id)?.waitsFor?.length) this.patch(this.getThread(id), { waitsFor: undefined })
+    const t = told ? this.threads.get(id) : undefined
+    if (t?.waitsFor?.length) this.patch(t, { waitsFor: undefined })
+    if (t?.owes?.length && !this.runs.has(id)) void this.answerThreads(t, '(It was stopped before it could answer.)')
     if (told && this.runs.has(id)) void this.tell(this.getThread(id), 'interrupt', {})
     this.runs.get(id)?.abort.abort(new DOMException('Stopped by the user', 'AbortError'))
   }
@@ -1317,9 +1359,9 @@ export class Engine {
         if (!t.parentId) this.deps.onRan?.(t, Date.now() - since)
         this.deps.onIdle?.(t, failed)
         if (!again && t.owes?.length) {
-          const said = t.messages.findLast((m) => m.role === 'assistant' && m.text.trim())?.text ?? '(It said nothing.)'
-          void this.answerThreads(t, failed ? `(It stopped with an error: ${run.error})` : run.abort.signal.aborted ? '(It was stopped before it could answer.)' : t.planDoc?.status === 'waiting' ? `(It made a plan that waits for the user.)\n\n${clip(t.planDoc.text, 8000)}` : clip(said, 20_000))
-            .catch((e: Error) => this.emit({ type: 'error', threadId: t.id, message: e.message }))
+          if (failed || run.abort.signal.aborted) void this.answerThreads(t, failed ? `(It stopped with an error: ${run.error})` : '(It was stopped before it could answer.)')
+          else if (run.planned) void this.answerThreads(t, `(It made a plan that waits for the user.)\n\n${clip(t.planDoc?.text ?? '', 8000)}`)
+          else if (!this.stillWaits(t)) void this.answerThreads(t)
         }
         if (again) return void this.startRun(t, (r) => this.loop(t, r), unattended)
         const next = !failed && !run.abort.signal.aborted ? t.queued[0] : undefined
@@ -1414,6 +1456,7 @@ export class Engine {
       }
       const again = this.settings.stopCircles ? run.circles.text(message.text) : undefined
       // A goal goes on, but not in circles around an answer that is still to come.
+      if (t.goal?.status === 'active' && t.owes?.length && !this.stillWaits(t)) await this.answerThreads(t)
       if (t.goal?.status === 'active' && t.waitsFor?.length) {
         this.status(t, 'tool', 'Waiting for another thread')
         while (t.waitsFor?.length && !run.queue.length) { run.abort.signal.throwIfAborted(); await new Promise((r) => setTimeout(r, 300)) }
@@ -1781,12 +1824,12 @@ export class Engine {
         const until = Date.now() + seconds * 1000
         this.status(t, 'tool', `wait until ${new Date(until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`)
         while (Date.now() < until && !run.queue.length) { signal.throwIfAborted(); await new Promise((r) => setTimeout(r, Math.min(500, until - Date.now()))) }
-        return run.queue.length ? 'The user wrote something, so the rest ended early.' : `Waited ${seconds} seconds.`
+        return run.queue.length ? 'A message arrived, so the rest ended early.' : `Waited ${seconds} seconds.`
       },
       presentPlan: (text) => {
         if (!t.planning) return 'Plan mode is off, so no approval is needed. Carry on with the work.'
         this.patch(t, { planDoc: { text, status: 'waiting' } })
-        run.pause = true
+        run.pause = run.planned = true
         return 'The plan is shown to the user. Wait for their response.'
       },
       readSkill: async (name, file) => {
@@ -1808,7 +1851,9 @@ export class Engine {
         const done = o.background ? undefined : await Promise.race([report, wrote])
         if (!done) {
           void report.then(({ text, stopped }) => {
-            if (stopped || !this.threads.has(t.id) || t.archived) return
+            if (!this.threads.has(t.id) || t.archived) return
+            // Somebody may still wait for what was to be made of that report.
+            if (stopped) { if (!this.runs.has(t.id) && !this.stillWaits(t)) void this.answerThreads(t); return }
             this.submit(t, { role: 'user', synthetic: 'subagent', text: `[Report of the background subagent ${id}, "${child.title}":]\n\n${clip(text)}` }, { unattended: run.unattended })
           }).catch((e: Error) => this.emit({ type: 'error', threadId: t.id, message: e.message }))
           return { text: `${o.background ? '' : 'The user wrote something. '}Subagent ${id} is working in the background. Its report will arrive as a message, also after you have finished your turn. Do not wait or poll for it.` }
@@ -2028,6 +2073,8 @@ export class Engine {
 
   private async askApproval(t: Thread, run: Run, tool: string, title: string, detail: string, remember?: Remember, always = false): Promise<boolean> {
     if (this.asksAs(t) === 'full' && !always) return true
+    // A lasting yes or no to a website would say where a private chat has been.
+    if (this.topOf(t).temporary && remember) remember = { ...remember, site: undefined, right: undefined }
     const hook = await this.hook(t, 'approval', { tool, title, detail, args: run.args }, run.abort.signal)
     if (hook.decision === 'deny') throw new ToolDenied(`A hook blocked this: ${hook.reason || 'no reason given'}`)
     if (hook.decision === 'allow') return true

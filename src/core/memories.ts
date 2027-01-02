@@ -39,7 +39,7 @@ export class Memories {
     const how = this.deps.how?.() ?? {}, old = how.forget ? now - how.forget * 30 * 86_400_000 : 0
     if (old && this.list.some((m) => (m.used ?? m.at) < old)) this.set(this.list.filter((m) => (m.used ?? m.at) >= old))
     if (!this.deps.on()) return
-    const t = this.deps.threads().find((x) => !x.parentId && !x.archived && x.memories !== 'off' && x.memories !== 'use' && !x.lasting && (how.tools !== false || !x.messages.some((m) => m.toolName && OUTSIDE.test(m.toolName))) && now - x.updatedAt > (how.idle ? how.idle * 60_000 : IDLE) && now - x.updatedAt < (how.days || 30) * 86_400_000
+    const t = this.deps.threads().find((x) => !x.parentId && !x.archived && !x.temporary && x.memories !== 'off' && x.memories !== 'use' && !x.lasting && (how.tools !== false || !x.messages.some((m) => m.toolName && OUTSIDE.test(m.toolName))) && now - x.updatedAt > (how.idle ? how.idle * 60_000 : IDLE) && now - x.updatedAt < (how.days || 30) * 86_400_000
       && x.updatedAt > (x.remembered ?? 0) && x.messages.filter((m) => m.role === 'user' && !m.synthetic).length >= 2)
     if (t) return void await this.learn(t)
     if (how.tidy !== false && this.list.length > 20 && now - this.tidied > 7 * 86_400_000) { this.tidied = now; await this.tidy() }
@@ -59,6 +59,7 @@ export class Memories {
   }
   /** Returns how many notes were added. */
   async learn(t: Thread): Promise<number> {
+    if (t.temporary) throw new Error('Nothing of a private chat is kept, so no notes are made from it.')
     const known = this.for(t).map((m) => `- ${m.text}`).join('\n')
     this.deps.mark(t)
     const reply = await this.deps.ask(t.id, PROMPT, `${known ? `Already noted, do not repeat:\n${clip(known, 4000)}\n\n` : ''}Conversation:\n${clip(redact(toMarkdown(t, false)), 40_000)}`)
