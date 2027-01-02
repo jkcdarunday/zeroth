@@ -5,7 +5,6 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.ImageFormat;
 import android.graphics.Matrix;
-import android.graphics.RectF;
 import android.graphics.SurfaceTexture;
 import android.hardware.camera2.CameraAccessException;
 import android.hardware.camera2.CameraCaptureSession;
@@ -13,6 +12,7 @@ import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CameraDevice;
 import android.hardware.camera2.CameraManager;
 import android.hardware.camera2.CaptureRequest;
+import android.hardware.display.DisplayManager;
 import android.media.Image;
 import android.media.ImageReader;
 import android.os.Bundle;
@@ -33,7 +33,7 @@ import java.nio.ByteBuffer;
 import java.util.Arrays;
 
 /** Looks through the camera for the code of a pairing link. Nothing is kept or sent. */
-public class Scan extends Activity implements TextureView.SurfaceTextureListener {
+public class Scan extends Activity implements TextureView.SurfaceTextureListener, DisplayManager.DisplayListener {
   private TextureView view;
   private CameraDevice camera;
   private ImageReader frames;
@@ -111,16 +111,26 @@ public class Scan extends Activity implements TextureView.SurfaceTextureListener
       }, at);
     } catch (CameraAccessException | SecurityException e) { fail(); }
   }
-  /** Fills the screen with the picture without stretching it. */
+  /** Fills the screen with the picture, upright and without stretching it. */
   private void fit() {
-    if (size == null) return;
-    float w = view.getWidth(), h = view.getHeight(), pw = turned % 180 == 0 ? size.getWidth() : size.getHeight(), ph = turned % 180 == 0 ? size.getHeight() : size.getWidth(), by = Math.max(w / pw, h / ph);
+    if (size == null || view.getDisplay() == null) return;
+    // The picture arrives upright for the natural way to hold the device, which is sideways for most tablets. The screen may be turned from that.
+    int turns = view.getDisplay().getRotation();
+    boolean lies = turned % 180 == 0, across = turns % 2 == 1;
+    float w = view.getWidth(), h = view.getHeight(), pw = lies ? size.getWidth() : size.getHeight(), ph = lies ? size.getHeight() : size.getWidth();
+    float by = across ? Math.max(w / ph, h / pw) : Math.max(w / pw, h / ph);
     Matrix m = new Matrix();
     m.setScale(pw * by / w, ph * by / h, w / 2, h / 2);
+    m.postRotate(-90 * turns, w / 2, h / 2);
     view.setTransform(m);
   }
+  // Turned by half, the screen keeps its size, so only this tells.
+  @Override public void onDisplayChanged(int id) { fit(); }
+  @Override public void onDisplayAdded(int id) {}
+  @Override public void onDisplayRemoved(int id) {}
+  @Override protected void onStart() { super.onStart(); getSystemService(DisplayManager.class).registerDisplayListener(this, null); }
   private void fail() { runOnUiThread(() -> { setResult(RESULT_FIRST_USER); finish(); }); }
-  @Override protected void onStop() { super.onStop(); if (camera != null) camera.close(); if (frames != null) frames.close(); if (work != null) work.quitSafely(); finish(); }
+  @Override protected void onStop() { super.onStop(); getSystemService(DisplayManager.class).unregisterDisplayListener(this); if (camera != null) camera.close(); if (frames != null) frames.close(); if (work != null) work.quitSafely(); finish(); }
 
   /** The text of the code in a picture, of which only the brightness counts. */
   static String read(byte[] light, int row, int width, int height) {
