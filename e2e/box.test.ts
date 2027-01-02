@@ -46,7 +46,7 @@ it('asks hooks around each request, and lists language servers and icons for act
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
   await page.getByRole('button', { name: 'Hooks', exact: true }).click(); await page.getByRole('button', { name: 'Settings of hook 1' }).click()
   await page.getByRole('button', { name: 'Ask an MCP server' }).or(page.getByRole('radio', { name: 'Ask an MCP server' })).first().click()
-  await page.getByLabel('Tool', { exact: true }).fill('check'); snap('hook-server'); await page.keyboard.press('Escape'); await page.keyboard.press('Escape')
+  await page.getByLabel('Tool', { exact: true }).fill('check'); snap('hook-server'); await page.keyboard.press('Escape'); await page.getByLabel('Tool', { exact: true }).waitFor({ state: 'hidden' })
   await page.getByRole('button', { name: 'Configuration', exact: true }).click()
   await page.getByText('Language servers', { exact: true }).first().scrollIntoViewIfNeeded(); await page.getByText('rust-analyzer').first().waitFor(); snap('language-servers')
 })
