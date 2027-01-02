@@ -28,6 +28,9 @@ it('goes between list, thread and side panel with swipes', async () => {
   await p.locator('.thread .open').first().tap(); await p.locator('.composer').waitFor(); await p.waitForTimeout(400); expect(await list()).toBe(false)
   // Up and down only scrolls, and a short way is not far enough.
   await swipe(200, 300, 20, 200); await swipe(100, 250, 60, 0, () => p.waitForTimeout(300)); expect(await list()).toBe(false)
+  // A second finger takes it back, and swipes go on working.
+  const cdp = await p.context().newCDPSession(p), touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...xs: number[]) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: xs.map((x, id) => ({ x, y: 540, id })) })
+  await touch('touchStart', 60); await touch('touchMove', 120); await touch('touchMove', 200); await touch('touchStart', 200, 300); await touch('touchEnd'); await expect.poll(list, { timeout: 4000 }).toBe(false)
   // Code that is longer than the screen moves first.
   const code = (await p.locator('.timeline pre').first().boundingBox())!
   await swipe(300, code.y + code.height / 2, -200); expect(await pane()).toBe(false)
@@ -107,5 +110,11 @@ it('taps and scrolls a page of the computer where the finger is', async () => {
     await p.locator('.thread .open').first().tap(); await p.locator('.composer').waitFor(); if (!(await pane())) await p.getByRole('button', { name: 'Show the side panel' }).tap()
     await p.locator('.strip').getByText(/tapped|47898/).tap(); await expect.poll(() => inside('document.querySelector("p").textContent').catch(() => ''), { timeout: 10_000 }).toContain('elephants')
     await img.waitFor(); await p.waitForTimeout(2000); await p.screenshot({ path: '.artifacts/mob/far.png' })
+    // Without the right to use pages it is only a picture, and a tab that was closed stays closed.
+    await a.page.evaluate(async () => { const z = (window as any).zeroth, s = (await z.invoke('getState', [])).value.settings; await z.invoke('saveSettings', [{ ...s, remoteControl: { ...s.remoteControl, may: [] } }]) })
+    await p.getByText('You can only watch from here').waitFor(); expect(await p.getByRole('textbox', { name: 'Address' }).count()).toBe(0)
+    await swipe(r.x + r.width / 2, r.y + 300, 0, -200); expect(await img.evaluate((e) => e.style.transform)).toBe('')
+    await a.page.evaluate(async () => { const z = (window as any).zeroth, id = (await z.invoke('getState', [])).value.threads[0].id; for (let n = 0; n < 20; n++) await z.invoke('browserTabs', [id, { close: n }]) })
+    await p.waitForTimeout(1500); expect(await a.app.evaluate(({ webContents }) => webContents.getAllWebContents().filter((w) => /47898|about:blank/.test(w.getURL())).length)).toBe(0)
   } catch (e) { await p.screenshot({ path: '.artifacts/mob/far.png' }); await a.page.screenshot({ path: '.artifacts/mob/desk.png' }); throw e } finally { site.close() }
 })

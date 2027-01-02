@@ -20,7 +20,7 @@
   .remote .brand .icon .dot { right: 10px; top: 9px; } .brand .computer { color: var(--dim); margin-left: 8px; min-width: 0; } .brand .computer svg.lucide { width: 15px; height: 15px; }
   .remote .entry { min-height: 48px; padding: 6px 12px; gap: 14px; border-radius: 13px; } .remote .entry svg.lucide { width: 19px; height: 19px; }
   .remote :is(.project-row, .thread) { border-radius: 13px; } .remote :is(.project-row, .thread) .open { min-height: 48px; padding: 6px 12px; gap: 14px; } .remote .project-row .open svg.lucide { width: 19px; height: 19px; }
-  .remote .project :is(.thread .open, .none) { padding-left: 45px; } .remote .thread .row-actions { display: none; } .remote .thread:is(:hover, :focus-within) :is(time, .copy, .open > .dot) { visibility: visible; }
+  .remote .sidebar .none { padding-left: 12px; } .remote .project :is(.thread .open, .none) { padding-left: 45px; } .remote .thread .row-actions { display: none; } .remote .thread:is(:hover, :focus-within) :is(time, .copy, .open > .dot) { visibility: visible; }
   .remote .project-row .icon { display: grid; } .remote .sidebar h2 { margin-left: 12px; font-size: .94em; } .remote .sidebar h2 .icon { opacity: 1; }
   .remote .sidebar :is(h2, .project-row) .icon { width: 42px; height: 42px; } .remote .sidebar :is(h2, .project-row) .icon svg.lucide { width: 18px; height: 18px; }
   .remote .sidebar nav { padding-bottom: 76px; margin-right: 0; padding-right: 0; }

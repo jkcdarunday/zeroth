@@ -210,6 +210,14 @@ export function App() {
   /** On a phone the list and the thread take turns. */
   const [listed, setListed] = useState(false)
   const toList = () => { current.current = undefined; if (innerWidth <= 760) setListed(true); else setThread(undefined) }
+  const turned = useRef(() => {})
+  turned.current = () => { if (!listed) return; setListed(false); if (thread) openThread(thread.id).catch(fail) }
+  useEffect(() => {
+    // A phone that is turned has room for both again.
+    const wide = window.matchMedia('(min-width: 761px)'), see = () => { if (wide.matches) turned.current() }
+    wide.addEventListener('change', see)
+    return () => wide.removeEventListener('change', see)
+  }, [])
   /** Back to the thread from the library, the scheduled tasks and so on. */
   const leave = () => { setPlace(undefined); setPulls(false); setScheduled(false); setShelf(false) }
   /** Puts a thread into the window, and leaves alone what is open over it: for what the app does by itself. */

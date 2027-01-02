@@ -2,7 +2,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { PassThrough } from 'node:stream'
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 import { RemoteControl } from '../src/core/remoteControl'
 import { mergeSettings, settingsFor } from '../src/core/remotes'
 import { isHostName, sshAliases } from '../src/core/ssh'
@@ -109,6 +109,12 @@ test('remote control lets in paired devices only, and not everywhere', async () 
   const cookie = set.split(';')[0]!
   expect(JSON.stringify(settings.devices)).not.toContain(cookie.split('=')[1])
   const ask = async (method: string, ...args: unknown[]) => (await post('/api', { method, args }, { cookie })).json() as Promise<{ ok: boolean; value: unknown }>
+  // Pictures of pages end with the lockdown, and none begin in it.
+  let sent = (_: Buffer) => {}, ended = false
+  ;(control as unknown as { o: { watchPage: unknown } }).o.watchPage = (_t: string, _a: string, _w: number, send: (b: Buffer) => void) => { sent = send; return () => { ended = true } }
+  const page = () => fetch(`${url}/page?thread=t&as=${'a'.repeat(20)}&width=400`, { headers: { cookie } }), seen = await page(), body = seen.body!.getReader()
+  sent(Buffer.from('x')); expect((await body.read()).value).toHaveLength(1)
+  settings.lockdown = true; await control.apply(); await expect(body.read()).rejects.toThrow(); await vi.waitFor(() => expect(ended).toBe(true)); expect((await page()).status).toBe(403); settings.lockdown = false
   const state = await ask('getState')
   expect(state.ok).toBe(true)
   expect(JSON.stringify(state)).not.toMatch(/secret|"mine"/)

@@ -402,8 +402,9 @@ export function pageAgent() {
         let e: Element | null = document.elementFromPoint(x * innerWidth, y * innerHeight)
         while (e?.shadowRoot) { const inner: Element | null = e.shadowRoot.elementFromPoint(x * innerWidth, y * innerHeight); if (!inner || inner === e) break; e = inner }
         if (e && /^(iframe|frame|embed|object|canvas)$/i.test(e.tagName)) { held.under = undefined; return false }
-        const found: Element[] = []
-        for (; e; e = e.parentElement ?? ((e.getRootNode() as ShadowRoot).host ?? null)) if (e !== document.documentElement && e !== document.body && /auto|scroll|overlay/.test(getComputedStyle(e).overflow) && (e.scrollHeight > e.clientHeight || e.scrollWidth > e.clientWidth)) found.push(e)
+        // Usually <body> scrolls the window. Where <html> may not scroll, it is a box like others.
+        const found: Element[] = [], box = document.scrollingElement !== document.body && getComputedStyle(document.documentElement).overflowY !== 'visible'
+        for (; e; e = e.parentElement ?? ((e.getRootNode() as ShadowRoot).host ?? null)) if (e !== document.documentElement && (box || e !== document.body) && /auto|scroll|overlay/.test(getComputedStyle(e).overflow) && (e.scrollHeight > e.clientHeight || e.scrollWidth > e.clientWidth)) found.push(e)
         held.under = [...found, document.scrollingElement ?? document.documentElement]
       }
       for (const e of held.under) {

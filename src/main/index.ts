@@ -186,7 +186,7 @@ async function main() {
     })))
     return b
   }
-  const stream = new PageStream((id) => browserFor(id).awake)
+  const stream = new PageStream((id) => browserFor(id).watched)
   const profileOf = (id: string): Profile => {
     if (remotes.hostOf(id)) return undefined
     const { webOnly, project } = engine.getThread(id)
@@ -414,6 +414,7 @@ async function main() {
     browserTouch: async (id, what) => {
       const b = browserFor(id).awake
       if ('drag' in what) return stream.drag(what.as, what.drag, what.at, what.n)
+      if ('after' in what && what.after) await stream.drag(what.after.as, what.after.drag, what.after.at, what.after.n)
       if ('select' in what) return b.selectText(what.select.from, what.select.to, what.done).finally(() => stream.stir(id))
       if ('click' in what) await b.tap(what.click)
       else if ('type' in what) await b.type(what.type.slice(0, 5000), false, AbortSignal.timeout(30_000))
@@ -702,7 +703,7 @@ async function main() {
     const before = Object.keys(engine.settings.projects), value = await call(method, args)
     if (method === 'moveTo') sortBrowsers()
     if (method === 'getState') return { ...(value as AppState), editors: editors.list() }
-    if (method === 'saveSettings') { windows!.send('event', { type: 'settings', settings: engine.settings }); nativeTheme.themeSource = engine.settings.theme; void android.phone.changed().catch(() => {}); for (const b of browsers.values()) b.refit(); await viaProxy(); await addons.apply(); sortBrowsers(); for (const p of before) if (!engine.settings.projects[p] && hasProfile(p)) await clearProfile({ project: p }); await control.apply(); const taken = windows!.apply(); if (taken.length) throw new Error(`Saved, but another program already uses ${taken.join(' and ')}.`) }
+    if (method === 'saveSettings') { windows!.send('event', { type: 'settings', settings: engine.settings }); control.emit({ type: 'settings', settings: engine.settings }); nativeTheme.themeSource = engine.settings.theme; void android.phone.changed().catch(() => {}); for (const b of browsers.values()) b.refit(); await viaProxy(); await addons.apply(); sortBrowsers(); for (const p of before) if (!engine.settings.projects[p] && hasProfile(p)) await clearProfile({ project: p }); await control.apply(); const taken = windows!.apply(); if (taken.length) throw new Error(`Saved, but another program already uses ${taken.join(' and ')}.`) }
     return value
   }
   const setDevices = async (devices: Settings['devices']) => {

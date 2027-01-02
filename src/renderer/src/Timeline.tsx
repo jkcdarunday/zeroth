@@ -284,7 +284,7 @@ function Approval({ a, keys, fromChild, onError }: { a: ApprovalRequest; keys: b
   return (
     <div className="approval" ref={card}>
       <h3>{a.title}{fromChild && <small> (asked by a subagent)</small>}</h3>
-      <pre>{covered(a.detail)}</pre>
+      <pre className={a.tool === 'manage_threads' ? 'words' : undefined}>{covered(a.detail)}</pre>
       {denying ? (
         <form className="row" onSubmit={(e) => { e.preventDefault(); void answer('deny', String(new FormData(e.currentTarget).get('note'))) }}>
           <input name="note" autoFocus aria-label="What to do instead" placeholder="What should it do instead? (optional)" onKeyDown={(e) => e.key === 'Escape' && setDenying(false)} />
@@ -310,7 +310,8 @@ function Approval({ a, keys, fromChild, onError }: { a: ApprovalRequest; keys: b
 const SENT = { task: 'started this thread', ask: 'asks', note: 'left a note', answer: 'answered' }
 /** What the agent of another thread wrote. It must not look like something the user said. */
 function FromThread({ m, from, onOpen }: { m: Message; from: Sender; onOpen(id: string): void }) {
-  return <div className="from-thread"><header>{from.kind === 'answer' ? <CornerDownLeft /> : <MessagesSquare />}<span className="grow"><strong translate="no">{from.title}</strong> {SENT[from.kind]}</span><Button onClick={() => onOpen(from.id)}>Open</Button></header><Markdown text={m.text} /></div>
+  const covered = useCover()
+  return <div className="from-thread"><header>{from.kind === 'answer' ? <CornerDownLeft /> : <MessagesSquare />}<span className="grow"><strong translate="no">{from.title}</strong> {SENT[from.kind]}</span><Button onClick={() => onOpen(from.id)}>Open</Button></header><Markdown text={covered(m.text)} /></div>
 }
 
 function UserMessage({ m, idle, onEdit, onRewind }: { m: Message; idle: boolean; onEdit(text: string, files: boolean): void; onRewind(files: boolean): void }) {

@@ -114,6 +114,8 @@ export class BrowserTabs implements TabHost {
   get active(): AgentBrowser { return this.current ?? this.add() }
   /** The same with its page, which is only remembered at first. For those who look at it from elsewhere. */
   get awake(): AgentBrowser { const t = this.active; this.wake(t); return t }
+  /** Without opening one where there is none, since whoever only watches should change nothing. */
+  get watched(): AgentBrowser | undefined { return this.current && this.awake }
 
   add(make?: (events: PageEvents) => PageDriver): AgentBrowser {
     if (this.tabs.length >= MAX_TABS) throw new Error(`There are already ${MAX_TABS} tabs. Close one first.`)
@@ -212,6 +214,8 @@ export class BrowserTabs implements TabHost {
     if (from === this.agent) { if (this.recorder) { from.film(false); tab.film(true) } this.agent = tab }
     // A page in the background may not push itself to the front.
     if (before && before !== from) this.select(before.id)
+    // The keyboard goes along with somebody who uses the page, but the agent takes it from nobody.
+    else if (from.driver.contents?.isFocused() && !this.mine(from) && !this.mine(tab)) tab.driver.contents?.focus()
     if (typeof what === 'string') void tab.driver.load(what).catch(() => {})
   }
 

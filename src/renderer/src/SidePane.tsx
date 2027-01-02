@@ -71,7 +71,7 @@ export function SidePane({ alone, actions, jump, sides, members, panel: all, onP
   const part = (x: PaneItem, beside: boolean) => onPanel((p) => { const rest = p.items.filter((y) => y.id !== x.id); return rest.length ? { ...p, low: x.id, beside, at: p.at === x.id ? rest.at(-1)!.id : p.at } : { ...p, items: [itemOf('new'), x], at: undefined, low: x.id, beside } })
   const view = (x: PaneItem): ReactNode => (<>
     {x.kind === 'new' && <NewTab thread={thread} settings={settings} keys={keys} onShow={onShow} onVisit={onVisit} onError={onError} />}
-    {x.kind === 'browser' && isRemote && <FarBrowser key={thread.id} thread={thread} state={browser} search={settings.browser.search} onError={onError} />}
+    {x.kind === 'browser' && isRemote && <FarBrowser key={thread.id} thread={thread} state={browser} search={settings.browser.search} may={settings.remoteControl.may.includes('browser')} onError={onError} />}
     {x.kind === 'browser' && !isRemote && !alone && browser?.apart && <Empty icon={<AppWindow />} title="These pages are in a window of their own"><Button onClick={() => void api.popOutPane(thread.id, 'browser')}>Show it</Button></Empty>}
     {x.kind === 'browser' && !isRemote && (alone || !browser?.apart) && <Browser alone={alone} key={thread.id} settings={settings} onSettings={onSettings} onQuote={onQuote} thread={thread} hidden={hidden || covered} running={running} state={browser} onMark={onMark} onRecordings={onRecordings} onComment={(c) => onComments([...comments, c])} onError={onError} />}
     {x.kind === 'changes' && <Review key={thread.id} git={settings.git} onOpenThread={onOpenThread} thread={thread} onFile={(f) => onShow('file', f)} running={running} comments={comments} onComments={onComments} onError={onError} />}

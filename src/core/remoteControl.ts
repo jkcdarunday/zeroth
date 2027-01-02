@@ -102,6 +102,7 @@ export class RemoteControl {
     const at = on ? `${https ? 'https' : 'http'}://${address}:${port}` : '', print = `${at} ${cert} ${key} ${on && anywhere}`
     const known = new Set(this.o.settings().devices.map((d) => d.id))
     for (const [res, id] of [...this.watching, ...this.news, ...this.pages]) if (!known.has(id)) res.destroy()
+    if (this.o.settings().lockdown) for (const res of this.pages.keys()) res.destroy()
     this.anywhere.check()
     if (print === this.print) return
     await this.stop()
@@ -223,9 +224,12 @@ export class RemoteControl {
     if (url.pathname === '/page') {
       const device = this.device(req), thread = url.searchParams.get('thread') ?? '', as = url.searchParams.get('as') ?? ''
       if (!device) return json(401, {})
+      if (this.o.settings().lockdown) return json(403, {})
       if (!this.o.watchPage || !thread || !/^[\w-]{16,64}$/.test(as)) return json(404, {})
       res.writeHead(200, { 'content-type': 'application/octet-stream', 'cache-control': 'no-store', 'x-accel-buffering': 'no' })
       req.socket.setNoDelay?.(true)
+      // Before the first picture, which may take a while where no page is open.
+      res.flushHeaders()
       const end = this.o.watchPage(thread, as, Number(url.searchParams.get('width')), (b) => res.write(b))
       this.pages.set(res, device.id)
       res.on('close', () => { this.pages.delete(res); end() }); res.on('error', () => {})
@@ -275,6 +279,8 @@ export class RemoteControl {
     if (method === 'updateThread' && (args[1] as { approvalMode?: string })?.approvalMode === 'full') throw new Error('Full access can be given only on the computer itself.')
     if (method === 'updateThread' && ('profile' in (args[1] as object) || 'grants' in (args[1] as object))) throw new Error('Profiles can be chosen only on the computer itself.')
     if (this.o.settings().lockdown && !method.startsWith('get')) throw new Error('This computer is in lockdown.')
+    // The keyboard of the computer stays with whoever sits there.
+    if (method === 'browserNavigate' && typeof args[1] === 'object') delete (args[1] as { focus?: boolean }).focus
     const value = await this.o.call(method as keyof Api, args)
     return method === 'getState' ? { ...(value as AppState), editors: [], settings: withoutSecrets((value as AppState).settings), extensions: [], extensionsDir: '', dataDir: '' } : value
   }

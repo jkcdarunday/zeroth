@@ -204,12 +204,12 @@ export function Browser({ alone, thread, hidden, running, state, settings, onSet
         if (text && !picked.marked) void pick(true)
       }} />}
 
-      {view === 'history' && <History onOpen={(u) => nav({ url: u })} onClose={() => setView(undefined)} onError={onError} />}
-      {view === 'bookmarks' && <Bookmarks list={marks} onList={setMarks} onOpen={(u) => nav({ url: u })} onClose={() => setView(undefined)} onError={onError} />}
+      {view === 'history' && <History onOpen={(u) => nav({ url: u, focus: true })} onClose={() => setView(undefined)} onError={onError} />}
+      {view === 'bookmarks' && <Bookmarks list={marks} onList={setMarks} onOpen={(u) => nav({ url: u, focus: true })} onClose={() => setView(undefined)} onError={onError} />}
       {view === 'downloads' && <Downloads onClose={() => setView(undefined)} onError={onError} />}
       <div className={`page ${running ? 'driven' : ''} ${tab?.loading ? 'loading' : ''}`} hidden={!!view}>{tab?.external && <div className="elsewhere"><p>This tab is in your own Chrome. Watch it there.</p><Button onClick={() => tabs({ close: tab.id })}>Stop using it</Button></div>}<div ref={slot} hidden={tab?.external} />
         {!view && tab?.error && <div className="page-error"><TriangleAlert /><h2>This page cannot be shown</h2><p>{tab.error.text}</p><code translate="no">{tab.error.url}</code><div className="row"><Button kind="primary" onClick={() => nav({ url: tab.error!.url })}>Try again</Button>{tab.error.trust && <Button kind="danger" onClick={() => page('trust')}>Open it in spite of that</Button>}</div></div>}
-        {!view && !tab?.error && !url && !tab?.loading && !tab?.external && <div className="page-start">{marks.length ? <><h2>Bookmarks</h2><div className="cards">{marks.slice(0, 18).map((m) => <button key={m.url} title={m.url} onClick={() => nav({ url: m.url })} translate="no"><Globe /><span>{m.title}</span></button>)}</div></> : <p className="hint">Enter an address above, or ask the agent to open a page.</p>}</div>}</div>
+        {!view && !tab?.error && !url && !tab?.loading && !tab?.external && <div className="page-start">{marks.length ? <><h2>Bookmarks</h2><div className="cards">{marks.slice(0, 18).map((m) => <button key={m.url} title={m.url} onClick={() => nav({ url: m.url, focus: true })} translate="no"><Globe /><span>{m.title}</span></button>)}</div></> : <p className="hint">Enter an address above, or ask the agent to open a page.</p>}</div>}</div>
     </div>
   )
 }

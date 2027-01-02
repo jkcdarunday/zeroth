@@ -586,9 +586,9 @@ export class AgentBrowser {
   }
   selectOption = (ref: number, option: string) => this.inOwner<{ error?: string }>(ref, (n) => `select(${n},${JSON.stringify(option)})`)
 
-  /** Takes a picture of the page without anybody seeing how: for that its pointer goes away, and a page that is shown smaller is drawn in full size for a moment. */
+  /** Takes a picture of the page without anybody seeing how: for that its pointer goes away, and a page that is shown smaller is drawn in full size for a moment. Where neither happens, nothing has to be hidden. */
   private async unseen<T>(work: () => Promise<T>): Promise<T> {
-    const end = await this.driver.cover?.()
+    const end = this.cursorOn || (this.driver.zoom?.() ?? 1) <= .97 ? await this.driver.cover?.() : undefined
     try { return await work() } finally {
       // It has to be back on the screen as it was.
       if (end) void Promise.race([this.driver.run('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(1))))').catch(() => {}), sleep(200)]).then(() => sleep(50)).then(end)

@@ -26,6 +26,9 @@ export type GitAction =
   | { type: 'push'; force?: boolean }
   | { type: 'apply-to-project' | 'undo-revert' | 'init' }
 
+/** How far somebody who watches a page has scrolled it, and where. */
+export interface FarWay { drag: { x: number; y: number }; at: { x: number; y: number }; as: string; n: number }
+
 /** Every call the UI can make. Main implements this; the preload forwards it by name. */
 export interface Api {
   getState(): Promise<AppState>
@@ -113,8 +116,8 @@ export interface Api {
   listFolders(at: string): Promise<{ at: string; up?: string; names: string[]; git: boolean }>
   changeTasks(tasks: ScheduledTask[]): Promise<void>
   /** What the user does in a page from another device, with places as parts of its width and height. */
-  /** From a phone. Places and ways are parts of the page in sight, from 0 to 1. `select` answers with the text once it is `done`, `drag` is the whole way since the look named `as` began. */
-  browserTouch(id: string, what: { click: { x: number; y: number } } | { type: string } | { key: string } | { scroll: number } | { drag: { x: number; y: number }; at: { x: number; y: number }; as: string; n: number } | { select: { from: { x: number; y: number }; to: { x: number; y: number } }; done: boolean }): Promise<string | void>
+  /** From a phone. Places and ways are parts of the page in sight, from 0 to 1. `select` answers with the text once it is `done`, `drag` is the whole way since the look named `as` began, which comes first where it is given as `after`. */
+  browserTouch(id: string, what: { click: { x: number; y: number }; after?: FarWay } | { type: string } | { key: string } | { scroll: number } | FarWay | { select: { from: { x: number; y: number }; to: { x: number; y: number } }; done: boolean; after?: FarWay }): Promise<string | void>
   /** What is wrong with channels, by id. */
   channelState(): Promise<Record<string, string>>
   /** A code that the user writes into the chat. */

@@ -172,7 +172,8 @@ export function embeddedPage(first: BrowserWindow, session: Session, /** Shows p
       size: (view) => { limit = view; place(rect) },
       cover: async () => {
         if (!rect) return () => {}
-        const now = await wc.capturePage().catch(() => undefined)
+        // A page that is not drawn may never answer.
+        const now = await Promise.race([wc.capturePage().catch(() => undefined), new Promise<undefined>((r) => setTimeout(() => r(undefined), 500))])
         if (!now || now.isEmpty() || !rect || window.isDestroyed()) return () => {}
         covered = true
         const end = await Cover.of(window).over(view, now).catch(() => () => {})

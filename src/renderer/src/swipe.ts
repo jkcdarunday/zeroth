@@ -26,9 +26,22 @@ export function useSwipes(to: (way: Way) => Swipe | undefined) {
     const put = (x: number, how = 'none') => { const p = part(); if (p) { p.style.transition = how; p.style.transform = `translateX(${x}px)` } }
     /** Where it is while the finger is there. */
     const at = () => (swipe?.enters ? (way === 'left' ? innerWidth : -innerWidth) : 0) + by
+    /** Lets go: on to where the swipe leads, or back. */
+    const leave = (go: boolean) => {
+      const s = swipe
+      start = undefined
+      if (!s) return
+      const out = (way === 'right' ? 1 : -1) * innerWidth * (s.enters ? -1 : 1)
+      put(go === !!s.enters ? 0 : out, 'transform .2s ease-out')
+      setTimeout(() => { const p = part(); if (go) s.run?.(); else s.cancel?.(); swipe = undefined; requestAnimationFrame(() => { if (!swipe) clean(p) }) }, 200)
+    }
     const begin = (e: TouchEvent) => {
+      // A second finger, or a new one after the end of the last was never heard.
+      if (swipe && start) return leave(false)
       const t = e.touches[0]!
       start = e.touches.length === 1 && !swipe && onPhone() && getSelection()?.isCollapsed !== false ? { x: t.clientX, y: t.clientY, at: e.timeStamp, on: e.target as Element } : undefined
+      // What is replaced under the finger tells its end only itself.
+      if (start) for (const k of ['touchend', 'touchcancel'] as const) e.target?.addEventListener(k, end as EventListener, { once: true })
     }
     const move = (e: TouchEvent) => {
       if (!start) return
@@ -52,15 +65,10 @@ export function useSwipes(to: (way: Way) => Swipe | undefined) {
       put(at())
     }
     const end = (e: TouchEvent) => {
-      const s = swipe
-      if (!s || !start) { start = undefined; return }
-      start = undefined
+      if (!swipe || !start) { start = undefined; return }
       const along = way === 'right' ? speed : -speed, still = e.timeStamp - last.at > 90
       // A flick is enough, and one back takes it back.
-      const go = e.type === 'touchend' && (!still && Math.abs(along) > .35 ? along > 0 : Math.abs(by) > innerWidth * .4)
-      const out = (way === 'right' ? 1 : -1) * innerWidth * (s.enters ? -1 : 1)
-      put(go === !!s.enters ? 0 : out, 'transform .2s ease-out')
-      setTimeout(() => { const p = part(); if (go) s.run?.(); else s.cancel?.(); swipe = undefined; requestAnimationFrame(() => { if (!swipe) clean(p) }) }, 200)
+      leave(e.type === 'touchend' && (!still && Math.abs(along) > .35 ? along > 0 : Math.abs(by) > innerWidth * .4))
     }
     window.addEventListener('touchstart', begin, { passive: true }); window.addEventListener('touchmove', move, { passive: false }); window.addEventListener('touchend', end); window.addEventListener('touchcancel', end)
     return () => { clean(); window.removeEventListener('touchstart', begin); window.removeEventListener('touchmove', move); window.removeEventListener('touchend', end); window.removeEventListener('touchcancel', end) }

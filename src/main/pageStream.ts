@@ -35,7 +35,7 @@ const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 /** Sends the page in sight to phones as pictures, as it changes. */
 export class PageStream {
   private all = new Map<string, Watch>()
-  constructor(private page: (thread: string) => AgentBrowser) {}
+  constructor(private page: (thread: string) => AgentBrowser | undefined) {}
 
   /** `as` is a name that the phone made up for this look. Returns what ends it. */
   start(thread: string, as: string, width: number, send: (data: Buffer) => void): () => void {
@@ -64,18 +64,19 @@ export class PageStream {
     const w = this.all.get(as) as (Watch & { n?: number }) | undefined
     if (!w || n <= (w.n ?? 0)) return
     w.n = n; w.want = to; w.touch = at
-    w.working ??= (async () => {
+    // Begins only after it is noted as working, since it may have nothing to do and be over at once.
+    w.working ??= Promise.resolve().then(async () => {
       try {
         while (w.want.x !== w.done.x || w.want.y !== w.done.y) {
           await this.alone(w, async () => {
             const goal = w.want, at = w.touch, fresh = w.at?.x !== at.x || w.at?.y !== at.y
             w.at = at
-            await this.page(w.thread).drag({ x: goal.x - w.done.x, y: goal.y - w.done.y }, at, fresh).finally(() => { w.done = goal })
+            await (this.page(w.thread)?.drag({ x: goal.x - w.done.x, y: goal.y - w.done.y }, at, fresh) ?? Promise.resolve()).finally(() => { w.done = goal })
           })
           w.stir()
         }
       } finally { w.working = undefined }
-    })()
+    })
     await w.working
   }
   private alone<T>(w: Watch, work: () => Promise<T>): Promise<T> { const next = w.lock.then(work, work); w.lock = next.catch(() => {}); return next }
@@ -89,7 +90,9 @@ export class PageStream {
       const began = performance.now()
       try {
         let done = w.done
-        const b = this.page(w.thread), now = await this.alone(w, () => { done = w.done; return b.glance() }), bits = now.toBitmap(), other = !last || !bits.equals(last)
+        const b = this.page(w.thread)
+        if (!b) { await pause(500); continue }
+        const now = await this.alone(w, () => { done = w.done; return b.glance() }), bits = now.toBitmap(), other = !last || !bits.equals(last)
         if (!there()) return
         if (other) { changed = began; last = bits }
         // Once it stands still, the same again in full.
