@@ -1,11 +1,11 @@
 import { useEffect, useRef } from 'react'
-import { onPhone } from './phoneApp'
+import { byTouch } from './phoneApp'
 
 const usable = (el: Element | null): el is HTMLElement => el instanceof HTMLElement && el !== document.body && el.isConnected && el.checkVisibility()
 /** Gives the keyboard to the message box, unless something lies over it. */
 export function toBox() {
   // There it would bring up the keyboard, over half of what the user wants to read.
-  if (onPhone()) return
+  if (byTouch()) return
   const el = document.querySelector('.settings') ?? document.querySelector('.stage .composer textarea')
   if (!usable(el)) return
   el.focus({ preventScroll: true })

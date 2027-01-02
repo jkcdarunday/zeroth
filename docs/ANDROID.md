@@ -8,6 +8,8 @@ It shows Zeroth on your computer, from anywhere: follow threads, write to the ag
 
 The phone finds the computer by a key, over [HyperDHT](https://github.com/holepunchto/hyperdht), and talks to it directly. Nothing is stored in between, and the connection is encrypted from end to end. Only paired phones get in, and each can be removed in the same place. What they may do beyond talking to the agent is chosen there too.
 
+**On a tablet**, or a phone on its side, the list stays beside the thread, and a button or a swipe puts it away. Where there is room, the side panel stands beside them.
+
 **Several computers:** tap the name of the computer above the list of threads. Each is paired on its own.
 
 **Notifications:** tap "Notify me" below the list. The app then stays connected while it is closed, since there is no server in between that could wake it. Android shows a silent entry for that, and it takes some battery. Nothing is sent to the phone while you are using Zeroth on the computer.

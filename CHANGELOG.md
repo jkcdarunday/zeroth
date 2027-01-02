@@ -17,6 +17,7 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 ### Phones
 
 - Swipe right for the list of threads and left for the side panel, and pull menus down to close them. Menus come from below, buttons are large enough for a thumb, text is larger, and Enter makes a new line.
+- Tablets, and phones on their side, show the list beside the thread. Before, threads did not open there at all. The list can be put away, and the side panel stands beside the thread where there is room.
 - Pages of the computer follow the finger and glide on, can be zoomed with two fingers, and holding selects text to copy. They are much quicker, and pages that the computer has not loaded yet open as well.
 - Watching a page from a phone no longer makes it jump on the computer.
 - `0th relay` helps phones reach your computer where routers allow no direct way.

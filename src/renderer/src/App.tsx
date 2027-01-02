@@ -2,14 +2,14 @@ import { Mark } from './Mark'
 import { ContainerTag } from './ContainerParts'
 import type { AndroidHand } from '../../shared/android'
 import type { ContainerChoice } from '../../shared/types'
-import { ArrowLeft, ChevronDown, FolderOpen, GitBranch, HatGlasses, LayoutList, PanelRight, Plus, SquarePen, X } from 'lucide-react'
+import { ArrowLeft, ChevronDown, FolderOpen, GitBranch, HatGlasses, LayoutList, PanelLeft, PanelRight, Plus, SquarePen, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { AppState, NewThreadOptions } from '../../shared/api'
 import type { ModelRef, DesktopView, ApprovalRequest, BrowserState, DeepLink, ImageData, EngineEvent, ModelInfo, RunStatus, Settings, TerminalInfo, TextFile, Thread } from '../../shared/types'
 import { ANDROID_OPTIONS } from './Android'
 import { api, bridge, isRemote } from './api'
 import { Away } from './Away'
-import { closeTop, inApp, phoneApp } from './phoneApp'
+import { ROOMY, closeTop, inApp, phoneApp } from './phoneApp'
 import { useSwipes } from './swipe'
 import { inEditor } from './editorBridge'
 import { editorFor } from './editorContext'
@@ -209,12 +209,13 @@ export function App() {
 
   /** On a phone the list and the thread take turns. */
   const [listed, setListed] = useState(false)
-  const toList = () => { current.current = undefined; if (innerWidth <= 760) setListed(true); else setThread(undefined) }
+  const roomy = () => window.matchMedia(ROOMY).matches
+  const toList = () => { current.current = undefined; if (!roomy()) setListed(true); else setThread(undefined) }
   const turned = useRef(() => {})
   turned.current = () => { if (!listed) return; setListed(false); if (thread) openThread(thread.id).catch(fail) }
   useEffect(() => {
     // A phone that is turned has room for both again.
-    const wide = window.matchMedia('(min-width: 761px)'), see = () => { if (wide.matches) turned.current() }
+    const wide = window.matchMedia(ROOMY), see = () => { if (wide.matches) turned.current() }
     wide.addEventListener('change', see)
     return () => wide.removeEventListener('change', see)
   }, [])
@@ -501,14 +502,22 @@ export function App() {
       if (!thread || listed) return false
       if (panels[thread.id]?.open) { setPanel(thread.id, (p) => ({ ...p, open: false })); return true }
       if (summary) { setSummary(false); return true }
+      // With the list beside the thread there is nothing behind it.
+      if (roomy()) return false
       toList()
       return true
     },
   }
-  useSwipes((way) => {
-    if (!isRemote || innerWidth > 760) return undefined
+  useSwipes((way, on) => {
+    if (!isRemote) return undefined
     const close = () => { if (thread) setPanel(thread.id, (p) => ({ ...p, open: false })) }
     if (place || pulls || scheduled || shelf) return way === 'right' ? { part: '.overlay.whole', run: leave } : undefined
+    if (roomy()) {
+      if (on.closest('.sidebar')) return way === 'left' ? { part: '.sidebar', run: () => setSidebar(false) } : undefined
+      if (thread && panels[thread.id]?.open) return way === 'right' ? { part: '.pane', run: close } : undefined
+      if (way === 'left') return thread ? { part: '.pane', enters: true, begin: () => actionOf.panel(), cancel: close } : undefined
+      return sidebar ? undefined : { part: '.sidebar', enters: true, run: () => setSidebar(true) }
+    }
     if (!thread) return undefined
     if (listed) return way === 'left' ? { part: '.stage', enters: true, run: () => { setListed(false); void openThread(thread.id).catch(fail) } } : undefined
     if (panels[thread.id]?.open) return way === 'right' ? { part: '.pane', run: close } : undefined
@@ -784,9 +793,11 @@ export function App() {
   }
 
   const appActions = { onText: (x: string) => composer.current?.insert(x), onContext: (n: string, x: string) => composer.current?.attachText(n, x), aside: panel.items.flatMap((x) => (x.kind === 'app' && x.of ? [x.of] : [])), onAside: (call: string) => { if (thread) setPanel(thread.id, (p) => showItem(p, itemOf('app', call))) } }
+  /** On a tablet, where the list stays beside the thread. */
+  const listSwitch = <button className="icon list-switch" aria-label="Show or hide the list" title="List" aria-pressed={sidebar} onClick={() => setSidebar(!sidebar)}><PanelLeft /></button>
   return (
     <LookContext value={{ ...lookOf(state.settings, !!finding), contained: !!contained }}>
-    <div className={`app ${wide && panel.open && thread ? 'wide' : ''} ${isRemote ? 'remote' : ''} ${thread && !listed ? '' : 'none-open'} ${state.settings.layout}`}>
+    <div className={`app ${wide && panel.open && thread ? 'wide' : ''} ${isRemote ? 'remote' : ''} ${thread && !listed ? '' : 'none-open'} ${isRemote && !sidebar && thread ? 'list-away' : ''} ${state.settings.layout}`}>
       {!isRemote && <TopBar bare={setup} open={openTabs} threads={state.threads} current={thread?.id} statuses={statuses} waiting={new Set(approvals.map((a) => top.get(a.threadId) ?? a.threadId))}
         back={trail.at > 0} forward={trail.at < trail.ids.length - 1} onBack={() => walk(-1)} onForward={() => walk(1)} onSidebar={() => setSidebar(!sidebar)}
         onSelect={(id) => void openThread(id).catch(fail)} onClose={closeTab} onNew={() => void start()}
@@ -802,6 +813,7 @@ export function App() {
       {thread ? (
         <main className={`chat ${beginning ? 'fresh' : ''}`} data-status={run.status}>
           <header>
+            {isRemote && listSwitch}
             {isRemote && <button className="icon back" aria-label="Back to the threads" title="Back to the threads" onClick={toList}><ArrowLeft /></button>}
             {parent && <Button onClick={() => void openThread(parent.id).catch(fail)}>‹ Back to {parent.title.slice(0, 30)}</Button>}
             <div className="heading">

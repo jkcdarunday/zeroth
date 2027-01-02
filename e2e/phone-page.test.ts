@@ -118,3 +118,22 @@ it('taps and scrolls a page of the computer where the finger is', async () => {
     await p.waitForTimeout(1500); expect(await a.app.evaluate(({ webContents }) => webContents.getAllWebContents().filter((w) => /47898|about:blank/.test(w.getURL())).length)).toBe(0)
   } catch (e) { await p.screenshot({ path: '.artifacts/mob/far.png' }); await a.page.screenshot({ path: '.artifacts/mob/desk.png' }); throw e } finally { site.close() }
 })
+
+it('shows the list beside the thread on a tablet, and the side panel where there is room', async () => {
+  const at = (sel: string) => p.locator(sel).evaluate((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)] })
+  try {
+    await p.setViewportSize({ width: 1280, height: 800 }); await p.reload(); await p.locator('.thread .open').first().tap(); await p.locator('.composer').waitFor(); if (await pane()) await swipe(1000, 400, 260)
+    expect(await at('.sidebar')).toEqual([0, 290]); expect(await at('.stage')).toEqual([290, 1280]); expect(await p.getByLabel('Back to the threads').isVisible()).toBe(false)
+    // The panel stands beside the thread, and a swipe takes it away again.
+    await swipe(900, 400, -400); expect(await pane()).toBe(true); const [left, right] = await at('.pane'); expect(left).toBeGreaterThan(600); expect(right).toBe(1280); expect(await list()).toBe(true); await p.screenshot({ path: '.artifacts/tour/tab-a.png' })
+    await swipe(left! + 60, 600, 400); expect(await pane()).toBe(false)
+    // The list goes and comes with a swipe, or its button, and stays away.
+    await swipe(250, 600, -200); expect(await list()).toBe(false); await p.screenshot({ path: '.artifacts/tour/tab-b.png' }); await swipe(300, 300, 240, 0, async () => { expect(await list()).toBe(true); await p.screenshot({ path: '.artifacts/tour/tab-c.png' }) }); expect(await at('.stage')).toEqual([290, 1280])
+    await p.getByLabel('Show or hide the list').tap(); expect(await list()).toBe(false); await p.reload(); await p.locator('.thread .open').first().tap(); await p.locator('.composer').waitFor(); expect(await list()).toBe(false); await p.getByLabel('Show or hide the list').tap()
+    await p.getByLabel('Actions for this thread').first().tap(); await p.locator('.menu-box').waitFor(); await p.screenshot({ path: '.artifacts/tour/tab-d.png' }); await p.keyboard.press('Escape')
+    // Upright there is no room for three.
+    await p.setViewportSize({ width: 800, height: 1280 }); expect(await at('.stage')).toEqual([290, 800]); await swipe(700, 500, -300); expect(await at('.pane')).toEqual([0, 800]); await swipe(200, 900, 500); expect(await pane()).toBe(false)
+    // Back to the size of a phone, one thing at a time again.
+    await p.setViewportSize({ width: 390, height: 800 }); await p.waitForTimeout(400); expect(await list()).toBe(false)
+  } finally { await p.setViewportSize({ width: 390, height: 800 }) }
+})

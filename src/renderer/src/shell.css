@@ -65,7 +65,16 @@
 .palette .results button { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; border-radius: 9px; background: none; padding: 7px 11px; text-align: left; } .palette .results .on { background: var(--raised); } .palette .results .grow { min-width: 0; } .palette .results .grow > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .palette small { color: var(--dim); margin: 0; } .palette .hint-text { max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; flex: none; } .palette svg.lucide { width: 15px; height: 15px; color: var(--dim); flex: none; } .palette svg.blank { visibility: hidden; }
 .palette footer { display: flex; gap: 2px; padding: 5px; border-top: 1px solid var(--line); margin: 0; flex: none; justify-content: space-between; } .palette footer > div { display: flex; gap: 2px; } .palette footer button { border: 0; border-radius: 9px; background: none; color: var(--dim); padding: 5px 12px; } .palette footer .on { background: var(--raised); color: var(--text); }
-.remote .sidebar { width: 100%; padding: 0 10px; }
+/* From afar there is no bar above. With room for both, the list stays beside the thread unless it is put away. */
+.list-switch { display: none; }
+@media (min-width: 761px) {
+  .remote .sidebar { width: 290px; padding: 0 8px; } .remote.list-away:not([data-swipe=sidebar]) .sidebar { display: none; } .remote .list-switch { display: grid; } .remote .chat > header > .back { display: none; }
+  .remote .body-row { padding: 0; } .remote .stage { border-width: 0 0 0 1px; border-radius: 0; } .remote.list-away .stage { border: 0; }
+  .remote[data-swipe=sidebar] .sidebar { position: absolute; inset: 0 auto 0 0; z-index: 7; background: var(--side); box-shadow: 12px 0 40px var(--shade); }
+  .remote .pane { max-width: calc(100vw - 660px); }
+}
+/* Too narrow for three beside each other. */
+@media (max-width: 1100px) { .app.remote .pane { position: fixed; inset: 0; width: 100% !important; max-width: none; z-index: 5; border: 0; } .app.remote .strip [aria-label^="Make "] { display: none; } }
 
 /* The message box. */
 .flat { display: inline-flex; align-items: center; gap: 5px; border: 0; background: none; color: var(--dim); padding: 4px 7px; } .flat:hover:not(:disabled), .flat.pressed { color: var(--text); background: var(--raised); } .flat svg.lucide { width: 14px; height: 14px; } .flat svg.lucide:last-child:not(:first-child) { width: 12px; height: 12px; opacity: .7; } .flat.danger { color: var(--wait); }

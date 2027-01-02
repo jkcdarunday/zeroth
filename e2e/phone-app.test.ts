@@ -29,12 +29,16 @@ it.skipIf(!process.env.ANDROID_APP || !existsSync(apk))('pairs, shows a thread, 
   const adb = (...x: string[]) => execFileSync(path.join(TOOLS, 'android/platform-tools/adb'), ['-P', server, '-s', name, ...x], { timeout: 90_000, maxBuffer: 3e7 })
   const shot = (name: string) => writeFileSync(`.artifacts/app/${name}.png`, adb('exec-out', 'screencap', '-p'))
   /** Presses "Add" in the question about a new computer. */
-  const add = async () => { await page.waitForTimeout(5000); shot('add'); adb('shell', 'input tap 590 740') }
+  const add = async (again = false) => {
+    await page.waitForTimeout(4000)
+    // Android starts the screen anew for a change like this, and the question has to stay.
+    if (again) { adb('shell', 'settings put system font_scale 1.1'); await page.waitForTimeout(2500); adb('shell', 'settings put system font_scale 1.0'); await page.waitForTimeout(2500) }
+    shot('add'); adb('shell', 'input tap 590 740') }
   // KEEP=1 leaves the phone open until the file is gone, to look into it.
   if (process.env.KEEP) { const f = '.artifacts/app/keep.json'; writeFileSync(f, JSON.stringify({ server, name, link: (await ask('pairDevice')).app })); while (existsSync(f)) await page.waitForTimeout(1000); return }
   try {
     adb('install', '-r', apk); const { app } = await ask('pairDevice'), began = Date.now(); expect(app).toMatch(/^zeroth:\/\/pair\//)
-    adb('logcat', '-c'); adb('shell', `am start -a android.intent.action.VIEW -d '${app}'`); await add()
+    adb('logcat', '-c'); adb('shell', `am start -a android.intent.action.VIEW -d '${app}'`); await add(true)
     const log = () => adb('logcat', '-d', '-s', 'zeroth').toString()
     await expect.poll(log, { timeout: 30_000, interval: 500 }).toContain('"open"'); await expect.poll(log, { timeout: 30_000, interval: 300 }).toContain('"on"'); console.log('CONNECTED', Date.now() - began)
     // The button asks before a device is paired.
@@ -68,6 +72,8 @@ it.skipIf(!process.env.ANDROID_APP || !existsSync(apk))('pairs, shows a thread, 
       await other.apply(); const second = other.pair().app!; adb('shell', `am start -a android.intent.action.VIEW -d '${second}'`); await add(); await expect.poll(log, { timeout: 30_000, interval: 300 }).toContain(`"state":"on","of":"${/pair\/([0-9a-f]{64})/.exec(second)![1]}"`); await page.waitForTimeout(2000); shot('second')
     } finally { await other.stop() }
     front(`--es computer ${key}`); await page.waitForTimeout(3000); adb('shell', 'input tap 250 100'); await page.waitForTimeout(1000); shot('computers')
+    // As a tablet: the list and the thread beside each other.
+    adb('shell', 'input keyevent 4'); adb('shell', 'wm size 2560x1600 && wm density 320'); await page.waitForTimeout(3000); adb('shell', 'input tap 200 540'); await page.waitForTimeout(2500); shot('tablet'); adb('shell', 'wm size reset && wm density reset')
     expect(log()).not.toMatch(/SUSPENDED|"problem"/)
   } catch (e) { shot('failed'); console.log(adb('logcat', '-d', '-b', 'main,crash', '-t', '3000').toString().split('\n').filter((l) => / zeroth |bare|FATAL|AndroidRuntime:|dlopen|F DEBUG/i.test(l) && !/uiautomator/.test(l)).slice(0, 45).join('\n')); throw e }
   snap('phone-app')
