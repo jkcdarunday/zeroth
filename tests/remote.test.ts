@@ -88,11 +88,11 @@ afterEach(() => control?.stop())
 test('remote control lets in paired devices only, and not everywhere', async () => {
   const files = mkdtempSync(path.join(tmpdir(), 'hk-ui-'))
   writeFileSync(path.join(files, 'index.html'), '<title>x</title>')
-  const settings = { ...base, remoteControl: { on: true, address: '127.0.0.1', port: 47811, may: [] as string[] } } as Settings
+  const settings = { ...base, remoteControl: { on: true, address: '127.0.0.1', port: 27811, may: [] as string[] } } as Settings
   const calls: string[] = []
   control = new RemoteControl({ files, settings: () => settings, projects: () => ['/ok'], setDevices: async (d) => { settings.devices = d }, call: async (m) => { calls.push(m); return m === 'getState' ? { settings, threads: [] } : 1 } })
   await control.apply()
-  const url = 'http://127.0.0.1:47811'
+  const url = 'http://127.0.0.1:27811'
   const post = (p: string, body: unknown, headers: Record<string, string> = {}) => fetch(url + p, { method: 'POST', headers: { origin: url, ...headers }, body: JSON.stringify(body) })
   expect((await fetch(`${url}/`)).status).toBe(200)
   for (const p of ['/..%2f..%2fetc%2fpasswd', '/%2e%2e/x', '/nothing.js']) expect((await fetch(url + p)).status).toBe(404)

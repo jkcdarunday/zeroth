@@ -15,7 +15,7 @@ import relay from '../android/js/relay.mjs'
 
 it('lets a paired phone in from anywhere, and nobody else', async () => {
   const points = await testnet(3), dir = mkdtempSync(path.join(tmpdir(), 'hk-any-')); writeFileSync(path.join(dir, 'index.html'), '<title>Zeroth</title>')
-  const settings = { ...DEFAULTS, devices: [], remoteControl: { ...DEFAULTS.remoteControl, on: true, anywhere: true, port: 47899 } } as Settings
+  const settings = { ...DEFAULTS, devices: [], remoteControl: { ...DEFAULTS.remoteControl, on: true, anywhere: true, port: 27899 } } as Settings
   const control = new RemoteControl({ files: dir, data: dir, bootstrap: points.bootstrap, settings: () => settings, projects: () => [], setDevices: async (d) => { settings.devices = d; await control.apply() }, call: async (m, [id]) => (m === 'getState' ? { approvals: [{ id: 'q', threadId: 't', title: 'Run a command', detail: 'touch x' }] } : m !== 'getThread' ? 'yes' : id === 'x' ? 'x'.repeat(3_000_000) : { thread: { id, title: 'Hotels', messages: [{ role: 'assistant', text: 'Found three.' }] } }) })
   await control.apply(); await (control as unknown as { anywhere: { ready: Promise<void> } }).anywhere.ready; expect(control.error).toBeUndefined()
   const phone = async () => {
@@ -55,7 +55,7 @@ it('lets a paired phone in from anywhere, and nobody else', async () => {
 }, 30_000)
 
 it('is ready at once without a network, and can be switched off meanwhile', async () => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'hk-any-')), settings = { ...DEFAULTS, devices: [], remoteControl: { ...DEFAULTS.remoteControl, on: true, anywhere: true, port: 47898 } } as Settings
+  const dir = mkdtempSync(path.join(tmpdir(), 'hk-any-')), settings = { ...DEFAULTS, devices: [], remoteControl: { ...DEFAULTS.remoteControl, on: true, anywhere: true, port: 27898 } } as Settings
   const control = new RemoteControl({ files: dir, data: dir, bootstrap: [{ host: '127.0.0.1', port: 9 }] as never, settings: () => settings, projects: () => [], setDevices: async () => {}, call: async () => undefined })
   const began = Date.now(); await control.apply(); expect(Date.now() - began).toBeLessThan(1000); expect(control.pair().app).toMatch(/^zeroth:/)
   settings.remoteControl = { ...settings.remoteControl, on: false }; await Promise.all([control.apply(), control.apply()]); expect(control.error).toBeUndefined()
