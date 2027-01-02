@@ -4,10 +4,30 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 
 ## Next
 
-- `0th --version` prints the version.
-- An Android app reaches Zeroth on your computer from anywhere: follow threads, write to the agent and answer it. Switch on "Reachable from anywhere" in Settings, Connections, and scan the code. It knows several computers and can notify you while it is closed. See docs/ANDROID.md.
-- On phones, menus come from below, buttons are large enough for a thumb, and Enter makes a new line.
+### Highlights
+
+- **Android app:** reaches Zeroth on your computer from anywhere, to follow threads, write to the agent and answer it. Switch on "Reachable from anywhere" in Settings, Connections, and scan the code. It knows several computers and can notify you while it is closed. See docs/ANDROID.md.
+- **Threads can ask each other:** name one with `@`, as in "ask @Login fix which port it uses". It works on the question, and its answer wakes the thread that asked. An agent that has the idea itself asks you first. After 10 messages without you, they stop and ask.
+- **Private chats:** the arrow next to the pencil at Chats starts one. Nothing of it is written to disk, other threads cannot read it, and it is gone when Zeroth closes. It has no tools, or only the web if you choose so. This replaces temporary chats, which could still run commands and left traces such as unsent drafts, browser history and the work of subagents.
+
+### Security
+
+- A message that the agent of one thread wrote into another arrived as if you had written it, so "Approve for me" could take it for your permission. Such messages now name their sender and allow nothing.
+
+### Phones
+
+- Swipe right for the list of threads and left for the side panel, and pull menus down to close them. Menus come from below, buttons are large enough for a thumb, text is larger, and Enter makes a new line.
+- Pages of the computer follow the finger and glide on, can be zoomed with two fingers, and holding selects text to copy. They are much quicker, and pages that the computer has not loaded yet open as well.
+- Watching a page from a phone no longer makes it jump on the computer.
 - `0th relay` helps phones reach your computer where routers allow no direct way.
+
+### More
+
+- An agent can leave a note in another thread that wakes nobody, or start a thread and get its result back. "Messages from other threads" in the menu of a thread allows them, asks you about each, or keeps them out. Settings has a switch for all.
+- "No tools" in the permissions of a new chat: the model only talks.
+- While the agent browses, pages no longer jump when it takes a picture of them, and what you type stays in the message instead of going into the page.
+- Chats that only have the web show their globe in the sidebar again.
+- `0th --version` prints the version.
 
 ## 0.0.5 (2027-01-01)
 
@@ -99,20 +119,6 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 - With full access switched off, projects set to it still started threads with it. Threads and projects that have it now go back to the default permissions.
 - “Show the context in use” did nothing while the status line showed it, which it does from the start.
 - The list of changed files showed a wrong folder for files at the top.
-- On phones, swipe right for the list of threads and left for the side panel, and pull menus down to close them. Text is larger, and the cursor stands right behind it.
-- Watching a page from a phone no longer makes it jump on the computer, and a finger scrolls it.
-- On a phone, pages of the computer follow the finger and glide on, holding selects text to copy, and pages that the computer has not loaded yet open as well.
-- Pages of the computer are much quicker on a phone: pictures are pushed instead of asked for one by one, and the page moves with the finger at once.
-- On phones, the thread and the side panel come along with the finger in both directions, text is larger everywhere, tabs keep their names, and search has a way back.
-- While the agent browses, pages no longer jump when it takes a picture of them, and what you type stays in the message instead of going into the page.
-- Pages of the computer can be zoomed with two fingers on a phone.
-- **Private chats:** the arrow next to the pencil at Chats starts one. Nothing of it is written to disk, other threads cannot read it, and it is gone when Zeroth closes. It has no tools, or only the web if you choose so. This replaces temporary chats, which could still run commands and left traces such as unsent drafts, browser history and the work of subagents.
-- "No tools" in the permissions of a new chat: the model only talks.
-- Chats that only have the web show their globe in the sidebar again.
-- **Security:** a message that the agent of one thread wrote into another arrived as if you had written it, so "Approve for me" could take it for your permission. Such messages now name their sender and allow nothing.
-- **Threads can ask each other:** name one with `@`, as in "ask @Login fix which port it uses". It works on the question, and its answer wakes the thread that asked. An agent that has the idea itself asks you first. After 10 messages without you, both stop and ask.
-- An agent can also leave a note that wakes nobody, or start a thread and get its result back.
-- "Messages from other threads" in the menu of a thread allows them, asks you about each, or keeps them out. Settings has a switch for all.
 
 ## 0.0.4 (2026-12-31)
 
