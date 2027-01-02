@@ -125,7 +125,7 @@ export function App() {
   const [notice, setNotice] = useState<string>()
   const [second, setSecond] = useState<string>()
   /** From afar, the settings of the device. */
-  const [hereOpen, setHereOpen] = useState(false), [usageOpen, setUsageOpen] = useState(false), ownTheme = useHere().theme
+  const [hereOpen, setHereOpen] = useState(false), [usageOpen, setUsageOpen] = useState(false), { theme: ownTheme, line: ownLine } = useHere()
   const theme = isRemote && ownTheme !== 'computer' ? ownTheme : state?.settings.theme
   useEffect(() => {
     if (!theme) return
@@ -426,6 +426,9 @@ export function App() {
     await api.saveSettings(next)
     setState((x) => x && { ...x, settings: next })
   }
+  /** A device has one of its own once it was changed there. */
+  const line = (isRemote ? ownLine : undefined) ?? state?.settings.statusLine
+  const saveLine = async (statusLine: Settings['statusLine']) => (isRemote ? setHere({ line: statusLine }) : saveSettings({ statusLine }))
   const patch = (p: Parameters<typeof api.updateThread>[1]) => { if (thread) void api.updateThread(thread.id, p).catch(fail) }
   const archive = async () => { if (thread) { await api.setArchived(thread.id, true); closeTab(thread.id) } }
   const carryOut = async (t: Thread, name: string, rest: string) => {
@@ -454,7 +457,7 @@ export function App() {
         return setNotice(n ? `${n} note${n === 1 ? '' : 's'} made. See Settings, Personalization.` : 'Nothing here is worth noting for later.')
       }
       case 'settings': return openSettings()
-      case 'statusline': return saveSettings({ statusLine: { ...state!.settings.statusLine, on: !state!.settings.statusLine.on } })
+      case 'statusline': return saveLine({ ...line!, on: !line!.on })
       case 'skills': return openSettings('skills')
       case 'hooks': return openSettings('hooks')
       case 'plugins': return openSettings('plugins')
@@ -807,7 +810,7 @@ export function App() {
   /** On a tablet, where the list stays beside the thread. */
   const listSwitch = <button className="icon list-switch" aria-label="Show or hide the list" title="List" aria-pressed={sidebar} onClick={() => setSidebar(!sidebar)}><PanelLeft /></button>
   return (
-    <LookContext value={{ ...lookOf(state.settings, !!finding), contained: !!contained }}>
+    <LookContext value={{ ...lookOf(state.settings, !!finding), statusLine: line!, contained: !!contained }}>
     <div className={`app ${wide && panel.open && thread ? 'wide' : ''} ${isRemote ? 'remote' : ''} ${thread && !listed ? '' : 'none-open'} ${isRemote && !sidebar && thread ? 'list-away' : ''} ${state.settings.layout}`}>
       {!isRemote && <TopBar bare={setup} open={openTabs} threads={state.threads} current={thread?.id} statuses={statuses} waiting={new Set(approvals.map((a) => top.get(a.threadId) ?? a.threadId))}
         back={trail.at > 0} forward={trail.at < trail.ids.length - 1} onBack={() => walk(-1)} onForward={() => walk(1)} onSidebar={() => setSidebar(!sidebar)}
@@ -857,7 +860,7 @@ export function App() {
           <Composer talk={talking === thread.id ? undefined : () => setTalking(thread.id)} editor={editorFor(thread, state.editors)} voice={!!state.settings.speechServer.url} key={thread.id} handle={composer} onStart={(o) => void start('', o)} thread={thread} run={run} models={models} comments={pending} onClearComments={() => setComments((c) => ({ ...c, [thread.id]: [] }))} onSend={send} onError={fail}
             around={{ threads: state.threads, terminals: terminals[thread.id] ?? [], pages: browsers[thread.id]?.tabs.filter((t) => t.url !== 'about:blank') ?? [], servers: state.settings.mcpServers.map((s) => s.name), settings: state.settings, onSetUp: (tool, panel) => (panel ? show('android') : openSettings(tool)) }}
             keep={thread.persistent ?? state.settings.persistent} onKeep={(persistent) => void api.updateThread(thread.id, { persistent }).catch(fail)} onBackground={() => { void start(thread.loose ? '' : thread.project, {}); setNotice('Sent. The thread works in the background.') }} onSource={openFile}
-            onLine={isRemote ? undefined : (statusLine) => void saveSettings({ statusLine }).catch(fail)} onLineSettings={() => openSettings('statusline')} onChanges={() => show('changes')} />
+            onLine={(x) => void saveLine(x).catch(fail)} onLineSettings={() => openSettings('statusline')} onChanges={() => show('changes')} />
         </main>
       ) : (
         <main className="chat empty">
@@ -887,7 +890,7 @@ export function App() {
       </div>
       {isRemote && places}
       {usageOpen && <UsageHere settings={state.settings} onClose={() => setUsageOpen(false)} />}
-      {hereOpen && <HereSettings onClose={() => setHereOpen(false)} onError={fail} />}
+      {hereOpen && <HereSettings line={line!} onClose={() => setHereOpen(false)} onError={fail} />}
       {settingsOpen && (
         <SettingsPage page={settingsPage} onOpen={(id) => { setSettingsOpen(false); void openThread(id).catch(fail) }} onVisit={thread ? (url) => { setSettingsOpen(false); visit(url) } : undefined} state={state} models={models} threadId={thread?.id} project={configuring ?? thread?.project} onClose={() => { setSettingsOpen(false); setConfiguring(undefined) }}
           onReload={() => { setModels({}); loadModels(state.settings) }}

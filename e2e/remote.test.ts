@@ -177,7 +177,7 @@ it('moves by itself when the agent does it, and goes on there when moved at work
 
 it('is used from a phone after pairing', async () => {
   // A port of its own: the usual one is taken while somebody tries the app next to the tests.
-  a = await launch({ ...model.settings(), defaultApprovalMode: 'ask', remoteControl: { on: false, anywhere: false, address: '127.0.0.1', port: 47879, https: false, cert: '', key: '', may: [] } })
+  a = await launch({ ...model.settings(), defaultApprovalMode: 'ask', remoteControl: { on: false, anywhere: false, address: '127.0.0.1', port: 27879, https: false, cert: '', key: '', may: [] } })
   const { page } = a
   await newThread(page)
   model.script = ['Hello.']

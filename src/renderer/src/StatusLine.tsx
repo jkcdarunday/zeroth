@@ -1,9 +1,10 @@
-import { EyeOff, GitBranch, SlidersHorizontal } from 'lucide-react'
+import { EyeOff, GitBranch, Monitor, SlidersHorizontal } from 'lucide-react'
 import { type ReactNode, useContext, useEffect, useState } from 'react'
 import { ansiParts } from '../../shared/ansi'
 import type { Goal, RunStatus, Settings, StatusInfo, StatusItem, Thread } from '../../shared/types'
 import { api, isRemote } from './api'
 import { Button } from './Button'
+import { here, setHere } from './here'
 import { LookContext } from './look'
 import { MenuButton, type MenuEntry } from './Menu'
 import { MODES } from './Pickers'
@@ -44,7 +45,7 @@ export function StatusLine({ thread: t, run, window: limit, sample, onChange, on
   const wants = !!line.command || line.items.some((i) => i === 'branch' || i === 'changes')
   // Looked up again when something may have changed, but never several times in a row.
   useEffect(() => {
-    if (isRemote || !wants || (sample && !line.command)) return
+    if (!wants || (sample && !line.command)) return
     let gone = false
     const look = () => void api.statusLine(t.id).then((x) => { if (!gone) setInfo(x) }, () => {})
     const soon = setTimeout(look, 300)
@@ -75,7 +76,7 @@ export function StatusLine({ thread: t, run, window: limit, sample, onChange, on
   }
   const items = line.items.filter((i) => shown[i])
   const menu = (): MenuEntry[] => [
-    { label: 'Hide the status line', note: '/statusline brings it back', icon: <EyeOff />, run: () => onChange?.({ ...line, on: false }) }, { label: 'Order and own command', icon: <SlidersHorizontal />, run: onSettings }, '-',
+    { label: 'Hide the status line', note: '/statusline brings it back', icon: <EyeOff />, run: () => onChange?.({ ...line, on: false }) }, isRemote ? !!here().line && { label: 'As on the computer', icon: <Monitor />, run: () => setHere({ line: undefined }) } : { label: 'Order and own command', icon: <SlidersHorizontal />, run: onSettings }, '-',
     { title: 'Show' },
     ...(Object.keys(STATUS_ITEMS) as StatusItem[]).map((k): MenuEntry => ({ label: STATUS_ITEMS[k][0], on: line.items.includes(k), run: () => onChange?.({ ...line, items: line.items.includes(k) ? line.items.filter((x) => x !== k) : [...line.items, k] }) })),
   ]

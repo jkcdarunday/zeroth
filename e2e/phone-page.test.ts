@@ -7,7 +7,7 @@ import { type App, launch, newThread, openPane, send, snap, startDisplay, stopDi
 let a: App, b: Browser, p: Page, model: FakeModel
 beforeAll(async () => {
   await startDisplay(); model = new FakeModel(); await model.start()
-  a = await launch({ ...model.settings(), remoteControl: { on: true, anywhere: false, address: '127.0.0.1', port: 47881, https: false, cert: '', key: '', may: ['files', 'browser'] } })
+  a = await launch({ ...model.settings(), remoteControl: { on: true, anywhere: false, address: '127.0.0.1', port: 27881, https: false, cert: '', key: '', may: ['files', 'browser'] } })
   await newThread(a.page); model.script = ['```ts\nexport default defineConfig({ build: { outDir: "dist/app", emptyOutDir: true, sourcemap: "hidden" } })\n```']; await send(a.page, 'Say hello'); await waitIdle(a.page)
   const link = await a.page.evaluate(async () => (await (window as any).zeroth.invoke('pairDevice', [])).value.url as string)
   b = await chromium.launch({ executablePath: '/usr/bin/chromium' })
@@ -165,10 +165,19 @@ it('attaches a photo from the camera, and keeps it a JPEG', async () => {
 it('offers the commands that work from a phone, and opens what fits on it', async () => {
   const box = p.getByRole('textbox', { name: 'Message' }), say = async (c: string) => { await box.fill(c); await p.locator('.composer').getByRole('button', { name: /^Send/ }).tap() }
   await p.reload(); await p.locator('.thread .open').first().tap(); await box.fill('/'); await p.locator('.mentions, .menu-box, [role=listbox]').first().waitFor()
-  const offered = await p.locator('.composer').innerText(); expect(offered).toContain('/usage'); expect(offered).toContain('/context'); for (const c of ['/pet', '/hooks', '/statusline', '/quick', '/export']) expect(offered).not.toContain(c)
+  const offered = await p.locator('.composer').innerText(); expect(offered).toContain('/usage'); expect(offered).toContain('/context'); for (const c of ['/pet', '/hooks', '/quick', '/export']) expect(offered).not.toContain(c)
   await say('/usage'); const usage = p.getByRole('dialog', { name: 'Statistics' }); await usage.getByText('Tokens written', { exact: true }).waitFor(); await p.waitForTimeout(300); await p.screenshot({ path: '.artifacts/tour/usage.png' })
   expect(await usage.evaluate((e) => e.scrollWidth <= e.clientWidth && e.getBoundingClientRect().right <= innerWidth)).toBe(true); expect(await usage.getByText('Card', { exact: true }).count()).toBe(0); await usage.getByRole('button', { name: 'Close' }).tap()
   await say('/settings'); await p.getByRole('dialog', { name: 'Settings of this device' }).getByRole('button', { name: 'Close' }).tap()
   await say('/theme light'); await expect.poll(() => p.evaluate(() => document.documentElement.dataset.theme)).toBe('light'); expect(await a.page.evaluate(() => document.documentElement.dataset.theme)).toBe('dark'); await say('/theme system')
   await say('/hooks'); await p.getByText('/hooks works only on the computer itself.').waitFor(); await say('/memories off'); await p.getByText('neither uses nor makes notes').waitFor()
+})
+
+it('has a status line of its own', async () => {
+  const line = p.getByRole('group', { name: 'Status line' }), box = p.getByRole('textbox', { name: 'Message' }), say = async (c: string) => { await box.fill(c); await p.locator('.composer').getByRole('button', { name: /^Send/ }).tap() }
+  await p.reload(); await p.locator('.thread .open').first().tap(); await line.locator('.item', { hasText: /^main$|^master$/ }).waitFor()
+  await line.getByRole('button', { name: 'Status line' }).tap(); await p.waitForTimeout(300); await p.screenshot({ path: '.artifacts/tour/line.png' }); expect(await p.getByText('As on the computer').count()).toBe(0)
+  await p.locator('.menu-box').getByText('Model', { exact: true }).tap(); await line.getByText('fake-model').waitFor(); expect(await a.page.getByRole('group', { name: 'Status line' }).innerText()).not.toContain('fake-model')
+  await say('/statusline'); await line.waitFor({ state: 'detached' }); await p.reload(); await p.locator('.thread .open').first().tap(); await box.waitFor(); expect(await line.count()).toBe(0); expect(await a.page.getByRole('group', { name: 'Status line' }).count()).toBe(1)
+  await say('/statusline'); await line.getByText('fake-model').waitFor(); await line.getByRole('button', { name: 'Status line' }).tap(); await p.getByText('As on the computer').tap(); await line.getByText('fake-model').waitFor({ state: 'detached' })
 })
