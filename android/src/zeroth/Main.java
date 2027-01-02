@@ -22,6 +22,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.webkit.CookieManager;
 import android.webkit.JsPromptResult;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
@@ -46,7 +47,7 @@ public class Main extends Activity implements Link.Heard {
   /** What the web view shows, or tries to. */
   private Link.Computer at;
   private String code, thread;
-  private boolean failed;
+  private boolean failed, front;
   private WebView web;
   private LinearLayout first, buttons;
   private TextView title, said;
@@ -67,6 +68,8 @@ public class Main extends Activity implements Link.Heard {
     web.getSettings().setTextZoom((int) (100 * getResources().getConfiguration().fontScale));
     web.getSettings().setUserAgentString(web.getSettings().getUserAgentString() + " ZerothApp/2");
     web.setWebViewClient(new WebViewClient() {
+      /** Without this, Android ends the whole app with it, and the notifications too. */
+      @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { ui.post(Main.this::recreate); return true; }
       @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
         if (at != null && r.getUrl().toString().startsWith(at.home() + "/")) return false;
         // Frames inside the page stay there; only the page itself leads elsewhere.
@@ -88,6 +91,7 @@ public class Main extends Activity implements Link.Heard {
         code = null;
         web.setVisibility(View.VISIBLE);
         first.setVisibility(View.GONE);
+        seen();
       }
       @Override public void onPageFinished(WebView v, String url) { if (!failed && url.startsWith("http")) { CookieManager.getInstance().flush(); show(); } }
     });
@@ -110,7 +114,9 @@ public class Main extends Activity implements Link.Heard {
     all.addView(web);
     all.addView(first = firstPage(), new FrameLayout.LayoutParams(-1, -1));
     setContentView(all);
-    take(getIntent());
+    // Android starts this again with the same link or notification, which were taken already.
+    if (state == null && (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) take(getIntent());
+    setIntent(new Intent());
     begin();
     link.hear(this);
     if (link.notifies()) Watch.follow(this, true);
@@ -132,6 +138,7 @@ public class Main extends Activity implements Link.Heard {
     }
   }
   @Override public void open(Link.Computer c) { if (c == at) load(); }
+  @Override public void shut(Link.Computer c) { if (c == at) { tell(at.name, "Another app on this phone has taken the place that Zeroth needs.\nTrying again…", true); offer("Your computers", false, this::computers); } }
   private final Runnable again = this::load;
   private void load() {
     if (at == null) return;
@@ -143,14 +150,23 @@ public class Main extends Activity implements Link.Heard {
 
   private boolean take(Intent i) {
     if (i == null) return false;
-    if (Intent.ACTION_VIEW.equals(i.getAction())) { String c = link.pair(String.valueOf(i.getDataString())); if (c == null) return false; code = c; return true; }
+    if (Intent.ACTION_VIEW.equals(i.getAction())) {
+      // Any page or app can open such a link, so a computer that is new is asked about.
+      String text = String.valueOf(i.getDataString()), name = link.stranger(text);
+      if (name == null) { String c = link.pair(text); if (c == null) return false; code = c; return true; }
+      new AlertDialog.Builder(this).setTitle("Add " + name + "?").setMessage("Only add a computer of your own, whose link you have just opened. What you write here goes to it.").setPositiveButton("Add", (d, n) -> pair(text)).setNegativeButton("Cancel", null).show();
+      return false;
+    }
     String key = i.getStringExtra("computer");
     if (key == null) return false;
     for (Link.Computer c : link.computers) if (c.key.equals(key)) { thread = i.getStringExtra("thread"); boolean other = c != at; link.choose(c); return other; }
     return false;
   }
   @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); if (take(i)) go(); else show(); }
-  private void pair(String text) { code = link.pair(text); if (code == null) new AlertDialog.Builder(this).setMessage("That is not a pairing link of Zeroth.").setPositiveButton("OK", null).show(); else go(); }
+  private void pair(String text) {
+    if (link.stranger(text) != null && link.full()) { new AlertDialog.Builder(this).setMessage("This phone knows " + Link.MOST + " computers, which is the most it can. Remove one first.").setPositiveButton("OK", null).show(); return; }
+    code = link.pair(text); if (code == null) new AlertDialog.Builder(this).setMessage("That is not a pairing link of Zeroth.").setPositiveButton("OK", null).show(); else go();
+  }
   /** Opens the thread of a notification, as soon as the page can. */
   private void show() {
     if (thread == null) return;
@@ -249,6 +265,7 @@ public class Main extends Activity implements Link.Heard {
     title.setText(name); said.setText(text);
     busy.setVisibility(working ? View.VISIBLE : View.GONE);
     buttons.removeAllViews();
+    seen();
   }
   private void offer(String name, boolean main, Runnable what) {
     Button b = new Button(this);
@@ -277,7 +294,8 @@ public class Main extends Activity implements Link.Heard {
   @Override protected void onStart() { super.onStart(); link.use(this); }
   @Override protected void onStop() { super.onStop(); link.leave(this); }
   // The word that it is hidden can come seconds late, the one that it lost the front does not.
-  @Override protected void onResume() { super.onResume(); Watch.seen = true; }
-  @Override protected void onPause() { super.onPause(); Watch.seen = false; }
+  @Override protected void onResume() { super.onResume(); front = true; seen(); }
+  @Override protected void onPause() { super.onPause(); front = false; seen(); }
+  private void seen() { Watch.seen = front && at != null && web.getVisibility() == View.VISIBLE ? at.key : null; }
   @Override protected void onDestroy() { super.onDestroy(); ui.removeCallbacks(again); link.unhear(this); web.destroy(); }
 }

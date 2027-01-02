@@ -12,7 +12,7 @@ import { type App, launch, newThread, openPane, send, snap, startDisplay, stopDi
 
 // The Android app on Zeroth's own phone reaches the same Zeroth through the public network of HyperDHT:
 //   scripts/android-app.sh x86_64, then ANDROID_APP=1 npm run e2e -- phone-app
-const apk = path.resolve('release/zeroth-android-0.0.2-x86_64.apk'), model = new FakeModel()
+const apk = path.resolve('release/zeroth-android-0.0.3-x86_64.apk'), model = new FakeModel()
 let a: App
 beforeAll(async () => { await startDisplay(); await model.start() })
 afterAll(async () => { model.stop(); await stopDisplay() })
@@ -28,11 +28,13 @@ it.skipIf(!process.env.ANDROID_APP || !existsSync(apk))('pairs, shows a thread, 
   const server = /ANDROID_ADB_SERVER_PORT=(\d+)/.exec(mine)![1]!, name = /-s (127\.0\.0\.1:\d+)/.exec(mine)![1]!
   const adb = (...x: string[]) => execFileSync(path.join(TOOLS, 'android/platform-tools/adb'), ['-P', server, '-s', name, ...x], { timeout: 90_000, maxBuffer: 3e7 })
   const shot = (name: string) => writeFileSync(`.artifacts/app/${name}.png`, adb('exec-out', 'screencap', '-p'))
+  /** Presses "Add" in the question about a new computer. */
+  const add = async () => { await page.waitForTimeout(5000); shot('add'); adb('shell', 'input tap 590 740') }
   // KEEP=1 leaves the phone open until the file is gone, to look into it.
   if (process.env.KEEP) { const f = '.artifacts/app/keep.json'; writeFileSync(f, JSON.stringify({ server, name, link: (await ask('pairDevice')).app })); while (existsSync(f)) await page.waitForTimeout(1000); return }
   try {
     adb('install', '-r', apk); const { app } = await ask('pairDevice'), began = Date.now(); expect(app).toMatch(/^zeroth:\/\/pair\//)
-    adb('logcat', '-c'); adb('shell', `am start -a android.intent.action.VIEW -d '${app}'`)
+    adb('logcat', '-c'); adb('shell', `am start -a android.intent.action.VIEW -d '${app}'`); await add()
     const log = () => adb('logcat', '-d', '-s', 'zeroth').toString()
     await expect.poll(log, { timeout: 30_000, interval: 500 }).toContain('"open"'); await expect.poll(log, { timeout: 30_000, interval: 300 }).toContain('"on"'); console.log('CONNECTED', Date.now() - began)
     // The button asks before a device is paired.
@@ -63,7 +65,7 @@ it.skipIf(!process.env.ANDROID_APP || !existsSync(apk))('pairs, shows a thread, 
     const dir = mkdtempSync(path.join(tmpdir(), 'hk-second-')), settings = { ...DEFAULTS, devices: [], remoteControl: { ...DEFAULTS.remoteControl, on: true, anywhere: true, port: 47876 } } as Settings
     const other = new RemoteControl({ files: path.resolve('out/renderer'), data: dir, settings: () => settings, projects: () => [], setDevices: async () => {}, call: async () => undefined })
     try {
-      await other.apply(); const second = other.pair().app!; adb('shell', `am start -a android.intent.action.VIEW -d '${second}'`); await expect.poll(log, { timeout: 30_000, interval: 300 }).toContain(`"state":"on","of":"${/pair\/([0-9a-f]{64})/.exec(second)![1]}"`); await page.waitForTimeout(2000); shot('second')
+      await other.apply(); const second = other.pair().app!; adb('shell', `am start -a android.intent.action.VIEW -d '${second}'`); await add(); await expect.poll(log, { timeout: 30_000, interval: 300 }).toContain(`"state":"on","of":"${/pair\/([0-9a-f]{64})/.exec(second)![1]}"`); await page.waitForTimeout(2000); shot('second')
     } finally { await other.stop() }
     front(`--es computer ${key}`); await page.waitForTimeout(3000); adb('shell', 'input tap 250 100'); await page.waitForTimeout(1000); shot('computers')
     expect(log()).not.toMatch(/SUSPENDED|"problem"/)

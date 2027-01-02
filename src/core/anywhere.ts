@@ -37,12 +37,19 @@ export class Anywhere {
   private dht?: { destroy(): Promise<void> }
   private links = new Map<Peer, string>()
   key?: string
+  /** Over once this computer can be found, or why it cannot. */
+  ready: Promise<void> = Promise.resolve()
+  /** Counts starts and stops, so that one which was overtaken does nothing more. */
+  private turn = 0
   constructor(private o: AnywhereOptions) {}
 
   async start() {
     if (this.dht) return
+    const turn = ++this.turn
     // Has native parts, so it is loaded only where this is switched on.
-    const { default: DHT } = await import('hyperdht'), pair = DHT.keyPair(await lastingSeed(this.o.file)), dht = new DHT(this.o.bootstrap ? { bootstrap: this.o.bootstrap } : {})
+    const { default: DHT } = await import('hyperdht'), pair = DHT.keyPair(await lastingSeed(this.o.file))
+    if (turn !== this.turn) return
+    const dht = new DHT(this.o.bootstrap ? { bootstrap: this.o.bootstrap } : {})
     this.dht = dht
     const server = dht.createServer({ relayThrough: () => { const r = this.o.relay?.(); return r ? Buffer.from(r, 'hex') : null }, firewall: (key: Buffer) => !this.o.allowed(key.toString('hex')) }, (link: Peer) => {
       const peer = link.remotePublicKey.toString('hex')
@@ -50,11 +57,13 @@ export class Anywhere {
       this.links.set(link, peer); link.on('close', () => this.links.delete(link)); link.setKeepAlive(20_000)
       new Mux(link, { take: (line) => this.o.take(asNode(line), peer) })
     })
-    try { await server.listen(pair) } catch (e) { await this.stop(); throw e }
     this.key = pair.publicKey.toString('hex')
+    // Becoming known takes seconds, and without a network much longer. Nothing waits for that.
+    this.ready = server.listen(pair).catch(async (e: Error) => { if (turn !== this.turn) return; await this.stop(); throw e })
+    this.ready.catch(() => {})
   }
 
   /** Ends the connections of those that may no longer connect. */
   check() { for (const [link, peer] of this.links) if (!this.o.allowed(peer)) link.destroy() }
-  async stop() { const d = this.dht; this.dht = this.key = undefined; this.links.clear(); await d?.destroy() }
+  async stop() { this.turn++; const d = this.dht; this.dht = this.key = undefined; this.links.clear(); await d?.destroy() }
 }

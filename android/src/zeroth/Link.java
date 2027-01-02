@@ -34,7 +34,7 @@ final class Link {
     String host() { return "127.0.0." + number; }
     String home() { return "http://" + host() + ":" + PORT; }
   }
-  interface Heard { /** The way to this computer is open on this phone, which does not mean that it answers. */ void open(Computer c); }
+  interface Heard { /** The way to this computer is open on this phone, which does not mean that it answers. */ void open(Computer c); /** Another app has the place where it would be. It is tried again. */ default void shut(Computer c) {} }
 
   private static Link one;
   static Link of(Context c) { if (one == null) one = new Link(c.getApplicationContext()); return one; }
@@ -69,6 +69,14 @@ final class Link {
   boolean notifies() { return kept.getBoolean("notify", false); }
   void notifies(boolean on) { kept.edit().putBoolean("notify", on).apply(); }
 
+  /** The computer that a pairing link is about, as it would be called, when this phone does not know it yet. */
+  String stranger(String text) {
+    Matcher m = PAIR.matcher(text);
+    if (!m.matches()) return null;
+    for (Computer x : computers) if (x.key.equals(m.group(1))) return null;
+    return m.group(2) == null || m.group(2).isEmpty() ? "this computer" : android.net.Uri.decode(m.group(2));
+  }
+  boolean full() { return computers.size() >= MOST; }
   /** Takes a pairing link and answers with its code, which works once. What stays is the key of the computer. */
   String pair(String text) {
     Matcher m = PAIR.matcher(text);
@@ -76,7 +84,7 @@ final class Link {
     Computer c = null;
     for (Computer x : computers) if (x.key.equals(m.group(1))) c = x;
     String name = m.group(2) == null || m.group(2).isEmpty() ? "Computer" : android.net.Uri.decode(m.group(2));
-    if (c == null && computers.size() == MOST) computers.remove(MOST - 1);
+    if (c == null && full()) return null;
     if (c != null) c.name = name; else computers.add(c = new Computer(m.group(1), free(), name));
     save(); choose(c); serve();
     return m.group(3);
@@ -111,6 +119,7 @@ final class Link {
     try {
       JSONObject o = new JSONObject(line);
       if (o.has("ready")) { ready = true; serve(); }
+      if (o.has("problem") && o.has("of")) for (Computer c : computers) if (c.key.equals(o.getString("of"))) for (Heard h : new ArrayList<>(heard)) h.shut(c);
       if (o.has("open")) for (Computer c : computers) if (c.key.equals(o.getString("open")) && open.add(c.key)) for (Heard h : new ArrayList<>(heard)) h.open(c);
     } catch (JSONException e) { throw new RuntimeException(e); }
   }

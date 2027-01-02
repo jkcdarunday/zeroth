@@ -14,7 +14,7 @@ export async function lastingSeed(file: string): Promise<Buffer> {
 /** Passes on what phones and computers send each other when no direct way opens. It cannot read any of it. Runs on a computer with a public address. */
 export async function startRelay(o: { file: string; port?: number; bootstrap?: unknown[]; onPair?(): void }): Promise<{ key: string; stop(): Promise<void> }> {
   const { default: DHT } = await import('hyperdht'), { default: relay } = await import('blind-relay')
-  const dht = new DHT({ ...(o.port && { port: o.port }), ...(o.bootstrap && { bootstrap: o.bootstrap }) }), pair = DHT.keyPair(await lastingSeed(o.file))
+  const dht = new DHT({ ...(o.port && { port: o.port, anyPort: false }), ...(o.bootstrap && { bootstrap: o.bootstrap }) }), pair = DHT.keyPair(await lastingSeed(o.file))
   const both = new relay.Server({ createStream: (x) => dht.createRawStream({ ...x, framed: true }) })
   const server = dht.createServer({}, (link) => {
     link.setKeepAlive(5000); link.on('error', () => {})

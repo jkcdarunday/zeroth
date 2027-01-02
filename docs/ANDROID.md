@@ -5,7 +5,7 @@ It shows Zeroth on your computer, from anywhere: follow threads, write to the ag
 1. On the computer, open **Settings, Connections**. Switch on **Remote control** and **Reachable from anywhere**, and choose **Pair a device**.
 2. In the app, choose **Scan the code**, or copy the link over and choose **Paste the link**.
 
-The phone finds the computer by a key, over [HyperDHT](https://github.com/holepunchto/hyperdht), and talks to it directly. Nothing is stored in between, and the connection is encrypted from end to end. Only paired phones get a connection, and each can be removed in the same place. What they may do beyond talking to the agent is chosen there too.
+The phone finds the computer by a key, over [HyperDHT](https://github.com/holepunchto/hyperdht), and talks to it directly. Nothing is stored in between, and the connection is encrypted from end to end. Only paired phones get in, and each can be removed in the same place. What they may do beyond talking to the agent is chosen there too.
 
 **Several computers:** tap the name of the computer above the list of threads. Each is paired on its own.
 

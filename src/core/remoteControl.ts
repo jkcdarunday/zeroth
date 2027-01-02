@@ -10,6 +10,7 @@ import type { Device, DeviceRight, EngineEvent, ScheduledTask, Settings, Thread 
 import type { Duplex } from 'node:stream'
 import { Anywhere } from './anywhere'
 import { ownCertificate } from './certificate'
+import { relayKey } from '../shared/relayKey'
 
 /** What a paired device may ask for: follow the work, talk to the agent, answer it. Nothing that changes
  *  settings, runs commands directly or writes files, so that a lost phone cannot widen its own rights. */
@@ -88,7 +89,7 @@ export class RemoteControl {
 
   constructor(private o: RemoteControlOptions) {
     this.anywhere = new Anywhere({
-      file: path.join(o.data ?? '.', 'anywhere.key'), bootstrap: o.bootstrap, relay: () => /^[0-9a-f]{64}$/.exec(o.settings().remoteControl.relay ?? '')?.[0] ?? '', take: (s: Duplex, peer) => { this.peers.set(s, peer); this.far?.emit('connection', s) },
+      file: path.join(o.data ?? '.', 'anywhere.key'), bootstrap: o.bootstrap, relay: () => relayKey(o.settings().remoteControl.relay) ?? '', take: (s: Duplex, peer) => { this.peers.set(s, peer); this.far?.emit('connection', s) },
       allowed: (peer) => o.settings().devices.some((d) => d.peer === peer) || (!!this.code && Date.now() < this.code.until),
     })
   }
@@ -96,8 +97,10 @@ export class RemoteControl {
   /** A certificate of our own is unknown to devices until they are told to trust it. */
   get ownAuthority() { return !!this.authority }
 
-  /** Follows the settings. */
-  async apply() {
+  private applying: Promise<void> = Promise.resolve()
+  /** Follows the settings, one change after the other. */
+  apply(): Promise<void> { return (this.applying = this.applying.catch(() => {}).then(() => this.follow())) }
+  private async follow() {
     const { on, anywhere, address, port, https, cert, key } = this.o.settings().remoteControl
     const at = on ? `${https ? 'https' : 'http'}://${address}:${port}` : '', print = `${at} ${cert} ${key} ${on && anywhere}`
     const known = new Set(this.o.settings().devices.map((d) => d.id))
@@ -130,7 +133,8 @@ export class RemoteControl {
     })
     if (anywhere) {
       this.far = createServer({ keepAliveTimeout: 10 * 60_000 }, answer)
-      await this.anywhere.start().catch((e: Error) => { this.error = `Phones cannot come from anywhere: ${e.message}` })
+      const failed = (e: Error) => { this.error = `Phones cannot come from anywhere: ${e.message}` }
+      await this.anywhere.start().then(() => void this.anywhere.ready.catch(failed), failed)
     }
     this.beat = setInterval(() => { for (const res of [...this.watching.keys(), ...this.news.keys()]) res.write(':\n\n') }, 25_000)
   }
@@ -172,11 +176,11 @@ export class RemoteControl {
   }
 
   /** Only what a phone shows as a notification, since everything else would use up its battery and its data. */
-  private async tell(e: EngineEvent) {
+  private async tell(e: EngineEvent, to: Iterable<ServerResponse> = this.news.keys()) {
     if (e.type === 'status' && e.status !== 'idle') this.busy.add(e.threadId)
     const ended = e.type === 'status' && e.status === 'idle' && this.busy.delete(e.threadId)
     if (!this.news.size) return
-    const send = (n: News) => { for (const res of this.news.keys()) res.write(`data: ${JSON.stringify(n)}\n\n`) }
+    const send = (n: News) => { for (const res of to) res.write(`data: ${JSON.stringify(n)}\n\n`) }
     if (e.type === 'approval-resolved') return send({ done: e.id })
     if (!(ended || e.type === 'approval') || this.o.there?.()) return
     const { thread } = (await this.o.call('getThread', [e.type === 'approval' ? e.request.threadId : e.threadId])) as { thread: Thread }
@@ -184,6 +188,13 @@ export class RemoteControl {
     if (thread.temporary) return void ((e.type === 'approval' || !thread.parentId) && send({ id: e.type === 'approval' ? e.request.id : thread.id, thread: thread.parentId ?? thread.id, title: 'Private chat', text: e.type === 'approval' ? 'Needs you' : 'Finished', ...(e.type === 'approval' && { asks: true }) }))
     if (e.type === 'approval') return send({ id: e.request.id, thread: thread.parentId ?? thread.id, title: e.request.options ? `${thread.title} has a question` : `${thread.title} needs your approval`, text: (e.request.options ? e.request.title : `${e.request.title}\n${e.request.detail}`).slice(0, 300), asks: true })
     if (!thread.parentId) send({ id: thread.id, thread: thread.id, title: thread.title, text: (thread.messages.findLast((m) => m.role === 'assistant' && m.text.trim())?.text ?? 'Finished').slice(0, 300) })
+  }
+
+  /** What waits for the user when a phone connects, since it may have missed that. Apps that do not know the first line leave it out. */
+  private async catchUp(res: ServerResponse) {
+    const { approvals } = (await this.o.call('getState', [])) as AppState
+    res.write(`pending: ${JSON.stringify(approvals.map((a) => a.id))}\n\n`)
+    if (!this.o.there?.()) for (const request of approvals) await this.tell({ type: 'approval', request }, [res])
   }
 
   private device(req: IncomingMessage): Device | undefined {
@@ -217,6 +228,7 @@ export class RemoteControl {
       res.write(':\n\n')
       const list = url.searchParams.get('only') === 'news' ? this.news : this.watching
       list.set(res, device.id)
+      if (list === this.news) void this.catchUp(res).catch(() => {})
       res.on('close', () => list.delete(res))
       res.on('error', () => {})
       return

@@ -71,7 +71,9 @@ export async function cli(argv: string[]): Promise<number> {
     if (o.help || !command || command === 'help') { process.stdout.write(`${HELP}\n`); return o.help || command ? 0 : 2 }
     if (!['run', 'review', 'threads', 'models', 'serve', 'relay'].includes(command)) throw new Misuse(`There is no command "${command}".`)
     if (command === 'relay') {
-      const port = Number(o.port ?? 49737), relay = await startRelay({ file: path.join(ownFolder(homedir(), 'cli', '.'), 'relay.key'), port })
+      const port = Number(o.port ?? 49737)
+      if (!Number.isInteger(port) || port < 1 || port > 65_535) throw new Misuse('--port must be a number from 1 to 65535.')
+      const relay = await startRelay({ file: path.join(ownFolder(homedir(), 'cli', '.'), 'relay.key'), port }).catch((e: NodeJS.ErrnoException) => { throw e.code === 'EADDRINUSE' || /address already in use/i.test(e.message) ? new Error(`UDP port ${port} is in use, perhaps by Zeroth itself. Choose another with --port.`) : e })
       process.stdout.write(`${relay.key}\n`)
       say(`This relay runs on UDP port ${port}, which has to be open to the internet. On your computer, put the key above into Settings, Connections, Relay.`)
       await new Promise((end) => { process.once('SIGINT', end); process.once('SIGTERM', end) })
