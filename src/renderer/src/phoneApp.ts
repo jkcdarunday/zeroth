@@ -10,6 +10,10 @@ export const phoneApp = {
   state: () => ask({ do: 'state' }),
   /** Keeps the connection while the app is closed, to say when something needs the user. */
   notify: (on: boolean) => ask({ do: 'notify', on }),
+  /** Whether the app can save files, which the first ones could not. */
+  saves: Number(/ZerothApp\/(\d+)/.exec(navigator.userAgent)?.[1]) >= 3,
+  /** Fetches a file from the computer into the downloads of the phone. */
+  save: (path: string, name: string) => void ask({ do: 'save', path, name }),
   computers: () => void ask({ do: 'computers' }),
   /** The bars of the phone take the colour of the page. */
   colour: () => { const c = getComputedStyle(document.documentElement); void ask({ do: 'colour', bar: c.getPropertyValue('--bg').trim(), light: document.documentElement.dataset.theme === 'light' }) },

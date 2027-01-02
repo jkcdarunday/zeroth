@@ -70,7 +70,7 @@ public class Main extends Activity implements Link.Heard {
     web.getSettings().setDomStorageEnabled(true);
     web.getSettings().setAllowFileAccess(false);
     web.getSettings().setTextZoom((int) (100 * getResources().getConfiguration().fontScale));
-    web.getSettings().setUserAgentString(web.getSettings().getUserAgentString() + " ZerothApp/2");
+    web.getSettings().setUserAgentString(web.getSettings().getUserAgentString() + " ZerothApp/3");
     web.setWebViewClient(new WebViewClient() {
       /** Without this, Android ends the whole app with it, and the notifications too. */
       @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { ui.post(Main.this::recreate); return true; }
@@ -110,7 +110,7 @@ public class Main extends Activity implements Link.Heard {
       /** How the page asks this app for something, see phoneApp.ts. Pages shown inside that page have other addresses. */
       @Override public boolean onJsPrompt(WebView v, String url, String what, String data, JsPromptResult answer) {
         if (!"zeroth-app".equals(what)) return false;
-        if (at == null || !url.startsWith(at.home() + "/")) { answer.cancel(); return true; }
+        if (at == null || !url.startsWith(at.home() + "/") || url.startsWith(at.home() + "/handed/")) { answer.cancel(); return true; }
         try { answer.confirm(asked(new JSONObject(data)).toString()); } catch (JSONException e) { answer.cancel(); }
         return true;
       }
@@ -190,6 +190,7 @@ public class Main extends Activity implements Link.Heard {
   private JSONObject asked(JSONObject o) throws JSONException {
     switch (o.optString("do")) {
       case "computers": ui.post(this::computers); break;
+      case "save": Saved.fetch(this, at.home(), o.optString("path"), o.optString("name")); break;
       case "notify": if (o.optBoolean("on")) notifying(); else { link.notifies(false); Watch.follow(this, false); } break;
       case "colour": {
         boolean light = o.optBoolean("light");

@@ -49,8 +49,11 @@ it.skipIf(!process.env.ANDROID_APP || !existsSync(apk))('pairs, shows a thread, 
     const thread = async () => (await ask('getThread', (await ask('getState')).threads[0].id)).thread.messages.map((m: any) => m.text)
     // Enter makes a new line on a phone, so this presses Ctrl as well.
     const write = async (text: string, tap = true) => { if (tap) adb('shell', 'input tap 300 1020'); await page.waitForTimeout(1200); adb('shell', `input text ${text}`); adb('shell', 'input keycombination 113 66') }, front = (x = '') => adb('shell', `am start -n io.github.jkcdarunday.zeroth/zeroth.Main ${x}`)
-    model.script = ['Heard you.', 'Still here.']; adb('shell', 'input tap 130 385'); await page.waitForTimeout(1500); await write('From%sthe%sphone')
+    model.script = ['Heard you.', 'Still here.']; adb('shell', 'input tap 130 555'); await page.waitForTimeout(1500); await write('From%sthe%sphone')
     await expect.poll(thread, { timeout: 15_000 }).toContain('Heard you.'); expect(await thread()).toContain('From the phone'); shot('thread')
+    // A file of the computer lands in the downloads of the phone.
+    model.script = ['```mermaid\ngraph LR; A-->B\n```']; await write('Draw', false); await expect.poll(async () => (await thread()).join(), { timeout: 15_000 }).toContain('mermaid'); await page.waitForTimeout(2500); adb('shell', 'input keyevent 4'); await page.waitForTimeout(1500); shot('code')
+    adb('shell', 'input tap 527 630'); await expect.poll(() => adb('shell', 'ls -la /sdcard/Download').toString(), { timeout: 15_000, interval: 500 }).toMatch(/diagram\.svg/); shot('saved'); expect(adb('shell', 'cat /sdcard/Download/diagram.svg').toString()).toContain('</svg>')
     // Out of sight and back.
     adb('shell', 'input keyevent 3'); await page.waitForTimeout(8000); const quiet = log().split('\n').length; front(); await expect.poll(() => log().split('\n').slice(quiet - 1).join(), { timeout: 15_000, interval: 200 }).toContain('"on"')
     await page.waitForTimeout(1500); await write('Again', false); await expect.poll(thread, { timeout: 15_000 }).toContain('Still here.'); expect(await thread()).toContain('Again')
@@ -74,7 +77,7 @@ it.skipIf(!process.env.ANDROID_APP || !existsSync(apk))('pairs, shows a thread, 
     } finally { await other.stop() }
     front(`--es computer ${key}`); await page.waitForTimeout(3000); adb('shell', 'input tap 250 100'); await page.waitForTimeout(1000); shot('computers')
     // As a tablet: the list and the thread beside each other.
-    adb('shell', 'input keyevent 4'); adb('shell', 'wm size 2560x1600 && wm density 320'); await page.waitForTimeout(3000); adb('shell', 'input tap 200 540'); await page.waitForTimeout(2500); shot('tablet'); adb('shell', 'wm size reset && wm density reset')
+    adb('shell', 'input keyevent 4'); adb('shell', 'wm size 2560x1600 && wm density 320'); await page.waitForTimeout(3000); adb('shell', 'input tap 200 710'); await page.waitForTimeout(2500); shot('tablet'); adb('shell', 'wm size reset && wm density reset')
     expect(log()).not.toMatch(/SUSPENDED|"problem"/)
   } catch (e) { shot('failed'); console.log(adb('logcat', '-d', '-b', 'main,crash', '-t', '3000').toString().split('\n').filter((l) => / zeroth |bare|FATAL|AndroidRuntime:|dlopen|F DEBUG/i.test(l) && !/uiautomator/.test(l)).slice(0, 45).join('\n')); throw e }
   snap('phone-app')

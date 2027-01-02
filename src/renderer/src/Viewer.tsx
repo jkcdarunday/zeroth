@@ -3,6 +3,7 @@ import { type PointerEvent, useEffect, useRef, useState } from 'react'
 import type { ImageData } from '../../shared/types'
 import { api } from './api'
 import { useGiveBack } from './focus'
+import { base64 } from './share'
 
 export interface Picture { src: string; name: string; part?: ImageData['part'] }
 export const pictureOf = (i: ImageData, name = 'Picture'): Picture => ({ src: `data:${i.mime};base64,${i.base64}`, name, part: i.part })
@@ -24,9 +25,14 @@ export async function toPng(src: string, part?: ImageData['part']): Promise<Blob
 }
 export const base64Of = (b: Blob) => new Promise<string>((yes, no) => { const r = new FileReader(); r.onload = () => yes(String(r.result).split(',')[1]!); r.onerror = () => no(r.error); r.readAsDataURL(b) })
 export const copyPicture = async (src: string, part?: ImageData['part']) => navigator.clipboard.write([new ClipboardItem({ 'image/png': toPng(src, part) })])
+/** What a data address holds. Fetching one is not allowed in this window. */
+function within(src: string): string {
+  const [head, data] = [src.slice(0, src.indexOf(',')), src.slice(src.indexOf(',') + 1)]
+  return head.endsWith(';base64') ? data : base64(decodeURIComponent(data))
+}
 export async function savePicture({ src, name, part }: Picture) {
   const mime = part ? 'image/png' : /^data:([^;,]+)/.exec(src)?.[1] ?? 'image/png', end = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'image/svg+xml': 'svg' }[mime] ?? 'png'
-  await api.saveAs(`${(name.split('/').pop() ?? 'picture').replace(/\.\w+$/, '')}.${end}`, await base64Of(part ? await toPng(src, part) : await (await fetch(src)).blob()))
+  await api.saveAs(`${(name.split('/').pop() ?? 'picture').replace(/\.\w+$/, '')}.${end}`, part ? await base64Of(await toPng(src, part)) : within(src))
 }
 
 export function Viewer({ pictures, at, onMark, onClose, onError }: { pictures: Picture[]; at: number; onMark(i: ImageData): void; onClose(): void; onError(e: unknown): void }) {

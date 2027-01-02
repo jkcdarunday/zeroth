@@ -10,18 +10,19 @@ import type { Device, DeviceRight, EngineEvent, ScheduledTask, Settings, Thread 
 import type { Duplex } from 'node:stream'
 import { Anywhere } from './anywhere'
 import { ownCertificate } from './certificate'
+import { HandedOut, pagePolicy } from './handedOut'
 import { relayKey } from '../shared/relayKey'
 
 /** What a paired device may ask for: follow the work, talk to the agent, answer it. Nothing that changes
  *  settings, runs commands directly or writes files, so that a lost phone cannot widen its own rights. */
-const ALLOWED = ['dots', 'pages', 'readPage', 'createPage', 'writePage', 'changePage', 'pageVersions', 'pageVersion', 'addPagePicture', 'pagePicture', 'askPage', 'stopPageAsk', 'getState', 'getThread', 'projectInfo', 'createThread', 'updateThread', 'sideChat', 'rewind', 'retry', 'transcript', 'setArchived', 'fork', 'editMessage', 'unqueue', 'arrangeQueue', 'goalLimits', 'keepFile', 'search', 'send', 'approvePlan', 'aside', 'getSkills', 'listRoles', 'setRole',
-  'findFiles', 'readFile', 'listDir', 'threadFolders', 'terminalReplay', 'getChanges', 'pictureAt', 'contextUse', 'statistics', 'statusLine', 'stop', 'hurry', 'resolveApproval', 'listModels', 'listPulls', 'viewPull', 'projectPack', 'browserShot', 'browserSeen', 'recordings',
+const ALLOWED = ['dots', 'pages', 'readPage', 'createPage', 'writePage', 'changePage', 'pageVersions', 'pageVersion', 'addPagePicture', 'pagePicture', 'askPage', 'stopPageAsk', 'createDot', 'changeDot', 'cancelWake', 'removeDot', 'removePage', 'getState', 'getThread', 'projectInfo', 'createThread', 'updateThread', 'sideChat', 'rewind', 'retry', 'transcript', 'setArchived', 'fork', 'editMessage', 'chooseAnswer', 'suggestions', 'followUps', 'unqueue', 'arrangeQueue', 'goalLimits', 'keepFile', 'search', 'send', 'approvePlan', 'aside', 'getSkills', 'listRoles', 'setRole',
+  'findFiles', 'searchText', 'searchProject', 'showPage', 'saveAs', 'readFile', 'listDir', 'threadFolders', 'terminalReplay', 'getChanges', 'pictureAt', 'contextUse', 'statistics', 'statusLine', 'stop', 'hurry', 'resolveApproval', 'listModels', 'listPulls', 'viewPull', 'projectPack', 'browserShot', 'browserSeen', 'recordings',
   'recordingFrame', 'taskTimes', 'connectHost', 'takeLink', 'transcribe', 'speak', 'language'] as const satisfies (keyof Api)[]
 /** What a device may change about a thread. Anything else would let it reach further: its folder, its sites, its permissions. */
 const OF_THREAD = ['title', 'model', 'approvalMode', 'effort', 'pinned', 'unread', 'planning', 'findings', 'start', 'recap', 'follow', 'persistent', 'preset', 'inbox', 'memories']
 /** What the user can open to devices as well. */
 const RIGHTS: Record<DeviceRight, (keyof Api)[]> = {
-  files: ['saveFile', 'editLine', 'fileVersions', 'fileVersion', 'buildTex', 'searchText', 'listFolders', 'deleteThread', 'handOff', 'placesFor', 'moveThread'],
+  files: ['saveFile', 'editLine', 'fileVersions', 'fileVersion', 'buildTex', 'listFolders', 'deleteThread', 'handOff', 'placesFor', 'moveThread'],
   terminals: ['terminalStart', 'terminalWrite', 'terminalResize', 'terminalClose', 'runCommand'],
   browser: ['browserNavigate', 'browserTabs', 'browserTouch'],
   schedules: ['changeTasks', 'runTask', 'testTask', 'nextTimes'],
@@ -66,6 +67,8 @@ export interface RemoteControlOptions {
   there?(): boolean
   /** Sends the pages of a thread as pictures until what it returns is called. Only where there is a browser. */
   watchPage?(thread: string, as: string, width: number, send: (data: Buffer) => void): () => void
+  /** What pages written by an agent can load, by its path. */
+  library?(path: string): string | undefined
   /** Meeting points for phones from anywhere, in tests. */
   bootstrap?: unknown[]
 }
@@ -80,6 +83,7 @@ export class RemoteControl {
   /** Phones with the page closed, which want to know only when something needs the user. */
   private news = new Map<ServerResponse, string>()
   private pages = new Map<ServerResponse, string>()
+  private handed = new HandedOut()
   private busy = new Set<string>()
   private authority?: string
   private beat?: ReturnType<typeof setInterval>
@@ -249,6 +253,23 @@ export class RemoteControl {
       res.on('close', () => { this.pages.delete(res); end() }); res.on('error', () => {})
       return
     }
+    // Asked for by a page without an origin, so without the cookie. The same for everybody.
+    if (url.pathname.startsWith('/lib/')) {
+      const library = this.o.library?.(url.pathname.slice(4))
+      if (!library) return json(404, {})
+      res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'access-control-allow-origin': '*' }); res.end(library)
+      return
+    }
+    if (url.pathname.startsWith('/handed/')) {
+      if (!this.device(req)) return json(401, {})
+      const thing = this.handed.get(url.pathname.slice(8))
+      if (!thing) return json(404, {})
+      if (thing.name !== undefined) { res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': thing.data.length, 'content-disposition': 'attachment', 'cache-control': 'no-store' }); res.end(thing.data); return }
+      res.removeHeader('x-frame-options')
+      const at = ['http', 'https'].map((s) => `${s}://${req.headers.host}/lib/`).join(' ')
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': `${pagePolicy(at)}; frame-ancestors 'self'` }); res.end(thing.data)
+      return
+    }
     const plain = (type: string, data: string | Buffer) => { res.writeHead(200, { 'content-type': type, 'cache-control': 'no-cache' }); res.end(data) }
     if (url.pathname === '/worker.js') return plain('text/javascript', WORKER)
     if (url.pathname === '/app.webmanifest') return plain('application/manifest+json', MANIFEST)
@@ -294,6 +315,8 @@ export class RemoteControl {
     if (method === 'updateThread' && ('profile' in (args[1] as object) || 'grants' in (args[1] as object))) throw new Error('Profiles can be chosen only on the computer itself.')
     if (method === 'updateThread' && Object.keys(args[1] as object).some((k) => !OF_THREAD.includes(k))) throw new Error('That can be changed only on the computer itself.')
     if (this.o.settings().lockdown && !method.startsWith('get')) throw new Error('This computer is in lockdown.')
+    if (method === 'showPage') return `/handed/${this.handed.put({ data: Buffer.from(String(args[0]).slice(0, 5_000_000).replaceAll('zeroth-page://lib/', '/lib/')) })}`
+    if (method === 'saveAs') return `/handed/${this.handed.put({ name: String(args[0]), data: Buffer.from(String(args[1]), 'base64') })}`
     // The keyboard of the computer stays with whoever sits there.
     if (method === 'browserNavigate' && typeof args[1] === 'object') delete (args[1] as { focus?: boolean }).focus
     const value = await this.o.call(method as keyof Api, args)

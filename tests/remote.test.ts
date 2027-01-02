@@ -143,4 +143,7 @@ test('lets a device change only what belongs to following a thread', async () =>
   expect(reached).toEqual([])
   for (const patch of [{ title: 'x' }, { model: { providerId: 'a', model: 'b' } }, { approvalMode: 'auto' }, { memories: 'off' }, { start: undefined }]) await control.run('updateThread', ['t', patch])
   expect(reached).toHaveLength(5)
+  // What is handed out is kept here, and never saved on the computer.
+  for (const [method, args] of [['saveAs', ['a.txt', 'aGk=']], ['showPage', ['<p>hi</p>']]] as const) expect(await control.run(method, [...args])).toMatch(/^\/handed\/[\w-]{32}$/)
+  expect(reached).toHaveLength(5)
 })

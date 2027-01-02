@@ -82,7 +82,7 @@ export function Sidebar({ threads: all, second, statuses, approvals, hosts, doin
         <button className="icon" aria-label="Search" title="Search threads, files and commands" onClick={onSearch}><Search /></button></div>
       <div className="places-nav">
         <Button icon={<SquarePen />} className={`entry new ${!here && all.find((t) => t.id === current)?.empty ? 'on' : ''}`} onClick={() => d.start()}>New thread</Button>
-        {isRemote && settings.remoteControl.may.includes('schedules') && <Button icon={<Clock />} className="entry" onClick={() => onGo('scheduled')}>Scheduled</Button>}
+        {isRemote && (['scheduled', 'dots', 'space'] as const).filter((k) => k !== 'scheduled' || settings.remoteControl.may.includes('schedules')).map((k) => { const [label, Icon] = ENTRIES[k]; return <Button icon={<Icon />} key={k} className={`entry ${k === here ? 'on' : ''}`} onClick={() => onGo(k)}>{label}</Button> })}
         {!isRemote && !customize && <>
           {entries.map((k) => { const [name, Icon] = ENTRIES[k]; return <Button icon={<Icon />} key={k} className={`entry ${k === 'pulls' ? 'code-only' : ''} ${k === here ? 'on' : ''}`} onClick={() => onGo(k)}>{name}</Button> })}
           <MenuButton icon={<LayoutGrid />} className={`entry ${hidden.some((k) => k === here) ? 'on' : ''}`} label="More places" items={() => [...hidden.filter((k) => k !== 'pulls' || settings.layout !== 'simple').map((k) => { const [label, Icon] = ENTRIES[k]; return { label, icon: <Icon />, run: () => onGo(k) } }), '-', { label: 'Customize the sidebar', icon: <SlidersHorizontal />, run: () => setCustomize(true) }]}>More</MenuButton>

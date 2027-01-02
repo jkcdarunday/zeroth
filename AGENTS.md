@@ -94,6 +94,7 @@ same address inside the container.
 - `src/renderer/src/Recipes.tsx` recipes: workflows with `fields`, which are asked for before they start
 - `src/renderer/src/PaneWindow.tsx` a part of the side panel in a window of its own. Pages of the browser move there (`home` in `browserTabs.ts`), and only the window that has them may place them
 - `src/extensions/agent` agents of others over the Agent Client Protocol, chosen like a model; `handOver` in `engine.ts` writes what they do into the thread, `told.ts` tells them what was said before. They have their own rights: never show such a thread as if our sandbox held for it. `OPENCODE=<program>` with `e2e/live-agent.test.ts` tries the real OpenCode
+- `src/core/handedOut.ts` pages to show and files to save, which a paired device gives to the computer and gets back from `/handed/…`: a page in a phone has no address without an origin, and the Android app fetches files from there (`Saved.java`). Pages there are strangers, so the app refuses what they ask
 - `src/main/selected.ts` what is selected in another program, for the quick chat
 - `src/renderer/src/PictureChange.tsx` pictures in the changes, before and after; both sides are read from git by the IDs in the diff (`sidesOf`, `pictureAt`)
 - `src/renderer/src/Boundary.tsx` keeps a fault in one part from emptying the window

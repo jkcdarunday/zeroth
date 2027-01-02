@@ -60,3 +60,10 @@
   .remote .palette { position: relative; } .remote .palette > .leave { position: absolute; top: 7px; left: 6px; } .remote .palette > input { padding: 17px 16px 17px 54px; font-size: calc(17px * var(--text-scale, 1)); } .remote .palette small { font-size: calc(14.5px * var(--text-scale, 1)); }
   .remote .overlay:has(.palette) { padding: 0; place-items: stretch; } .remote .palette { width: 100vw; max-width: none; height: 100dvh; max-height: none; border: 0; border-radius: 0; } .remote .palette .results button { min-height: 48px; }
 }
+
+/* Places with a list beside what is chosen in it: one above the other where there is no room. */
+@media (max-width: 760px) {
+  .remote .whole > .dialog.pulls { flex-direction: column; } .remote .pulls .list { width: auto; max-height: 34dvh; border-right: 0; border-bottom: 1px solid var(--line); } .remote .pulls .detail { min-height: 0; } .remote .pulls .detail > header { flex-wrap: wrap; }
+  .remote .dot-look { flex-direction: column; } .remote .dot-look > div { width: 100%; } .remote .dot-look .swatches { flex-wrap: wrap; } .remote .dot-look .segments { flex-wrap: wrap; }
+}
+@media (pointer: coarse) { .remote .swatches button { width: 36px; } }

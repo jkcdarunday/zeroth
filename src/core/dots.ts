@@ -43,7 +43,8 @@ export class Dots {
   change(id: string, c: DotChange) {
     const d = this.list.find((x) => x.id === id)
     if (!d) throw new Error('That assistant is gone.')
-    Object.assign(d, c)
+    // Asked for from phones too, which must not give it the thread of another.
+    for (const k of ['name', 'look', 'instructions', 'rules', 'notes', 'every', 'quiet', 'paused'] as const) if (c[k] !== undefined) Object.assign(d, { [k]: c[k] })
     if (c.name) this.engine.updateThread(d.threadId, { title: c.name.slice(0, 40) })
     // Also when it only waits for another thread, whose answer would wake it.
     if (c.paused) this.engine.stop(d.threadId, true)

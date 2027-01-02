@@ -43,8 +43,8 @@ const MARKED = `<script>addEventListener('mouseup',()=>{const t=String(getSelect
 export function PageFrame({ html, fit, onMarked }: { onMarked?(text: string): void; html: string; /** As tall as the page. */ fit?: boolean }) {
   const heard = useRef(onMarked)
   heard.current = onMarked
-  const [src, setSrc] = useState<string>(), [height, setHeight] = useState<number>(), frame = useRef<HTMLIFrameElement>(null)
-  useEffect(() => { let live = true; void api.showPage(fit ? start() + html + MEASURE : onMarked ? html + MARKED : html).then((s) => live && setSrc(s)); return () => { live = false } }, [html, fit])
+  const [src, setSrc] = useState<string>(), [problem, setProblem] = useState<string>(), [height, setHeight] = useState<number>(), frame = useRef<HTMLIFrameElement>(null)
+  useEffect(() => { let live = true; void api.showPage(fit ? start() + html + MEASURE : onMarked ? html + MARKED : html).then((s) => live && setSrc(s), (e: Error) => live && setProblem(e.message)); return () => { live = false } }, [html, fit])
   useEffect(() => {
     const hear = (e: MessageEvent) => {
       if (!frame.current || e.source !== frame.current.contentWindow || typeof e.data !== 'object' || !e.data) return
@@ -57,6 +57,7 @@ export function PageFrame({ html, fit, onMarked }: { onMarked?(text: string): vo
     window.addEventListener('message', hear)
     return () => window.removeEventListener('message', hear)
   }, [fit])
+  if (problem) return <small className="nothing">{problem}</small>
   return src ? <iframe ref={frame} className="page-frame" style={height ? { height } : undefined} title="Page made by the agent" sandbox="allow-scripts" src={src} /> : null
 }
 

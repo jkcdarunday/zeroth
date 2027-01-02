@@ -7,7 +7,7 @@ import { type App, launch, newThread, openPane, send, snap, startDisplay, stopDi
 let a: App, b: Browser, p: Page, model: FakeModel
 beforeAll(async () => {
   await startDisplay(); model = new FakeModel(); await model.start()
-  a = await launch({ ...model.settings(), remoteControl: { on: true, anywhere: false, address: '127.0.0.1', port: 27881, https: false, cert: '', key: '', may: ['files', 'browser'] } })
+  a = await launch({ ...model.settings(), suggestions: { start: true, followUp: true }, remoteControl: { on: true, anywhere: false, address: '127.0.0.1', port: 27881, https: false, cert: '', key: '', may: ['files', 'browser'] } })
   await newThread(a.page); model.script = ['```ts\nexport default defineConfig({ build: { outDir: "dist/app", emptyOutDir: true, sourcemap: "hidden" } })\n```']; await send(a.page, 'Say hello'); await waitIdle(a.page)
   const link = await a.page.evaluate(async () => (await (window as any).zeroth.invoke('pairDevice', [])).value.url as string)
   b = await chromium.launch({ executablePath: '/usr/bin/chromium' })
@@ -180,4 +180,26 @@ it('has a status line of its own', async () => {
   await p.locator('.menu-box').getByText('Model', { exact: true }).tap(); await line.getByText('fake-model').waitFor(); expect(await a.page.getByRole('group', { name: 'Status line' }).innerText()).not.toContain('fake-model')
   await say('/statusline'); await line.waitFor({ state: 'detached' }); await p.reload(); await p.locator('.thread .open').first().tap(); await box.waitFor(); expect(await line.count()).toBe(0); expect(await a.page.getByRole('group', { name: 'Status line' }).count()).toBe(1)
   await say('/statusline'); await line.getByText('fake-model').waitFor(); await line.getByRole('button', { name: 'Status line' }).tap(); await p.getByText('As on the computer').tap(); await line.getByText('fake-model').waitFor({ state: 'detached' })
+})
+
+const open = async () => { await p.reload(); await p.locator('.sidebar, .composer').first().waitFor(); if (!(await p.locator('.composer').isVisible())) await p.locator('.thread .open').first().tap(); await p.locator('.composer').waitFor() }
+it('shows pages in a chat, switches between answers and gives ideas', async () => {
+  const id = await a.page.evaluate(async () => (await (window as any).zeroth.invoke('getState', [])).value.threads.find((t: any) => !t.empty).id as string)
+  model.script = ['```html view\n<p id="x">Waiting</p><script src="zeroth-page://lib/chart.js"></script><script>x.textContent = "Chart " + typeof Chart; try { parent.document.title; x.textContent += " reached" } catch { x.textContent += " alone" }; prompt("zeroth-app", "{}")</script>\n```', ...Array(9).fill('Shall I test it?\nAdd a second page')]
+  await send(a.page, 'Show a page'); await open()
+  const frame = p.frameLocator('iframe.page-frame'); await frame.getByText('Chart function alone').waitFor(); await p.screenshot({ path: '.artifacts/tour/frame.png' })
+  await p.getByText('Add a second page').waitFor({ timeout: 12_000 })
+  model.script = ['Another answer']; await a.page.evaluate((i) => (window as any).zeroth.invoke('retry', [i]), id); await p.getByText('Another answer').waitFor()
+  await p.getByRole('button', { name: 'Earlier answer' }).tap(); await frame.getByText('Chart function alone').waitFor()
+  // Nobody without the cookie gets what was handed out.
+  const src = await p.locator('iframe.page-frame').getAttribute('src'); expect((await fetch(`http://127.0.0.1:27881${src}`)).status).toBe(401)
+})
+it('saves a picture, finds files and keeps assistants', async () => {
+  await p.evaluate(() => window.dispatchEvent(new CustomEvent('view-pictures', { detail: { pictures: [{ src: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', name: 'dot.png' }], at: 0 } })))
+  const [file] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Save the picture' }).tap()]); expect(file.suggestedFilename()).toBe('dot.png'); await p.keyboard.press('Escape')
+  await open(); await p.getByRole('button', { name: 'Back to the threads' }).tap(); await p.getByRole('button', { name: 'Search' }).first().tap(); await p.getByRole('textbox', { name: 'Command' }).fill('README'); await p.locator('.palette [role=option]', { hasText: 'README' }).first().waitFor(); await p.screenshot({ path: '.artifacts/tour/find.png' }); await p.keyboard.press('Escape')
+  await p.locator('.sidebar').getByRole('button', { name: 'Assistants' }).first().tap(); await p.getByRole('textbox', { name: 'Name of a new assistant' }).fill('Ada'); await p.getByRole('button', { name: 'New assistant' }).tap()
+  await p.getByRole('button', { name: 'Talk to Ada' }).waitFor(); await p.screenshot({ path: '.artifacts/tour/dots.png' }); expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  p.once('dialog', (d) => void d.accept()); await p.getByRole('button', { name: 'Delete', exact: true }).tap(); await p.getByText('An assistant that stays').waitFor(); await p.getByRole('button', { name: 'Close', exact: true }).tap()
+  await p.locator('.sidebar').getByRole('button', { name: 'Pages' }).first().tap(); await p.getByRole('textbox', { name: 'Find a page' }).or(p.getByRole('searchbox', { name: 'Find a page' })).waitFor(); await p.locator('.pages .list').getByRole('button', { name: 'New' }).tap(); await p.locator('.menu-box').getByText('Page', { exact: true }).tap(); await p.waitForTimeout(1200); await p.screenshot({ path: '.artifacts/tour/pages.png' })
 })

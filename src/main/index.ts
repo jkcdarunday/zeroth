@@ -1,3 +1,4 @@
+import { pagePolicy } from '../core/handedOut'
 import { PageStream } from './pageStream'
 import { existsSync } from 'node:fs'
 import { spawn } from 'node:child_process'
@@ -449,8 +450,7 @@ async function main() {
       shell.showItemInFolder(abs)
     },
     showPage: async (html, hosts) => {
-      const list = (h: string[] | undefined) => (h ?? []).join(' ')
-      const policy = `sandbox allow-scripts allow-forms; default-src 'none'; script-src 'unsafe-inline' ${PAGE}://lib ${list(hosts?.resource)}; style-src 'unsafe-inline' ${list(hosts?.resource)}; img-src data: blob: ${list(hosts?.resource)}; font-src data: ${list(hosts?.resource)}; media-src data: blob: ${list(hosts?.resource)}; connect-src ${list(hosts?.connect) || "'none'"}; frame-src ${list(hosts?.frame) || "'none'"}; form-action 'none'`
+      const policy = pagePolicy(`${PAGE}://lib`, hosts)
       const id = createHash('sha256').update(policy).update(html).digest('hex').slice(0, 32)
       pages.delete(id)
       pages.set(id, { html: html.slice(0, 5_000_000), policy })
@@ -711,7 +711,7 @@ async function main() {
     emit({ type: 'settings', settings: engine.settings })
   }
   const control = new RemoteControl({
-    files: path.join(import.meta.dirname, '../renderer'), settings: () => engine.settings, setDevices, call: run, data, icon, watchPage: (thread, as, width, send) => stream.start(thread, as, width, send),
+    files: path.join(import.meta.dirname, '../renderer'), settings: () => engine.settings, setDevices, call: run, data, icon, library: (p) => LIBRARIES[p], watchPage: (thread, as, width, send) => stream.start(thread, as, width, send),
     // Zeroth in front says nothing by itself: the user may have left it so and gone.
     there: () => window.isFocused() && powerMonitor.getSystemIdleTime() < 60,
     projects: () => [...engine.settings.recentWorkspaces, ...remotes.projects()],

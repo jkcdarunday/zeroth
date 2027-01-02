@@ -1,5 +1,6 @@
 import type { Bridge } from '../../shared/api'
 import type { EngineEvent } from '../../shared/types'
+import { inApp, phoneApp } from './phoneApp'
 
 /** The same page as the side panel of a browser, which reaches Zeroth on this computer by its address and a key of its own. */
 export const inExtension = location.protocol === 'chrome-extension:'
@@ -39,13 +40,26 @@ export function onShared(fn: (s: Shared) => void): () => void {
   return () => chrome.storage.session.onChanged.removeListener(look)
 }
 
+/** Saved by the browser that shows this page. */
+function saveHere(name: string, base64: string) {
+  const url = URL.createObjectURL(new Blob([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))])), a = document.createElement('a')
+  a.href = url; a.download = name.replace(/[/\\:*?"<>|\0]/g, ' ').trim().slice(0, 100) || 'file'; a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 60_000)
+}
+
 /** Used when this page is open in a browser on another device instead of in the app. */
 export const webBridge: Bridge = {
   async invoke(method, args) {
     try {
+      if (method === 'saveAs' && !inApp) { saveHere(args[0] as string, args[1] as string); return { ok: true, value: undefined } as never }
+      if (method === 'saveAs' && !phoneApp.saves) return { ok: false, error: 'This needs the newest Zeroth app for Android.' }
+      if (method === 'showPage' && inExtension) return { ok: false, error: 'This opens only in Zeroth itself.' }
       const r = await post('/api', { method, args })
       if (r.status === 401) { window.dispatchEvent(new Event('unpaired')); return { ok: false, error: 'This device is not paired.' } }
-      return (await r.json()) as Awaited<ReturnType<Bridge['invoke']>>
+      const answer = (await r.json()) as Awaited<ReturnType<Bridge['invoke']>>
+      // The app fetches the file from there, since a page cannot save one in it.
+      if (method === 'saveAs' && answer.ok) phoneApp.save(String(answer.value), args[0] as string)
+      return answer
     } catch { return { ok: false, error: 'The computer cannot be reached right now.' } }
   },
   onEvent(fn) {
