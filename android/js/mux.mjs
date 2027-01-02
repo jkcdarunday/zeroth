@@ -3,12 +3,17 @@
  * networks only one can be at a time, so everything goes through the first.
  * A frame is: number of the stream (4 bytes), kind (1), length (4), data. Runs in Bare on the phone and in Node on the computer.
  */
-const OPEN = 1, DATA = 2, END = 3, CLOSE = 4, MORE = 5, WINDOW = 1024 * 1024, PIECE = 64 * 1024, MOST = 200
+const OPEN = 1, DATA = 2, END = 3, CLOSE = 4, MORE = 5, POKE = 6, WINDOW = 1024 * 1024, PIECE = 64 * 1024, MOST = 200
+/**
+ * Milliseconds between looks at a link that owes an answer, and after how many without a single packet it counts as dead.
+ * Usually the transport finds that out first. Where half of all packets are lost, a link can be quiet for 10 seconds and live.
+ */
+const LOOK = 500, PATIENCE = 40, DOUBT = 6
 
 export class Mux {
   /** `link` is a duplex of bytes. `take` gets what the other side opens, if it may. */
   constructor(link, { take, closed = () => {} } = {}) {
-    Object.assign(this, { link, take, closed, streams: new Map(), next: 1, rest: Buffer.alloc(0), over: false })
+    Object.assign(this, { link, take, closed, streams: new Map(), next: 1, rest: Buffer.alloc(0), over: false, patience: PATIENCE })
     link.on('data', (b) => { try { this.read(b) } catch (e) { this.destroy(e.message) } })
     link.on('error', () => this.destroy()); link.on('close', () => this.destroy())
   }
@@ -17,7 +22,28 @@ export class Mux {
     if (this.over) return
     const head = Buffer.alloc(9); head.writeUInt32BE(id, 0); head[4] = kind; head.writeUInt32BE(data ? data.length : 0, 5)
     this.link.write(data ? Buffer.concat([head, data]) : head)
+    this.watch()
   }
+  /**
+   * Looks after what was sent until the other side has it. When nothing comes back, as after a lost packet, a small one
+   * more makes the transport notice what is missing, long before it would by itself. Nothing at all for a while means
+   * that the link is dead, as when a phone changes its network: nobody says so then.
+   */
+  watch() {
+    const packets = () => this.link.rawStream?.packetsReceived
+    if (this.timer || packets() === undefined) return
+    let had = packets(), quiet = 0
+    this.timer = setInterval(() => {
+      // Looks are counted instead of time, which goes on while a phone sleeps.
+      if (packets() === had) quiet++; else { had = packets(); quiet = 0; this.patience = PATIENCE }
+      if (!this.link.rawStream?.inflight) return this.calm()
+      if (quiet >= this.patience) return this.destroy('silent')
+      if (quiet) this.send(0, POKE)
+    }, LOOK)
+  }
+  calm() { clearInterval(this.timer); this.timer = undefined }
+  /** The network may be another one now, so the link has to prove itself soon. */
+  doubt() { this.calm(); this.patience = DOUBT; this.send(0, POKE) }
   read(b) {
     this.rest = this.rest.length ? Buffer.concat([this.rest, b]) : b
     while (this.rest.length >= 9) {
@@ -44,6 +70,7 @@ export class Mux {
   destroy(why) {
     if (this.over) return
     this.over = true
+    this.calm()
     for (const s of [...this.streams.values()]) s.gone()
     this.link.destroy(); this.closed(why)
   }

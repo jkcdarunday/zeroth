@@ -28,27 +28,45 @@ final class Saved {
   }
 
   private static void keep(Activity of, String url, String cookie, String name) throws IOException {
-    HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-    c.setConnectTimeout(20_000); c.setReadTimeout(60_000); c.setInstanceFollowRedirects(false);
-    if (cookie != null) c.setRequestProperty("Cookie", cookie);
-    Uri to = null;
-    try (InputStream in = c.getInputStream()) {
-      if (c.getResponseCode() != 200) throw new IOException("status " + c.getResponseCode());
-      String type = URLConnection.guessContentTypeFromName(name);
-      ContentValues v = new ContentValues();
-      v.put(MediaStore.Downloads.DISPLAY_NAME, name);
-      v.put(MediaStore.Downloads.MIME_TYPE, type == null ? "application/octet-stream" : type);
-      v.put(MediaStore.Downloads.IS_PENDING, 1);
-      to = of.getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
-      if (to == null) throw new IOException("no place");
-      try (OutputStream out = of.getContentResolver().openOutputStream(to)) { byte[] b = new byte[65536]; for (int n; (n = in.read(b)) > 0;) out.write(b, 0, n); }
+    String type = URLConnection.guessContentTypeFromName(name);
+    ContentValues v = new ContentValues();
+    v.put(MediaStore.Downloads.DISPLAY_NAME, name);
+    v.put(MediaStore.Downloads.MIME_TYPE, type == null ? "application/octet-stream" : type);
+    v.put(MediaStore.Downloads.IS_PENDING, 1);
+    Uri to = of.getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+    if (to == null) throw new IOException("no place");
+    try {
+      try (OutputStream out = of.getContentResolver().openOutputStream(to)) {
+        long had = 0;
+        // Goes on where a broken connection left off.
+        for (int failed = 0; ; ) {
+          long now = had;
+          HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+          try {
+            c.setConnectTimeout(60_000); c.setReadTimeout(60_000); c.setInstanceFollowRedirects(false);
+            c.setRequestProperty("Accept-Encoding", "identity");
+            if (cookie != null) c.setRequestProperty("Cookie", cookie);
+            if (had > 0) c.setRequestProperty("Range", "bytes=" + had + "-");
+            int said = c.getResponseCode();
+            if (said != (had > 0 ? 206 : 200)) throw new Gone("status " + said);
+            long all = had + c.getContentLengthLong();
+            try (InputStream in = c.getInputStream()) { byte[] b = new byte[65536]; for (int n; (n = in.read(b)) > 0; had += n) try { out.write(b, 0, n); } catch (IOException e) { throw new Gone("no room"); } }
+            if (had >= all) break;
+          } catch (Gone e) { throw e; } catch (IOException e) { /* Tried again below. */ } finally { c.disconnect(); }
+          failed = had > now ? 0 : failed + 1;
+          if (failed > 6) throw new IOException("no connection");
+          try { Thread.sleep(Math.min(1000L << failed, 15_000)); } catch (InterruptedException e) { throw new IOException(e); }
+        }
+      }
       ContentValues done = new ContentValues();
       done.put(MediaStore.Downloads.IS_PENDING, 0);
       of.getContentResolver().update(to, done, null, null);
     } catch (IOException | RuntimeException e) {
       // Nothing half done stays there.
-      if (to != null) of.getContentResolver().delete(to, null, null);
+      of.getContentResolver().delete(to, null, null);
       throw e;
-    } finally { c.disconnect(); }
+    }
   }
+  /** Trying again would not help. */
+  private static final class Gone extends IOException { Gone(String why) { super(why); } }
 }

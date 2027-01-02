@@ -10,6 +10,8 @@ import type { Device, DeviceRight, EngineEvent, ScheduledTask, Settings, Thread 
 import type { Duplex } from 'node:stream'
 import { Anywhere } from './anywhere'
 import { ownCertificate } from './certificate'
+import { promisify } from 'node:util'
+import { gzip } from 'node:zlib'
 import { HandedOut, pagePolicy } from './handedOut'
 import { relayKey } from '../shared/relayKey'
 
@@ -35,6 +37,7 @@ self.addEventListener('notificationclick', (e) => { e.notification.close(); e.wa
 const MANIFEST = JSON.stringify({ name: NAME, short_name: NAME, start_url: '/', display: 'standalone', background_color: '#141414', theme_color: '#141414', icons: [{ src: '/icon.png', sizes: '512x512', type: 'image/png' }] })
 const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.ttf': 'font/ttf' }
 const MAX_BODY = 40_000_000
+const packed = promisify(gzip)
 const CODE_LIFE = 5 * 60_000
 const hashOf = (s: string) => createHash('sha256').update(s).digest('hex')
 
@@ -84,9 +87,12 @@ export class RemoteControl {
   private news = new Map<ServerResponse, string>()
   private pages = new Map<ServerResponse, string>()
   private handed = new HandedOut()
+  /** The latest answers, by device and request. */
+  private answers = new Map<string, Promise<string>>()
   private busy = new Set<string>()
   private authority?: string
   private beat?: ReturnType<typeof setInterval>
+  private pulse?: ReturnType<typeof setInterval>
   error?: string
   /** Answers phones that come from anywhere. It listens nowhere itself; `anywhere` hands it their connections. */
   private far?: Server
@@ -142,11 +148,13 @@ export class RemoteControl {
       const failed = (e: Error) => { this.error = `Phones cannot come from anywhere: ${e.message}` }
       await this.anywhere.start().then(() => void this.anywhere.ready.catch(failed), failed)
     }
-    this.beat = setInterval(() => { for (const res of [...this.watching.keys(), ...this.news.keys()]) res.write(':\n\n') }, 25_000)
+    this.beat = setInterval(() => { for (const res of this.news.keys()) res.write(':\n\n') }, 25_000)
+    // Somebody looks at these, and has to learn soon when nothing comes any more.
+    this.pulse = setInterval(() => { for (const res of this.watching.keys()) res.write('event: beat\ndata: 1\n\n') }, 8000)
   }
 
   async stop() {
-    clearInterval(this.beat)
+    clearInterval(this.beat); clearInterval(this.pulse)
     this.at = this.print = ''
     await this.anywhere.stop()
     this.far = undefined
@@ -215,16 +223,19 @@ export class RemoteControl {
     res.setHeader('x-content-type-options', 'nosniff')
     res.setHeader('x-frame-options', 'DENY')
     res.setHeader('referrer-policy', 'no-referrer')
-    const json = (status: number, body: unknown) => { res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(body)) }
+    const text = (status: number, body: string) => this.small(req, res, status, { 'content-type': 'application/json', 'cache-control': 'no-store' }, body), json = (status: number, body: unknown) => text(status, JSON.stringify(body))
     if (req.method === 'POST') {
       // Other websites open in the same browser must not be able to use the cookie.
       const own = /^chrome-extension:\/\/[a-p]{32}$/.test(req.headers.origin ?? '') && (url.pathname === '/pair' || !!req.headers.authorization)
       if (!own && req.headers.origin !== `http://${req.headers.host}` && req.headers.origin !== `https://${req.headers.host}`) return json(403, { ok: false, error: 'Not allowed' })
       if (url.pathname === '/pair') return this.letIn(await body(req), req, res, json)
       if (url.pathname !== '/api') return json(404, {})
-      if (!this.device(req)) return json(401, { ok: false, error: 'This device is not paired.' })
-      const { method, args } = JSON.parse(await body(req)) as { method: string; args: unknown[] }
-      try { return json(200, { ok: true, value: (await this.run(method, args)) ?? null }) } catch (e) { return json(200, { ok: false, error: (e as Error).message }) }
+      const device = this.device(req)
+      if (!device) return json(401, { ok: false, error: 'This device is not paired.' })
+      const { method, args, once } = JSON.parse(await body(req)) as { method: string; args: unknown[]; once?: string }
+      return text(200, await this.once(once && `${device.id} ${once}`, async () => {
+        try { return JSON.stringify({ ok: true, value: (await this.run(method, args)) ?? null }) } catch (e) { return JSON.stringify({ ok: false, error: (e as Error).message }) }
+      }))
     }
     if (req.method !== 'GET') return json(405, {})
     if (url.pathname === '/events') {
@@ -264,7 +275,13 @@ export class RemoteControl {
       if (!this.device(req)) return json(401, {})
       const thing = this.handed.get(url.pathname.slice(8))
       if (!thing) return json(404, {})
-      if (thing.name !== undefined) { res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': thing.data.length, 'content-disposition': 'attachment', 'cache-control': 'no-store' }); res.end(thing.data); return }
+      if (thing.name !== undefined) {
+        // Goes on where a broken connection left off.
+        const from = Number(/^bytes=(\d+)-$/.exec(req.headers.range ?? '')?.[1] ?? 0), rest = thing.data.subarray(from)
+        if (from && !rest.length) { res.writeHead(416, { 'content-range': `bytes */${thing.data.length}` }); res.end(); return }
+        res.writeHead(from ? 206 : 200, { 'content-type': 'application/octet-stream', 'content-length': rest.length, 'content-disposition': 'attachment', 'cache-control': 'no-store', 'accept-ranges': 'bytes', ...(from && { 'content-range': `bytes ${from}-${thing.data.length - 1}/${thing.data.length}` }) }); res.end(rest)
+        return
+      }
       res.removeHeader('x-frame-options')
       const at = ['http', 'https'].map((s) => `${s}://${req.headers.host}/lib/`).join(' ')
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': `${pagePolicy(at)}; frame-ancestors 'self'` }); res.end(thing.data)
@@ -281,8 +298,28 @@ export class RemoteControl {
     const type = TYPES[path.extname(name)]
     if (!all.includes(name) || !type) return json(404, {})
     const data = await readFile(path.join(this.o.files, name))
-    res.writeHead(200, { 'content-type': type, 'cache-control': name === 'index.html' ? 'no-store' : 'public, max-age=31536000, immutable' })
+    const head = { 'content-type': type, 'cache-control': name === 'index.html' ? 'no-store' : 'public, max-age=31536000, immutable' }
+    if (/\.(js|css|svg)$/.test(name)) return this.small(req, res, 200, head, data)
+    res.writeHead(200, head)
     res.end(name === 'index.html' ? data.toString().replace('<title>', '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" /><link rel="manifest" href="/app.webmanifest" crossorigin="use-credentials" /><link rel="apple-touch-icon" href="/icon.png" /><title>') : data)
+  }
+
+  /** Does a thing once, however often a device asks: it asks again when the answer was lost on the way. */
+  private once(key: string | undefined, act: () => Promise<string>): Promise<string> {
+    const before = key && this.answers.get(key)
+    if (before) return before
+    const answer = act()
+    if (!key) return answer
+    this.answers.set(key, answer)
+    // Long ones are things looked up, which may be looked up again.
+    void answer.then((a) => { if (a.length > 50_000) this.answers.delete(key) })
+    if (this.answers.size > 300) this.answers.delete(this.answers.keys().next().value!)
+    return answer
+  }
+  /** Sends text packed where that is worth it: a long thread over a mobile network is a fraction of it then. */
+  private async small(req: IncomingMessage, res: ServerResponse, status: number, head: Record<string, string>, body: string | Buffer) {
+    const pack = body.length > 1400 && /\bgzip\b/.test(String(req.headers['accept-encoding'] ?? '')), data = pack ? await packed(body) : body
+    res.writeHead(status, { ...head, ...(pack && { 'content-encoding': 'gzip' }), vary: 'accept-encoding' }); res.end(data)
   }
 
   private async letIn(raw: string, req: IncomingMessage, res: ServerResponse, json: (s: number, b: unknown) => void) {

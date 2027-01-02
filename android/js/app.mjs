@@ -33,7 +33,7 @@ function listen({ key, host }, port, keyPair) {
 ipc.on('data', (b) => {
   rest += b.toString()
   const lines = rest.split('\n'); rest = lines.pop()
-  for (const l of lines) try { serve(JSON.parse(l)) } catch (e) { tell({ problem: e.message }) }
+  for (const l of lines) try { const o = JSON.parse(l); if (o.moved) for (const s of open.values()) s.moved(); else serve(o) } catch (e) { tell({ problem: e.message }) }
 })
 // One after the other: a resume during a suspend would be forgotten.
 let turn = Promise.resolve()

@@ -212,3 +212,13 @@ it('saves any file of a project, and nothing outside it', async () => {
   const r = await p.evaluate(async () => { const ask = async (method: string, args: unknown[]) => (await fetch('/api', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ method, args }) })).json(); const t = (await ask('getState', [])).value.threads.find((x: any) => !x.empty).id; return [await ask('takeFile', [t, '/etc/hostname']), await ask('takeFile', [t, '../'])] })
   expect(r.map((x: any) => x.ok)).toEqual([false, false])
 })
+it('holds a message while there is no network, and sends it once when the answer was lost', async () => {
+  await p.evaluate(() => localStorage.clear()); await open(); const box = p.getByRole('textbox', { name: 'Message' }), say = async (t: string) => { await box.fill(t); await p.locator('.composer').getByRole('button', { name: /^Send/ }).tap() }
+  const said = async (t: string) => (await a.page.evaluate(async () => { const ask = async (m: string, ...x: unknown[]) => (await (window as any).zeroth.invoke(m, x)).value; const id = (await ask('getState')).threads.find((t: any) => !t.empty).id; return (await ask('getThread', id)).thread.messages.filter((m: any) => m.role === 'user').map((m: any) => m.text) }) as string[]).filter((x) => x === t).length
+  model.script = Array(9).fill('Understood.')
+  // The computer hears it, and its answer gets lost.
+  let lost = 0; await p.route('**/api', async (r) => { if (!lost && r.request().postData()!.includes('"send"')) { lost++; await r.fetch(); await r.abort() } else await r.continue() })
+  await say('Only once'); await expect.poll(() => said('Only once'), { timeout: 8000 }).toBe(1); await p.waitForTimeout(2000); expect(lost).toBe(1); expect(await said('Only once')).toBe(1); expect(await box.inputValue()).toBe(''); await p.unroute('**/api')
+  await p.context().setOffline(true); await say('From the tunnel'); await p.getByText('What you did is waiting.').waitFor(); await p.waitForTimeout(1500); expect(await said('From the tunnel')).toBe(0); await p.screenshot({ path: '.artifacts/tour/tunnel.png' })
+  await p.context().setOffline(false); await expect.poll(() => said('From the tunnel'), { timeout: 12_000 }).toBe(1); await p.getByText('What you did is waiting.').waitFor({ state: 'detached' }); await p.waitForTimeout(1500); expect(await said('From the tunnel')).toBe(1)
+})

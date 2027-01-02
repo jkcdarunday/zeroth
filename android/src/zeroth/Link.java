@@ -2,6 +2,8 @@ package zeroth;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.net.ConnectivityManager;
+import android.net.Network;
 import android.os.Handler;
 import android.os.Looper;
 import java.nio.ByteBuffer;
@@ -62,6 +64,10 @@ final class Link {
     try { worklet.start("/app.bundle", c.getAssets().open("app.bundle"), null); } catch (java.io.IOException e) { throw new RuntimeException(e); }
     ipc = new IPC(worklet);
     listen();
+    // The old way to a computer is dead after a change from Wi-Fi to mobile data, and nobody else says so.
+    c.getSystemService(ConnectivityManager.class).registerDefaultNetworkCallback(new ConnectivityManager.NetworkCallback() {
+      @Override public void onAvailable(Network n) { ui.post(() -> { if (ready) tell("{\"moved\":true}"); }); }
+    });
   }
 
   Computer current() { String k = kept.getString("current", null); for (Computer c : computers) if (c.key.equals(k)) return c; return computers.isEmpty() ? null : computers.get(0); }
@@ -129,10 +135,11 @@ final class Link {
     try {
       JSONArray all = new JSONArray();
       for (Computer c : computers) all.put(new JSONObject().put("key", c.key).put("host", c.host()));
-      String line = new JSONObject().put("seed", seed()).put("port", PORT).put("computers", all) + "\n";
-      ipc.write(ByteBuffer.wrap(line.getBytes(StandardCharsets.UTF_8)), (e) -> {});
+      String line = new JSONObject().put("seed", seed()).put("port", PORT).put("computers", all).toString();
+      tell(line);
     } catch (JSONException e) { throw new RuntimeException(e); }
   }
+  private void tell(String line) { ipc.write(ByteBuffer.wrap((line + "\n").getBytes(StandardCharsets.UTF_8)), (e) -> {}); }
   /** This phone's own key, by which computers know it. */
   private String seed() {
     String s = kept.getString("seed", null);
