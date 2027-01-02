@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, File, FileBraces, FileCode, FileImage, FileMusic, FileSpreadsheet, FileText, FileVideo, Folder, FolderOpen, ListTree, Search, TextWrap, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Download, File, FileBraces, FileCode, FileImage, FileMusic, FileSpreadsheet, FileText, FileVideo, Folder, FolderOpen, ListTree, Search, TextWrap, X } from 'lucide-react'
 import { type ReactNode, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { parseDiff } from '../../shared/diff'
 import type { Thread } from '../../shared/types'
@@ -6,6 +6,7 @@ import { api, isRemote } from './api'
 import { PageFrame } from './Blocks'
 import { Button } from './Button'
 import { langOf, paintLines } from './code'
+import { inEditor } from './editorBridge'
 import { MenuButton } from './Menu'
 import { folderName } from './places'
 import { byTouch } from './phoneApp'
@@ -47,7 +48,7 @@ export function Files({ usual, onEditor, thread, file, line, onFile, onMention, 
   const [openers, setOpeners] = useState<{ name: string; command: string }[]>([]), [versions, setVersions] = useState<number[]>([]), [old, setOld] = useState<{ file: string; at: number; text?: string; data: string }>()
   useEffect(() => { if (!isRemote) api.openers().then(setOpeners, () => {}) }, [])
   useEffect(() => { setOld(undefined); if (file && !isRemote) api.fileVersions(thread.id, file).then(setVersions, () => setVersions([])) }, [thread.id, file, results])
-  const body = useRef<HTMLDivElement>(null)
+  const [taking, setTaking] = useState(false), body = useRef<HTMLDivElement>(null)
   const page = !!file && /\.html?$/i.test(file), markdown = !!file && /\.mdx?$/i.test(file), svg = !!view?.image && view.text !== undefined
   const shaped = !!file && readable(file), tex = !!file && /\.tex$/i.test(file)
   const go = (n: number) => { const at = body.current?.querySelectorAll('.lines > .line')[n - 1]; if (!at) return; body.current!.querySelector('.here')?.classList.remove('here'); at.classList.add('here'); at.scrollIntoView({ block: 'center' }) }
@@ -104,6 +105,7 @@ export function Files({ usual, onEditor, thread, file, line, onFile, onMention, 
           {view?.text !== undefined && <Button onClick={() => setDraft({ file, before: view.text!, text: view.text! })}>Edit</Button>}
           {view?.text !== undefined && <button className="icon" aria-label="Find in this file" title="Find in this file (Ctrl+F)" onClick={startFinding}><Search /></button>}
           {plain && <button className={`icon ${wrap ? 'pressed' : ''}`} aria-label="Wrap long lines" aria-pressed={wrap} title="Wrap long lines" onClick={() => setWrap(keep('wrap', !wrap))}><TextWrap /></button>}
+          {isRemote && !inEditor && <button className="icon" aria-label="Save on this device" title="Save on this device" disabled={taking} onClick={() => { setTaking(true); void api.takeFile(thread.id, file).catch(onError).finally(() => setTaking(false)) }}><Download /></button>}
           <MenuButton arrow label="Open" items={() => [
             { label: 'Mention', run: () => onMention(file) }, !isRemote && { label: 'Open in editor', run: () => void api.openInEditor(thread.id, file).catch(onError) }, !isRemote && openers.length > 0 && { label: 'Open in', items: openers.map((o) => ({ label: o.name, own: true, on: o.command === usual, run: () => { onEditor(o.command); void api.openInEditor(thread.id, file, undefined, undefined, o.command).catch(onError) } })) },
             versions.length > 1 && { label: 'Earlier versions', items: versions.toReversed().slice(0, 30).map((v, i) => ({ label: i ? new Date(v).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' }) : 'The latest', on: old ? old.at === v : !i, run: () => { if (!i) return setOld(undefined); api.fileVersion(thread.id, file, v).then((x) => { setOld({ file, at: v, ...x }); setRaw(false) }, onError) } })) },

@@ -41,8 +41,16 @@ export function onShared(fn: (s: Shared) => void): () => void {
 }
 
 /** Saved by the browser that shows this page. */
-function saveHere(name: string, base64: string) {
-  const url = URL.createObjectURL(new Blob([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))])), a = document.createElement('a')
+const saveHere = (name: string, base64: string) => saveBlob(name, new Blob([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))]))
+/** A file that waits at an address of the computer. */
+async function fetchHere(path: string, name: string) {
+  if (inApp) return phoneApp.save(path, name)
+  const r = await fetch(home() + path, { headers: key() })
+  if (!r.ok) throw new Error(r.statusText)
+  saveBlob(name, await r.blob())
+}
+function saveBlob(name: string, blob: Blob) {
+  const url = URL.createObjectURL(blob), a = document.createElement('a')
   a.href = url; a.download = name.replace(/[/\\:*?"<>|\0]/g, ' ').trim().slice(0, 100) || 'file'; a.click()
   setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }
@@ -52,13 +60,14 @@ export const webBridge: Bridge = {
   async invoke(method, args) {
     try {
       if (method === 'saveAs' && !inApp) { saveHere(args[0] as string, args[1] as string); return { ok: true, value: undefined } as never }
-      if (method === 'saveAs' && !phoneApp.saves) return { ok: false, error: 'This needs the newest Zeroth app for Android.' }
+      if ((method === 'saveAs' || method === 'takeFile') && inApp && !phoneApp.saves) return { ok: false, error: 'This needs the newest Zeroth app for Android.' }
       if (method === 'showPage' && inExtension) return { ok: false, error: 'This opens only in Zeroth itself.' }
       const r = await post('/api', { method, args })
       if (r.status === 401) { window.dispatchEvent(new Event('unpaired')); return { ok: false, error: 'This device is not paired.' } }
       const answer = (await r.json()) as Awaited<ReturnType<Bridge['invoke']>>
       // The app fetches the file from there, since a page cannot save one in it.
       if (method === 'saveAs' && answer.ok) phoneApp.save(String(answer.value), args[0] as string)
+      if (method === 'takeFile' && answer.ok) await fetchHere(String(answer.value), (args[1] as string).split('/').pop()!)
       return answer
     } catch { return { ok: false, error: 'The computer cannot be reached right now.' } }
   },

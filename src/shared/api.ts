@@ -110,6 +110,8 @@ export interface Api {
   /** With `folders` also those, ending in a slash. */
   findFiles(id: string, query: string, folders?: boolean): Promise<string[]>
   readFile(id: string, file: string): Promise<{ text?: string; image?: ImageData; /** Base64 of a document. */ data?: string; /** Sound or video. */ media?: ImageData; note?: string }>
+  /** A file as it is, in Base64. Other devices get an address for it instead, where it waits for them. */
+  takeFile(id: string, file: string): Promise<string>
   /** Has the user's own LaTeX make a PDF of a file, in Base64. */
   buildTex(id: string, file: string): Promise<string>
   /** The folders in a folder of this or another computer; without one, those of the user's own. */

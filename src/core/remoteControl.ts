@@ -16,7 +16,7 @@ import { relayKey } from '../shared/relayKey'
 /** What a paired device may ask for: follow the work, talk to the agent, answer it. Nothing that changes
  *  settings, runs commands directly or writes files, so that a lost phone cannot widen its own rights. */
 const ALLOWED = ['dots', 'pages', 'readPage', 'createPage', 'writePage', 'changePage', 'pageVersions', 'pageVersion', 'addPagePicture', 'pagePicture', 'askPage', 'stopPageAsk', 'createDot', 'changeDot', 'cancelWake', 'removeDot', 'removePage', 'getState', 'getThread', 'projectInfo', 'createThread', 'updateThread', 'sideChat', 'rewind', 'retry', 'transcript', 'setArchived', 'fork', 'editMessage', 'chooseAnswer', 'suggestions', 'followUps', 'unqueue', 'arrangeQueue', 'goalLimits', 'keepFile', 'search', 'send', 'approvePlan', 'aside', 'getSkills', 'listRoles', 'setRole',
-  'findFiles', 'searchText', 'searchProject', 'showPage', 'saveAs', 'readFile', 'listDir', 'threadFolders', 'terminalReplay', 'getChanges', 'pictureAt', 'contextUse', 'statistics', 'statusLine', 'stop', 'hurry', 'resolveApproval', 'listModels', 'listPulls', 'viewPull', 'projectPack', 'browserShot', 'browserSeen', 'recordings',
+  'findFiles', 'searchText', 'searchProject', 'showPage', 'saveAs', 'takeFile', 'readFile', 'listDir', 'threadFolders', 'terminalReplay', 'getChanges', 'pictureAt', 'contextUse', 'statistics', 'statusLine', 'stop', 'hurry', 'resolveApproval', 'listModels', 'listPulls', 'viewPull', 'projectPack', 'browserShot', 'browserSeen', 'recordings',
   'recordingFrame', 'taskTimes', 'connectHost', 'takeLink', 'transcribe', 'speak', 'language'] as const satisfies (keyof Api)[]
 /** What a device may change about a thread. Anything else would let it reach further: its folder, its sites, its permissions. */
 const OF_THREAD = ['title', 'model', 'approvalMode', 'effort', 'pinned', 'unread', 'planning', 'findings', 'start', 'recap', 'follow', 'persistent', 'preset', 'inbox', 'memories']
@@ -320,6 +320,7 @@ export class RemoteControl {
     // The keyboard of the computer stays with whoever sits there.
     if (method === 'browserNavigate' && typeof args[1] === 'object') delete (args[1] as { focus?: boolean }).focus
     const value = await this.o.call(method as keyof Api, args)
+    if (method === 'takeFile') return `/handed/${this.handed.put({ name: String(args[1]), data: Buffer.from(String(value), 'base64') })}`
     return method === 'getState' ? { ...(value as AppState), editors: [], settings: withoutSecrets((value as AppState).settings), extensions: [], extensionsDir: '', dataDir: '' } : value
   }
 }

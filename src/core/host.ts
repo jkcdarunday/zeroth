@@ -15,7 +15,7 @@ import { Dots } from './dots'
 import { Pages } from './pages'
 import { Sites } from './sites'
 import { Security } from './security'
-import { SHOWN_TYPES, editLine, editorCommand, keepFile, findInFolders, findText, listDir, saveFile, viewFile } from './files'
+import { SHOWN_TYPES, editLine, editorCommand, keepFile, findInFolders, findText, listDir, saveFile, takeFile, viewFile } from './files'
 import * as git from './git'
 import { McpHub } from './mcp'
 import { AuthStore } from './mcpAuth'
@@ -379,6 +379,7 @@ export async function createHost(data: string, ui: HostUi): Promise<Host> {
     findFiles: async (id, query, dirs) => { const { workspace, folders } = await place(id); return findInFolders(workspace, folders, query, dirs) },
     buildTex: async (id, file) => { const { workspace, folders } = await place(id); return (await buildTex(workspace, folders, file)).toString('base64') },
     readFile: async (id, file) => { const { workspace, folders } = await place(id); return viewFile(workspace, file, folders) },
+    takeFile: async (id, file) => { const { workspace, folders } = await place(id); return takeFile(workspace, file, folders) },
     threadFolders: async (id) => (await place(id)).folders,
     saveFile: async (id, file, before, text) => { const { workspace, folders } = await place(id); await saveFile(workspace, folders, file, before, text) },
     editLine: async (id, file, line, before, text, folder) => { const { workspace, folders } = await place(id, folder); await editLine(workspace, folders, file, line, before, text) },

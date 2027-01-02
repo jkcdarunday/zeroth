@@ -112,6 +112,16 @@ export async function viewFile(workspace: string, file: string, folders: string[
   return /\.svg$/i.test(abs) ? { text, image: { mime: 'image/svg+xml', base64: data.toString('base64') } } : { text }
 }
 
+/** A file as it is, whatever it holds, for another device. */
+export async function takeFile(workspace: string, file: string, folders: string[] = []): Promise<string> {
+  const { abs, inside } = await locate(workspace, file, folders)
+  if (!inside) throw new Error('This file is outside the workspace.')
+  const info = await stat(abs)
+  if (!info.isFile()) throw new Error('Only files can be saved.')
+  if (info.size > 100e6) throw new Error(`This file is too large to save from here (${Math.round(info.size / 1e6)} MB, at most 100).`)
+  return (await readFile(abs)).toString('base64')
+}
+
 export async function listDir(workspace: string, dir: string): Promise<{ name: string; dir: boolean }[]> {
   const { abs, inside } = await locate(workspace, dir || '.')
   if (!inside) throw new Error('That folder is outside the workspace.')

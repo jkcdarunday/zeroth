@@ -203,3 +203,12 @@ it('saves a picture, finds files and keeps assistants', async () => {
   p.once('dialog', (d) => void d.accept()); await p.getByRole('button', { name: 'Delete', exact: true }).tap(); await p.getByText('An assistant that stays').waitFor(); await p.getByRole('button', { name: 'Close', exact: true }).tap()
   await p.locator('.sidebar').getByRole('button', { name: 'Pages' }).first().tap(); await p.getByRole('textbox', { name: 'Find a page' }).or(p.getByRole('searchbox', { name: 'Find a page' })).waitFor(); await p.locator('.pages .list').getByRole('button', { name: 'New' }).tap(); await p.locator('.menu-box').getByText('Page', { exact: true }).tap(); await p.waitForTimeout(1200); await p.screenshot({ path: '.artifacts/tour/pages.png' })
 })
+
+it('saves any file of a project, and nothing outside it', async () => {
+  const fs = await import('node:fs'), data = Buffer.from(Array.from({ length: 300_000 }, (_, i) => (i * 7) % 256)); fs.writeFileSync(`${a.workspace}/made.zip`, data)
+  await open(); await p.getByRole('textbox', { name: 'Message' }).fill('/files'); await p.locator('.composer').getByRole('button', { name: /^Send/ }).tap(); await p.locator('.files').getByText('made.zip').tap()
+  const button = p.getByRole('button', { name: 'Save on this device' }); await button.waitFor(); await p.screenshot({ path: '.artifacts/tour/file.png' }); expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  const [file] = await Promise.all([p.waitForEvent('download'), button.tap()]); expect(file.suggestedFilename()).toBe('made.zip'); expect(fs.readFileSync((await file.path())!).equals(data)).toBe(true)
+  const r = await p.evaluate(async () => { const ask = async (method: string, args: unknown[]) => (await fetch('/api', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ method, args }) })).json(); const t = (await ask('getState', [])).value.threads.find((x: any) => !x.empty).id; return [await ask('takeFile', [t, '/etc/hostname']), await ask('takeFile', [t, '../'])] })
+  expect(r.map((x: any) => x.ok)).toEqual([false, false])
+})

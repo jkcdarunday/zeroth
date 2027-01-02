@@ -5,7 +5,7 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 ## Next
 
 - **Security:** a paired device could change more about a thread than its interface offers, such as the folder it works in, and so reach files outside your projects. It took a request made by hand and the key of a paired device. Devices can now change only what the interface needs.
-- On phones and tablets you can now save pictures and diagrams, use interactive parts of an answer, switch between answers to a message, get suggestions, and search the files of your projects. Assistants and Pages are in the list there. Saving files in the Android app needs the app from this version.
+- On phones and tablets you can now save pictures, diagrams and any file of a project, use interactive parts of an answer, switch between answers to a message, get suggestions, and search the files of your projects. Assistants and Pages are in the list there. Saving files in the Android app needs the app from this version.
 - Saving a picture or diagram works again. It failed with "Failed to fetch".
 - Phones and tablets can have a status line of their own: the button at its end chooses what it shows, and `/statusline` hides it or brings it back. Branch and changed files appear there too.
 - On phones, `/usage` shows your statistics and `/settings` and `/theme` those of the device. Commands that only make sense at the computer, such as `/hooks`, are no longer offered there.
