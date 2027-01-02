@@ -1,3 +1,4 @@
+import { here } from './here'
 import { byTouch } from './phoneApp'
 import { createContext } from 'react'
 import type { Colours, FontStyle, ReasoningEffort, Settings } from '../../shared/types'
@@ -59,7 +60,7 @@ export function readTheme(text: string): Theme {
 export function enterSends(e: { key: string; shiftKey: boolean; altKey: boolean; ctrlKey: boolean; metaKey: boolean; nativeEvent: { isComposing: boolean } }, how: Settings['sendWith'], text: string): 'usual' | 'other' | undefined {
   if (e.key !== 'Enter' || e.nativeEvent.isComposing) return undefined
   // The keyboard of a phone has no Shift with Enter, and a button to send is next to it.
-  const mod = e.ctrlKey || e.metaKey, needed = byTouch() || how === 'mod' || (how === 'lines' && text.includes('\n'))
+  const mod = e.ctrlKey || e.metaKey, needed = (byTouch() && !here().enter) || how === 'mod' || (how === 'lines' && text.includes('\n'))
   if (e.altKey) return 'other'
   if (needed) return mod ? 'usual' : undefined
   return e.shiftKey ? undefined : mod ? 'other' : 'usual'

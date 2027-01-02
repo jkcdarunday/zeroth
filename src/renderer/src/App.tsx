@@ -11,6 +11,8 @@ import { api, bridge, isRemote } from './api'
 import { Away } from './Away'
 import { ROOMY, closeTop, inApp, phoneApp } from './phoneApp'
 import { useSwipes } from './swipe'
+import { useHere } from './here'
+import { HereSettings } from './HereSettings'
 import { inEditor } from './editorBridge'
 import { editorFor } from './editorContext'
 import { addressOf } from './address'
@@ -122,7 +124,9 @@ export function App() {
   const [wide, setWide] = useState(false)
   const [notice, setNotice] = useState<string>()
   const [second, setSecond] = useState<string>()
-  const theme = state?.settings.theme
+  /** From afar, the settings of the device. */
+  const [hereOpen, setHereOpen] = useState(false), ownTheme = useHere().theme
+  const theme = isRemote && ownTheme !== 'computer' ? ownTheme : state?.settings.theme
   useEffect(() => {
     if (!theme) return
     const light = window.matchMedia('(prefers-color-scheme: light)')
@@ -495,7 +499,7 @@ export function App() {
     }
   }
   if (inApp) window.zerothApp = {
-    open: (id) => void openThread(id).catch(fail),
+    open: (id) => { setHereOpen(false); void openThread(id).catch(fail) },
     back: () => {
       if (closeTop()) return true
       if (place || pulls || scheduled || shelf) { leave(); return true }
@@ -805,7 +809,7 @@ export function App() {
       {isRemote && <Away />}
       <div className="body-row" inert={settingsOpen}>
       {(sidebar || isRemote) && !setup && <Sidebar dots={dots} noting={state.settings.history.on} hosts={state.hosts} threads={state.threads} statuses={statuses} approvals={approvals} second={second} doings={doings}
-        renaming={renaming} onRenamed={() => setRenaming(undefined)} onSettings={() => openSettings()} onSearch={() => setPalette('all')}
+        renaming={renaming} onRenamed={() => setRenaming(undefined)} onSettings={() => (isRemote ? setHereOpen(true) : openSettings())} onSearch={() => setPalette('all')}
         here={shelf ? 'library' : scheduled ? 'scheduled' : pulls ? 'pulls' : place}
         onGo={(to) => (leave(), { plugins: () => openSettings('plugins'), scheduled: () => setScheduled(true), pulls: () => setPulls(true), help: () => setHelp(true), library: () => setShelf(true), security: () => setPlace('security'), models: () => { setModelsAt(undefined); setPlace('models') }, dots: () => setPlace('dots'), space: () => setPlace('space'), sites: () => setPlace('sites'), keys: () => openSettings('shortcuts'), quick: () => void api.quickChat().catch(fail) })[to]()} />}
       <div className="stage" onPointerDown={narrow}>{!isRemote && places}<div className="stage-row">
@@ -875,6 +879,7 @@ export function App() {
       </div>
       </div>
       {isRemote && places}
+      {hereOpen && <HereSettings onClose={() => setHereOpen(false)} onError={fail} />}
       {settingsOpen && (
         <SettingsPage page={settingsPage} onOpen={(id) => { setSettingsOpen(false); void openThread(id).catch(fail) }} onVisit={thread ? (url) => { setSettingsOpen(false); visit(url) } : undefined} state={state} models={models} threadId={thread?.id} project={configuring ?? thread?.project} onClose={() => { setSettingsOpen(false); setConfiguring(undefined) }}
           onReload={() => { setModels({}); loadModels(state.settings) }}

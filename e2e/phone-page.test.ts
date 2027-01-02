@@ -140,3 +140,15 @@ it('shows the list beside the thread on a tablet, and the side panel where there
     await p.setViewportSize({ width: 390, height: 800 }); await p.waitForTimeout(400); expect(await list()).toBe(false)
   } finally { await p.setViewportSize({ width: 390, height: 800 }) }
 })
+
+it('has settings of its own for the device', async () => {
+  const size = () => p.locator('.app').evaluate((e) => getComputedStyle(e).fontSize), theme = () => p.evaluate(() => document.documentElement.dataset.theme)
+  const open = async () => { await p.reload(); await p.locator('.sidebar').getByRole('button', { name: 'Settings', exact: true }).tap(); await p.getByRole('dialog', { name: 'Settings of this device' }).waitFor() }
+  await open(); expect(await size()).toBe('16.5px'); await p.waitForTimeout(200); await p.screenshot({ path: '.artifacts/tour/here-phone.png' })
+  await p.getByLabel('Text size').selectOption('Small'); await p.getByLabel('Colours').selectOption('Light'); expect(await size()).toBe('14.85px'); expect(await theme()).toBe('light'); expect(await a.page.evaluate(() => document.documentElement.dataset.theme)).toBe('dark')
+  await p.getByLabel('Enter sends the message').tap(); await p.getByRole('button', { name: 'Close' }).tap(); await p.reload(); await p.locator('.thread .open').first().waitFor(); expect(await size()).toBe('14.85px'); expect(await theme()).toBe('light')
+  // With that switch, Enter of a keyboard sends.
+  await p.locator('.thread .open').first().tap(); model.script = ['Read.']; await p.getByRole('textbox', { name: 'Message' }).fill('By Enter'); await p.getByRole('textbox', { name: 'Message' }).press('Enter'); await p.locator('.timeline').getByText('Read.').waitFor()
+  await p.evaluate(() => localStorage.removeItem('here')); await p.setViewportSize({ width: 1280, height: 800 })
+  try { await open(); expect(await size()).toBe('15px'); await p.waitForTimeout(200); await p.screenshot({ path: '.artifacts/tour/here-tablet.png' }); await p.getByRole('button', { name: 'Close' }).tap(); await p.locator('.thread .open').first().tap(); await p.waitForTimeout(600); await p.screenshot({ path: '.artifacts/tour/here-thread.png' }) } finally { await p.setViewportSize({ width: 390, height: 800 }) }
+})

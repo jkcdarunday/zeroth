@@ -1,7 +1,7 @@
 /* The same pages under a thumb: on a phone, a tablet and in the Android app. What only depends on the width is in style.css. */
 .menu-veil { position: fixed; inset: 0; z-index: 40; background: #0009; animation: veil .15s; }
-.menu-box.below { left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); max-width: none; max-height: 72dvh; padding: 8px; border-radius: 20px; font-size: 17px; animation: below .2s cubic-bezier(.2, .8, .2, 1); overscroll-behavior: contain; }
-.menu-box.below::before { content: ''; position: sticky; top: 0; display: block; width: 38px; height: 4px; margin: 2px auto 8px; border-radius: 9px; background: var(--line); } .menu-box.below .menu-row > button { min-height: 50px; padding-block: 8px; gap: 14px; border-radius: 13px; } .menu-box.below small { font-size: 15px; } .menu-box.below h3 { padding-block: 10px 4px; }
+.menu-box.below { left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); max-width: none; max-height: 72dvh; padding: 8px; border-radius: 20px; font-size: calc(17px * var(--text-scale, 1)); animation: below .2s cubic-bezier(.2, .8, .2, 1); overscroll-behavior: contain; }
+.menu-box.below::before { content: ''; position: sticky; top: 0; display: block; width: 38px; height: 4px; margin: 2px auto 8px; border-radius: 9px; background: var(--line); } .menu-box.below .menu-row > button { min-height: 50px; padding-block: 8px; gap: 14px; border-radius: 13px; } .menu-box.below small { font-size: calc(15px * var(--text-scale, 1)); } .menu-box.below h3 { padding-block: 10px 4px; }
 @keyframes veil { from { opacity: 0; } } @keyframes below { from { transform: translateY(40px); opacity: 0; } }
 .away { position: fixed; z-index: 50; top: calc(8px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 9px; margin: 0; padding: 8px 15px; border-radius: 99px; background: var(--menu); border: 1px solid var(--line); box-shadow: 0 8px 26px var(--shade); white-space: nowrap; }
 
@@ -10,12 +10,12 @@
 @media (pointer: coarse) {
   /* One colour from edge to edge, which the bars of the phone or tablet take as well. */
   html:has(.app.remote) { --frame: var(--bg); --side: var(--bg); }
-  textarea, input, select, .remote .typed { font-size: 16px; } :where(.remote) button { min-height: 36px; } p > span > .link, p > .link { min-height: 0; } .grip { width: 22px; left: -11px; touch-action: none; }
-  .app.remote { --ui: 16.5px; --size: 17.5px; --code-size: 15px; font-size: var(--ui); -webkit-tap-highlight-color: transparent; user-select: none; } .timeline, .pane, textarea, input { user-select: text; }
+  textarea, input, select, .remote .typed { font-size: calc(16px * var(--text-scale, 1)); } :where(.remote) button { min-height: 36px; } p > span > .link, p > .link { min-height: 0; } .grip { width: 22px; left: -11px; touch-action: none; }
+  .app.remote { --ui: calc(16.5px * var(--text-scale, 1)); --size: calc(17.5px * var(--text-scale, 1)); --code-size: calc(15px * var(--text-scale, 1)); font-size: var(--ui); -webkit-tap-highlight-color: transparent; user-select: none; } .timeline, .pane, textarea, input { user-select: text; }
   /* A tap leaves the pointer where it was, so what lights up under it would stay lit. */
   .remote :is(.project-row, .thread:not(.active)):is(:hover, :focus-within), .remote button.entry:hover:not(.on, :active) { background: none; } .remote :is(.thread, .project-row, .entry):active { background: var(--raised); }
   .remote button.icon { width: 42px; height: 42px; } .remote button.icon svg.lucide { width: 20px; height: 20px; }
-  .menu-box:not(.below) { max-width: 380px; max-height: calc(100dvh - 16px); font-size: 16px; } .menu-box:not(.below) .menu-row > button { min-height: 44px; } .menu-box:not(.below) small { font-size: 14px; }
+  .menu-box:not(.below) { max-width: 380px; max-height: calc(100dvh - 16px); font-size: calc(16px * var(--text-scale, 1)); } .menu-box:not(.below) .menu-row > button { min-height: 44px; } .menu-box:not(.below) small { font-size: calc(14px * var(--text-scale, 1)); }
 
   /* The list. A long press on a thread opens its menu. */
   .app.remote .sidebar { padding: 4px 10px 0; } .remote .brand { padding: 8px 0 8px 12px; } .remote .brand .app-mark { width: 31px; height: 31.5px; }
@@ -26,7 +26,7 @@
   .remote .project-row .icon { display: grid; } .remote .sidebar h2 { margin-left: 12px; font-size: .94em; } .remote .sidebar h2 .icon { opacity: 1; }
   .remote .sidebar :is(h2, .project-row) .icon { width: 42px; height: 42px; } .remote .sidebar :is(h2, .project-row) .icon svg.lucide { width: 18px; height: 18px; }
   /* A thread */
-  .remote .chat > header { min-height: 54px; padding: 0 6px; gap: 2px; } .remote .title-button { font-size: 17.5px; margin-left: 0; }
+  .remote .chat > header { min-height: 54px; padding: 0 6px; gap: 2px; } .remote .title-button { font-size: calc(17.5px * var(--text-scale, 1)); margin-left: 0; }
   .remote .typed { font-size: var(--size); } .remote .composer .controls > button { min-height: 42px; } .remote .composer .round { width: 42px; height: 42px; }
   /* Beside an open side panel the message box has little room. */
   .remote .stage-row:has(> .pane) .composer .controls > .permission { flex: none; width: 42px; padding: 0; justify-content: center; } .remote .stage-row:has(> .pane) .composer .controls > .permission > span { display: none; } .remote .stage-row:has(> .pane) .composer .controls > .permission svg { display: block; width: 19px; height: 19px; }
@@ -39,6 +39,11 @@
   /* Swipes, see swipe.ts: the thread is over the list, and goes aside with the finger. */
   .app.remote:is([data-swipe=stage], [data-swipe=pane]) :is(.stage, .pane) { box-shadow: 0 0 40px var(--shade); }
 }
+/* A tablet shows more at once, with text that is a little smaller. */
+@media (min-width: 761px) and (pointer: coarse) {
+  .app.remote { --ui: calc(15px * var(--text-scale, 1)); --size: calc(16px * var(--text-scale, 1)); --code-size: calc(14px * var(--text-scale, 1)); }
+  .remote .title-button { font-size: calc(16px * var(--text-scale, 1)); } textarea, input, select { font-size: calc(15px * var(--text-scale, 1)); }
+}
 /* Too narrow for more than one thing at a time. */
 @media (max-width: 760px) and (pointer: coarse) {
   .remote .sidebar nav { padding-bottom: 76px; margin-right: 0; padding-right: 0; }
@@ -50,7 +55,8 @@
   .remote .strip { height: 54px; }
   .remote .pane { background: var(--bg); transition: transform .2s ease-out; } @starting-style { .remote .pane { transform: translateX(100%); } }
   .app.remote[data-swipe] :is(.sidebar, .stage) { visibility: visible; }
+  .sheet .setting .about { flex-basis: 110px; } .overlay:has(> .sheet) { place-items: end stretch; } .overlay > .sheet { width: 100%; border-width: 1px 0 0; border-radius: 20px 20px 0 0; padding-bottom: env(safe-area-inset-bottom); animation: below .2s cubic-bezier(.2, .8, .2, 1); }
   /* Search and its like begin at the top, above the keyboard. */
-  .remote .palette { position: relative; } .remote .palette > .leave { position: absolute; top: 7px; left: 6px; } .remote .palette > input { padding: 17px 16px 17px 54px; font-size: 17px; } .remote .palette small { font-size: 14.5px; }
+  .remote .palette { position: relative; } .remote .palette > .leave { position: absolute; top: 7px; left: 6px; } .remote .palette > input { padding: 17px 16px 17px 54px; font-size: calc(17px * var(--text-scale, 1)); } .remote .palette small { font-size: calc(14.5px * var(--text-scale, 1)); }
   .remote .overlay:has(.palette) { padding: 0; place-items: stretch; } .remote .palette { width: 100vw; max-width: none; height: 100dvh; max-height: none; border: 0; border-radius: 0; } .remote .palette .results button { min-height: 48px; }
 }

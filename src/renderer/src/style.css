@@ -125,7 +125,7 @@ details summary { cursor: pointer; color: var(--dim); font-size: calc(var(--ui) 
 .dl { display: block; padding: 0 14px; white-space: pre-wrap; overflow-wrap: anywhere; } .dl.add { background: color-mix(in srgb, var(--good) 13%, transparent); } .dl.del { background: color-mix(in srgb, var(--bad) 13%, transparent); } .dl.hunk { color: var(--dim); } .dl.file { color: var(--accent); }
 
 .overlay { position: fixed; inset: 0; background: var(--veil); backdrop-filter: blur(2px); display: grid; place-items: center; z-index: 10; outline: 0; }
-.dialog { background: var(--side); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 24px 80px var(--shade); padding: 20px 22px; width: 680px; max-height: 88vh; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; align-items: stretch; }
+.dialog { background: var(--side); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 24px 80px var(--shade); padding: 20px 22px; width: 680px; max-width: 100vw; max-height: 88vh; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; align-items: stretch; }
 .dialog.small { width: 520px; } .dialog h1 { font-size: 18px; margin: 0; } .dialog h2 { font-size: calc(var(--ui) + 0.5px); margin: 10px 0 0; } .dialog > button { align-self: flex-start; }
 .dialog fieldset { border: 1px solid var(--line); border-radius: 8px; padding: 10px; margin: 0; display: flex; flex-direction: column; gap: 8px; }
 .dialog .row > input:not([type=checkbox]) { flex: 1; } .dialog small { color: var(--dim); } .dialog small.bad { color: var(--bad); }

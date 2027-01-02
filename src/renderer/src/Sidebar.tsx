@@ -13,7 +13,6 @@ import { type Anchor, Menu, MenuButton, type MenuEntry } from './Menu'
 import { folderName, hostName, projectName } from './places'
 import type { Dot } from '../../shared/dots'
 import { Face } from './Dots'
-import { notifies, switchNotifies } from './webBridge'
 import { type Doings, projectMenu, threadMenu } from './threadMenu'
 
 
@@ -136,18 +135,10 @@ export function Sidebar({ threads: all, second, statuses, approvals, hosts, doin
       {!isRemote && <NewVersion onError={d.fail} />}
       {!isRemote && <div className="foot"><Button icon={<Settings />} className="entry" onClick={onSettings}>Settings</Button>
         <MenuButton icon={<CircleHelp />} above className="icon" label="Help and more" title="Help and more" items={() => [{ label: 'What’s new and troubleshooting', icon: <CircleHelp />, run: () => onGo('help') }, { label: 'Quick chat', icon: <PawPrint />, run: () => onGo('quick') }, { label: 'Keyboard shortcuts', icon: <Keyboard />, run: () => onGo('keys') }]} /></div>}
-      {isRemote && <div className="foot"><NotifyHere onError={d.fail} /></div>}
+      {isRemote && <div className="foot"><Button icon={<Settings />} className="entry" onClick={onSettings}>Settings</Button></div>}
       {menu && <Menu {...menu} onClose={() => setMenu(undefined)} />}
     </aside>
   )
-}
-
-/** Phones show notifications only over https, and only when asked by a tap. */
-function NotifyHere({ onError }: { onError(e: unknown): void }) {
-  const [on, setOn] = useState(() => (inApp ? !!phoneApp.state().notify : notifies()))
-  if (inApp) return <Button icon={<Bell />} className="entry" aria-pressed={on} onClick={() => setOn(!!phoneApp.notify(!on).notify)}>{on ? 'Notifies you' : 'Notify me'}</Button>
-  if (!('Notification' in window) || !navigator.serviceWorker) return <small className="hint">Notifications need https, see Settings, Connections on the computer.</small>
-  return <Button icon={<Bell />} className="entry" aria-pressed={on} onClick={() => void switchNotifies(!on).then(setOn).catch(onError)}>{on ? 'Notifies you' : 'Notify me'}</Button>
 }
 
 /** Which entries stand at the top, and in which order. */

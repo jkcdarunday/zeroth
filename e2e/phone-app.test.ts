@@ -55,7 +55,7 @@ it.skipIf(!process.env.ANDROID_APP || !existsSync(apk))('pairs, shows a thread, 
     await page.waitForTimeout(1500); await write('Again', false); await expect.poll(thread, { timeout: 15_000 }).toContain('Still here.'); expect(await thread()).toContain('Again')
     // The Back button goes to the list, and there the switch for notifications is at the bottom. Android has two questions about it.
     adb('shell', 'input keyevent 4'); await page.waitForTimeout(500); adb('shell', 'input keyevent 4'); await page.waitForTimeout(1000); shot('list')
-    adb('shell', 'input tap 190 1156'); await page.waitForTimeout(2000); adb('shell', 'input tap 360 710'); await page.waitForTimeout(2000); adb('shell', 'input tap 571 776'); await page.waitForTimeout(1000); adb('shell', 'input keyevent 3')
+    adb('shell', 'input tap 190 1156'); await page.waitForTimeout(1500); shot('here'); adb('shell', 'input tap 654 751'); await page.waitForTimeout(2000); adb('shell', 'input tap 360 710'); await page.waitForTimeout(2000); adb('shell', 'input tap 571 776'); await page.waitForTimeout(1000); adb('shell', 'input keyevent 3')
     const notes = () => adb('shell', 'dumpsys notification --noredact').toString()
     await a.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.blur())
     const { threads } = await ask('getState'), id = threads[0].id as string; await ask('updateThread', id, { approvalMode: 'ask' })
