@@ -7,12 +7,13 @@ import { RemoteControl } from '../src/core/remoteControl'
 import type { Settings } from '../src/shared/types'
 import { afterAll, afterEach, beforeAll, expect, it } from 'vitest'
 import { TOOLS } from '../src/core/helpers'
+import { VERSION } from '../src/shared/version'
 import { FakeModel } from './fake-model'
 import { type App, launch, newThread, openPane, send, snap, startDisplay, stopDisplay, waitIdle } from './harness'
 
 // The Android app on Zeroth's own phone reaches the same Zeroth through the public network of HyperDHT:
 //   scripts/android-app.sh x86_64, then ANDROID_APP=1 npm run e2e -- phone-app
-const apk = path.resolve('release/zeroth-android-0.0.5-x86_64.apk'), model = new FakeModel()
+const apk = path.resolve(`release/zeroth-android-${VERSION}-x86_64.apk`), model = new FakeModel()
 let a: App
 beforeAll(async () => { await startDisplay(); await model.start() })
 afterAll(async () => { model.stop(); await stopDisplay() })

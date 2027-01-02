@@ -9,6 +9,7 @@ const read = (f) => readFileSync(f, 'utf8'), now = JSON.parse(read('package.json
 const PLACES = [
   ['package.json', /^( {2}"version": ")([^"]+)/m], ['package-lock.json', /^( {2}"version": ")([^"]+)/m], ['package-lock.json', /^( {6}"version": ")([^"]+)/m],
   ['editor/package.json', /^( {2}"version": ")([^"]+)/m], ['browser-extension/manifest.json', /^( {2}"version": ")([^"]+)/m], ['jetbrains/META-INF/plugin.xml', /(<version>)([^<]+)/],
+  ['android/AndroidManifest.xml', /(android:versionName=")([^"]+)/],
 ]
 const fail = (text) => { console.error(text); process.exit(1) }
 const notes = (v) => new RegExp(`^## ${v.replaceAll('.', '\\.')}\\b.*\\n([\\s\\S]*?)(?=^## |(?![\\s\\S]))`, 'm').exec(read('CHANGELOG.md'))?.[1].trim()
@@ -25,6 +26,9 @@ else {
   // Browser extensions and Windows take only numbers, so there are no names such as -beta.
   if (!/^\d+\.\d+\.\d+$/.test(next ?? '')) fail('Give patch, minor, major or a version such as 0.1.0.')
   for (const [f, at] of PLACES) writeFileSync(f, read(f).replace(at, `$1${next}`))
+  // Android takes only a higher number for an update.
+  const [x, y, z] = next.split('.').map(Number), manifest = 'android/AndroidManifest.xml'
+  writeFileSync(manifest, read(manifest).replace(/(android:versionCode=")\d+/, `$1${x * 1e6 + y * 1e3 + z}`))
   if (!notes(next)) {
     const log = read('CHANGELOG.md'), ahead = /^## Next\n([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(log)?.[1].trim()
     if (!ahead) fail(`The files say ${next} now, but there is nothing under "## Next" in CHANGELOG.md to publish.`)

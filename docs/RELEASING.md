@@ -39,6 +39,6 @@ After a release, **Package repositories** puts its packages into the release `pa
 ## Good to know
 
 - **Updates need a public repository.** Zeroth asks `releases/latest/download/latest.json` without signing in, and in a private one GitHub answers that there is nothing.
-- The Android app is not built there, since its signing key stays with its owner: `scripts/android-app.sh`, after raising `versionCode` and `versionName` in `android/AndroidManifest.xml`, then `gh release upload v… release/zeroth-android-….apk`.
+- The Android app has the version of Zeroth. It is built with a key for tests, and signed in a job of its own, which has the real key from the environment `android` (`ANDROID_KEYSTORE`, as base64, and `ANDROID_KEYSTORE_PASSWORD`). Only the main branch and version tags may use it. Keep a copy of that key elsewhere: GitHub does not give it back, and phones take updates only with the same one.
 - The plugin for JetBrains is not built there, since it needs an unpacked IntelliJ IDEA: `scripts/jetbrains.sh`.
 - The pictures in motion of the README: `scripts/demo.sh`.
