@@ -4,6 +4,7 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 
 ## Next
 
+- **Security:** a paired device could change more about a thread than its interface offers, such as the folder it works in, and so reach files outside your projects. It took a request made by hand and the key of a paired device. Devices can now change only what the interface needs.
 - On phones, `/usage` shows your statistics and `/settings` and `/theme` those of the device. Commands that only make sense at the computer, such as `/hooks`, are no longer offered there.
 - A page that does not answer no longer holds up the agent for ever: scrolling, clicks and typing give up after 10 seconds. Stop also ends work that does not react to it.
 - A thread shows that it is working while only its subagents are, also in the background. When a restart has to wait, it names what is still working.

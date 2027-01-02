@@ -17,6 +17,8 @@ import { relayKey } from '../shared/relayKey'
 const ALLOWED = ['dots', 'pages', 'readPage', 'createPage', 'writePage', 'changePage', 'pageVersions', 'pageVersion', 'addPagePicture', 'pagePicture', 'askPage', 'stopPageAsk', 'getState', 'getThread', 'projectInfo', 'createThread', 'updateThread', 'sideChat', 'rewind', 'retry', 'transcript', 'setArchived', 'fork', 'editMessage', 'unqueue', 'arrangeQueue', 'goalLimits', 'keepFile', 'search', 'send', 'approvePlan', 'aside', 'getSkills', 'listRoles', 'setRole',
   'findFiles', 'readFile', 'listDir', 'threadFolders', 'terminalReplay', 'getChanges', 'pictureAt', 'contextUse', 'statistics', 'stop', 'hurry', 'resolveApproval', 'listModels', 'listPulls', 'viewPull', 'projectPack', 'browserShot', 'browserSeen', 'recordings',
   'recordingFrame', 'taskTimes', 'connectHost', 'takeLink', 'transcribe', 'speak', 'language'] as const satisfies (keyof Api)[]
+/** What a device may change about a thread. Anything else would let it reach further: its folder, its sites, its permissions. */
+const OF_THREAD = ['title', 'model', 'approvalMode', 'effort', 'pinned', 'unread', 'planning', 'findings', 'start', 'recap', 'follow', 'persistent', 'preset', 'inbox', 'memories']
 /** What the user can open to devices as well. */
 const RIGHTS: Record<DeviceRight, (keyof Api)[]> = {
   files: ['saveFile', 'editLine', 'fileVersions', 'fileVersion', 'buildTex', 'searchText', 'listFolders', 'deleteThread', 'handOff', 'placesFor', 'moveThread'],
@@ -290,6 +292,7 @@ export class RemoteControl {
     if (method === 'createThread' && args[0] !== '' && !may.includes('files') && ![...this.o.projects(), ...folders].includes(args[0] as string)) throw new Error('From here, new threads can start only in folders used before.')
     if (method === 'updateThread' && (args[1] as { approvalMode?: string })?.approvalMode === 'full') throw new Error('Full access can be given only on the computer itself.')
     if (method === 'updateThread' && ('profile' in (args[1] as object) || 'grants' in (args[1] as object))) throw new Error('Profiles can be chosen only on the computer itself.')
+    if (method === 'updateThread' && Object.keys(args[1] as object).some((k) => !OF_THREAD.includes(k))) throw new Error('That can be changed only on the computer itself.')
     if (this.o.settings().lockdown && !method.startsWith('get')) throw new Error('This computer is in lockdown.')
     // The keyboard of the computer stays with whoever sits there.
     if (method === 'browserNavigate' && typeof args[1] === 'object') delete (args[1] as { focus?: boolean }).focus

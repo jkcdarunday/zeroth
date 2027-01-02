@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { PassThrough } from 'node:stream'
 import { afterEach, expect, test, vi } from 'vitest'
+import { DEFAULTS } from '../src/core/defaults'
 import { RemoteControl } from '../src/core/remoteControl'
 import { mergeSettings, settingsFor } from '../src/core/remotes'
 import { isHostName, sshAliases } from '../src/core/ssh'
@@ -132,4 +133,14 @@ test('remote control lets in paired devices only, and not everywhere', async () 
   await control.apply()
   await expect(reader.read()).rejects.toThrow() // removed while connected
   expect((await post('/api', { method: 'getState', args: [] }, { cookie })).status).toBe(401)
+})
+
+test('lets a device change only what belongs to following a thread', async () => {
+  const reached: string[] = [], may = ['files', 'terminals', 'browser', 'schedules', 'git']
+  const control = new RemoteControl({ files: '/tmp', settings: () => ({ ...DEFAULTS, remoteControl: { ...DEFAULTS.remoteControl, may } }) as Settings, projects: () => [], setDevices: async () => {}, call: async (m: string) => { reached.push(m); return {} } } as never)
+  for (const patch of [{ workspace: '/' }, { project: '/' }, { webOnly: false }, { allowedOrigins: ['https://x.test'] }, { judgedSites: [] }, { messages: [] }, { title: 'x', workspace: '/' }, { grants: [] }, { profile: 'x' }, { approvalMode: 'full' }]) await expect(control.run('updateThread', ['t', patch]), JSON.stringify(patch)).rejects.toThrow('only on the computer')
+  for (const method of ['saveSettings', 'modelAct', 'getModel', 'changeLlama', 'setPlugin', 'pairDevice']) await expect(control.run(method, [{}])).rejects.toThrow('only on the computer')
+  expect(reached).toEqual([])
+  for (const patch of [{ title: 'x' }, { model: { providerId: 'a', model: 'b' } }, { approvalMode: 'auto' }, { memories: 'off' }, { start: undefined }]) await control.run('updateThread', ['t', patch])
+  expect(reached).toHaveLength(5)
 })
