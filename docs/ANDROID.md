@@ -2,8 +2,9 @@
 
 It shows Zeroth on your computer, from anywhere: follow threads, write to the agent, answer its questions. Your models, files and threads stay on the computer, which has to be on with Zeroth open.
 
-1. On the computer, open **Settings, Connections**. Switch on **Remote control** and **Reachable from anywhere**, and choose **Pair a device**.
-2. In the app, choose **Scan the code**, or copy the link over and choose **Paste the link**.
+1. On the phone, get `zeroth-android-….apk` from the [releases](https://github.com/jkcdarunday/zeroth/releases/latest), and allow your browser to install it. Android 10 or later.
+2. On the computer, open **Settings, Connections**. Switch on **Remote control** and **Reachable from anywhere**, and choose **Pair a device**.
+3. In the app, choose **Scan the code**, or copy the link over and choose **Paste the link**.
 
 The phone finds the computer by a key, over [HyperDHT](https://github.com/holepunchto/hyperdht), and talks to it directly. Nothing is stored in between, and the connection is encrypted from end to end. Only paired phones get in, and each can be removed in the same place. What they may do beyond talking to the agent is chosen there too.
 
@@ -19,7 +20,7 @@ Behind some routers, mostly in mobile and company networks, two devices cannot r
 0th relay              # prints its key; UDP port 49737 has to be open, or another one with --port
 ```
 
-Put the key into **Settings, Connections, Relay** on your computer. Phones learn about it by themselves, and go back to the direct way where there is one.
+Put the key into **Settings, Connections, Relay** on your computer. Both ways of writing such keys work, 64 or 52 characters long. Phones learn about it by themselves, and go back to the direct way where there is one.
 
 ## Building it
 
