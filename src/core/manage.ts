@@ -58,8 +58,9 @@ export async function manageThreads(engine: Engine, t: Thread, o: ThreadRequest,
     await allow('Start another thread', `${t.lasting ? `In ${where}\n\n` : ''}${o.title ? `${o.title}\n\n` : ''}${o.message}`)
     const n = await engine.createThread(where, { worktree: o.copy, withChanges: false })
     engine.updateThread(n.id, { ...(o.title && { title: o.title }), approvalMode: t.lasting ? engine.getThread(n.id).approvalMode : t.planning ? 'read-only' : t.approvalMode, model: t.model, effort: t.effort })
+    n.startedBy = t.id
     engine.began?.(t.id, n.id)
-    await engine.send(n.id, plain(o.message))
+    await engine.send(n.id, plain(o.message), [], { from: { id: t.id, title: t.title, kind: 'task' } })
     if (t.lasting) return `Thread ${n.id.slice(0, 8)} has started. You hear of it when it ends.`
     return `Thread ${n.id.slice(0, 8)} has started. It works by itself and reports to the user, not to you.`
   }
@@ -72,7 +73,7 @@ export async function manageThreads(engine: Engine, t: Thread, o: ThreadRequest,
     plain(o.message)
     // Words sent to a thread that may do more would be a way around the limits of this one.
     await allow(`Send a message to ${name}`, o.message, RANK[full.approvalMode] <= RANK[ctx.mode])
-    await engine.send(other.id, o.message, [], { queue: true })
+    await engine.send(other.id, o.message, [], { from: { id: t.id, title: t.title, kind: 'ask' } })
     return 'Sent.'
   }
   if (o.action === 'places' || o.action === 'move') {

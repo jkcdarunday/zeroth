@@ -95,7 +95,9 @@ export interface Message {
   toolName?: string
   isError?: boolean
   /** Written by the harness rather than typed by the user. */
-  synthetic?: 'goal' | 'image' | 'summary' | 'repair' | 'plan' | 'hook' | 'moved' | 'subagent' | 'command' | 'wake'
+  synthetic?: 'goal' | 'image' | 'summary' | 'repair' | 'plan' | 'hook' | 'moved' | 'subagent' | 'command' | 'wake' | 'thread'
+  /** The thread whose agent wrote this. Such words are never the user's, and allow nothing. */
+  from?: Sender
   /** Extra text for the model that belongs to this message, such as the instructions of a skill. */
   context?: string
   /** Where files that were too long for the message lie. */
@@ -309,6 +311,8 @@ export interface ImportItem { id: string; source: ImportSource; kind: 'instructi
 /** A message the user may want to send, offered as a button. */
 export interface Suggestion { label: string; text: string; /** Opens this thread instead. */ threadId?: string }
 
+/** `task` began this thread; the sender of an `ask` gets what is said at the end of the turn; a `note` wakes nobody. */
+export interface Sender { id: string; title: string; kind: 'task' | 'ask' | 'note' | 'answer' }
 export interface TextFile { name: string; text: string; /** The name is a file of the project, perhaps with lines. */ source?: boolean }
 export interface QueuedMessage { id: string; text: string; images?: ImageData[]; files?: TextFile[]; /** Not the user's words. */ wake?: boolean }
 
@@ -360,6 +364,8 @@ export interface Thread {
   side?: boolean
   /** How to begin once the first message is sent. */
   start?: ThreadStart
+  /** The thread whose agent began this one. What the user said there counts when actions are judged here. */
+  startedBy?: string
   /** A private chat: never written to disk, and gone when Zeroth ends. Always `webOnly` as well. */
   temporary?: boolean
   /** Has the web and a folder of its own, and nothing else of this computer. Holds from the start to the end. */

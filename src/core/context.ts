@@ -1,3 +1,4 @@
+import { wordsOf } from './fromThread'
 import type { Message, Thread } from '../shared/types'
 import { wrap } from './tools/light'
 
@@ -17,7 +18,7 @@ export function modelMessages(thread: Thread): Message[] {
   const live = thread.messages.slice(thread.compactedUpTo).map((m) => {
     if (m.toolCalls?.some((c) => c.via)) return { ...m, toolCalls: m.toolCalls.map((c) => { if (!c.via) return c; via.add(c.id); return wrap(c) }) }
     if (m.toolCallId && via.has(m.toolCallId)) return { ...m, toolName: 'use_tool' }
-    return m.context ? { ...m, text: `${m.text}\n\n${m.context}`.trim() } : m
+    return m.context || m.from ? { ...m, text: wordsOf(m) } : m
   })
   if (!thread.summary) return live
   return [

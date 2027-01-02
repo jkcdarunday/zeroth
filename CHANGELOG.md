@@ -109,6 +109,7 @@ What is under "Next" goes out with the next version. `scripts/version.mjs` gives
 - **Private chats:** the arrow next to the pencil at Chats starts one. Nothing of it is written to disk, other threads cannot read it, and it is gone when Zeroth closes. It has no tools, or only the web if you choose so. This replaces temporary chats, which could still run commands and left traces such as unsent drafts, browser history and the work of subagents.
 - "No tools" in the permissions of a new chat: the model only talks.
 - Chats that only have the web show their globe in the sidebar again.
+- **Security:** a message that the agent of one thread wrote into another arrived as if you had written it, so "Approve for me" could take it for your permission. Such messages now name their sender and allow nothing.
 
 ## 0.0.4 (2026-12-31)
 

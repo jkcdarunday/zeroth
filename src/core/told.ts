@@ -1,6 +1,7 @@
 import type { Message } from '../shared/types'
+import { wordsOf } from './fromThread'
 
-const said = (m: Message) => [m.text, m.context].filter(Boolean).join('\n\n')
+const said = wordsOf
 /** Messages as one text, for an agent that was not there. What only the user wrote goes as it is. */
 export function toldTo(messages: Message[]): string {
   const mine = messages.filter((m) => m.role === 'user' && m.synthetic !== 'image'), last = mine.at(-1)

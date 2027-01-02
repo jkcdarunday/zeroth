@@ -1,11 +1,11 @@
 import DOMPurify from 'dompurify'
 import { Marked } from 'marked'
 import { math } from './math'
-import { ArrowDown, Check, ChevronLeft, ChevronRight, CircleAlert, Copy, Ellipsis, FileText, GitFork, Globe, LoaderCircle, RotateCcw, Undo2 } from 'lucide-react'
+import { ArrowDown, Check, ChevronLeft, ChevronRight, CircleAlert, Copy, Ellipsis, FileText, GitFork, Globe, LoaderCircle, RotateCcw, Undo2, CornerDownLeft, MessagesSquare } from 'lucide-react'
 import { Fragment, type ReactNode, memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Ticking } from './time'
 import { cover } from '../../shared/secrets'
-import type { ImageData, ApprovalDecision, ApprovalRequest, Message, RunStatus, Thread, ThreadMeta, ToolCall } from '../../shared/types'
+import type { ImageData, ApprovalDecision, ApprovalRequest, Message, RunStatus, Thread, ThreadMeta, ToolCall, Sender } from '../../shared/types'
 import { api } from './api'
 import { Diagram, PageBlock } from './Blocks'
 import { Button } from './Button'
@@ -80,7 +80,8 @@ export function Timeline({ thread, run, error, subagents, actions, onError, onOp
     return m.role !== 'tool' && m.synthetic !== 'image' && (
       <div key={m.id} data-message={m.id}>
             {i === thread.compactedUpTo && i > 0 && condensed}
-            {m.role === 'user' && <UserMessage m={m} idle={run.status === 'idle'} onEdit={(text, files) => api.editMessage(thread.id, m.id, text, files).catch(onError)} onRewind={(files) => api.rewind(thread.id, m.id, files).then((text) => { window.dispatchEvent(new CustomEvent('insert-text', { detail: text })) }, onError)} />}
+            {m.from && <FromThread m={m} from={m.from} onOpen={onOpenThread} />}
+            {m.role === 'user' && !m.from && <UserMessage m={m} idle={run.status === 'idle'} onEdit={(text, files) => api.editMessage(thread.id, m.id, text, files).catch(onError)} onRewind={(files) => api.rewind(thread.id, m.id, files).then((text) => { window.dispatchEvent(new CustomEvent('insert-text', { detail: text })) }, onError)} />}
             {m.role === 'assistant' && (
               <div className="assistant">
                 {m.reasoning && <Reasoning text={m.reasoning} took={m.thought} live={run.status === 'thinking' && i === thread.messages.length - 1 && !m.text} />}
@@ -162,7 +163,7 @@ export function Timeline({ thread, run, error, subagents, actions, onError, onOp
 }
 
 /** The last words are not an answer, though nothing is running. */
-const brokenOff = (all: Message[]) => { const m = all.at(-1); return !!m && (m.role === 'tool' || (m.role === 'user' && (!m.synthetic || m.synthetic === 'plan' || m.synthetic === 'wake')) || !!m.toolCalls?.length) }
+const brokenOff = (all: Message[]) => { const m = all.at(-1); return !!m && (m.role === 'tool' || (m.role === 'user' && (!m.synthetic || m.synthetic === 'plan' || m.synthetic === 'wake' || m.synthetic === 'thread')) || !!m.toolCalls?.length) }
 /** The hour today, and the day as well before. */
 const clock = (at: number) => new Date(at).toLocaleString(undefined, { ...(new Date(at).toDateString() !== new Date().toDateString() && { day: 'numeric', month: 'short' }), hour: '2-digit', minute: '2-digit' })
 
@@ -184,7 +185,7 @@ const range = (a: number, b: number) => Array.from({ length: Math.max(0, b - a) 
 
 /** Splits a conversation at what the user wrote. `from` to `end` is the work before the final answer. */
 function turnsOf(messages: Message[]): Turn[] {
-  const starts = messages.flatMap((m, i) => (i === 0 || (m.role === 'user' && (!m.synthetic || m.synthetic === 'plan' || m.synthetic === 'wake')) ? [i] : []))
+  const starts = messages.flatMap((m, i) => (i === 0 || (m.role === 'user' && (!m.synthetic || m.synthetic === 'plan' || m.synthetic === 'wake' || (m.from && m.from.kind !== 'note'))) ? [i] : []))
   return starts.map((start, n) => {
     const stop = starts[n + 1] ?? messages.length, last = stop === messages.length
     const answer = messages.slice(start, stop).findLastIndex((m) => m.role === 'assistant' && !!m.text.trim() && !m.toolCalls?.length)
@@ -303,6 +304,12 @@ function Approval({ a, keys, fromChild, onError }: { a: ApprovalRequest; keys: b
       )}
     </div>
   )
+}
+
+const SENT = { task: 'started this thread', ask: 'asks', note: 'left a note', answer: 'answered' }
+/** What the agent of another thread wrote. It must not look like something the user said. */
+function FromThread({ m, from, onOpen }: { m: Message; from: Sender; onOpen(id: string): void }) {
+  return <div className="from-thread"><header>{from.kind === 'answer' ? <CornerDownLeft /> : <MessagesSquare />}<span className="grow"><strong translate="no">{from.title}</strong> {SENT[from.kind]}</span><Button onClick={() => onOpen(from.id)}>Open</Button></header><Markdown text={m.text} /></div>
 }
 
 function UserMessage({ m, idle, onEdit, onRewind }: { m: Message; idle: boolean; onEdit(text: string, files: boolean): void; onRewind(files: boolean): void }) {

@@ -9,7 +9,7 @@ import { readFile, readdir, rm } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import path from 'node:path'
-import type { Answer, Preset, Decision, Judged, ContextUse, CoordinateSpace, AgentQuestion, ApprovalDecision, ApprovalRequest, EngineEvent, Finding, Goal, Grant, Hook, HookEvent, ImageData, McpServer, PackInfo, Message, ModelInfo, ModelRef, ModelSettings, RunStatus, Settings, TextFile, Thread, ThreadMeta, ThreadStart, ToolCall, SiteAction, SiteRule } from '../shared/types'
+import type { Answer, Preset, Decision, Judged, ContextUse, CoordinateSpace, AgentQuestion, ApprovalDecision, ApprovalRequest, EngineEvent, Finding, Goal, Grant, Hook, HookEvent, ImageData, McpServer, PackInfo, Message, ModelInfo, ModelRef, ModelSettings, RunStatus, Settings, TextFile, Thread, ThreadMeta, ThreadStart, ToolCall, SiteAction, SiteRule, Sender } from '../shared/types'
 import { type AgentRole, REVIEWER, loadRoles, roleAllows } from './agents'
 import { type HookOutput, runHooks } from './hooks'
 import { type Parcel, type RepoFacts, arrivingMode, carry, packFiles } from './move'
@@ -126,7 +126,7 @@ export interface EngineDeps {
   onSettings?(): void
 }
 
-export interface SendOptions { queue?: boolean; files?: TextFile[]; /** Nobody is there to answer, so anything that asks is denied. */ unattended?: boolean; /** Not the user's words. */ wake?: boolean; /** The one of the waiting messages this is. */ waited?: string }
+export interface SendOptions { queue?: boolean; files?: TextFile[]; /** Nobody is there to answer, so anything that asks is denied. */ unattended?: boolean; /** Not the user's words. */ wake?: boolean; /** The one of the waiting messages this is. */ waited?: string; /** Another thread wrote it. */ from?: Sender }
 
 interface Run {
   abort: AbortController
@@ -244,7 +244,7 @@ export class Engine {
       const t = this.threads.get(id)!
       if (`${t.title} ${t.project} ${t.branch ?? ''}`.toLowerCase().includes(needle)) hits.push({ id })
       else {
-        const m = t.messages.findLast((x) => x.role !== 'tool' && !x.synthetic && x.text.toLowerCase().includes(needle))
+        const m = t.messages.findLast((x) => x.role !== 'tool' && (!x.synthetic || !!x.from) && x.text.toLowerCase().includes(needle))
         if (!m) continue
         const at = m.text.toLowerCase().indexOf(needle)
         hits.push({ id, excerpt: m.text.slice(Math.max(0, at - 30), at + 70).replace(/\s+/g, ' ') })
@@ -793,7 +793,8 @@ export class Engine {
       this.patch(t, { queued: [...t.queued, { id: randomUUID(), text, images: images.length ? images : undefined, files: opts.files, ...(opts.wake && { wake: true }) }] })
       return
     }
-    const goalCommand = parseGoalCommand(text)
+    // Commands, skills and tools by name are for the user to call.
+    const own = !opts.from, goalCommand = own ? parseGoalCommand(text) : undefined
     if (goalCommand) {
       // The message box shows and edits the goal itself.
       if (goalCommand.type === 'show') return
@@ -824,7 +825,7 @@ export class Engine {
       this.startRun(t, async (run) => this.compact(t, run, true, compact[1]))
       return
     }
-    const command = /^\/([\w][\w.-]*)(?:\s+([\s\S]*))?$/.exec(text.trim())
+    const command = own ? /^\/([\w][\w.-]*)(?:\s+([\s\S]*))?$/.exec(text.trim()) : undefined
     const rest = command?.[2]?.trim() ?? ''
     if (command?.[1] === 'plan') {
       if (rest === 'off' || !rest) return this.patch(t, { planning: rest !== 'off' })
@@ -838,7 +839,7 @@ export class Engine {
       this.deps.onSettings?.()
       return
     }
-    const message: NewMessage = { role: 'user', text, images: images.length ? images : undefined, ...(opts.wake && { synthetic: 'wake' as const }) }
+    const message: NewMessage = { role: 'user', text, images: images.length ? images : undefined, ...(opts.wake && { synthetic: 'wake' as const }), ...(opts.from && { synthetic: 'thread' as const, from: opts.from }) }
     const context: string[] = []
     if (opts.files?.length) {
       message.attached = opts.files.map((f) => f.name)
@@ -850,12 +851,12 @@ export class Engine {
           : `[Attached file ${JSON.stringify(f.name)}:]\n${clip(f.text, 100_000)}\n[End of file]`)
       }
     }
-    if (/[$/]\w/.test(text)) for (const { skill, args } of skillsIn(text, await this.skills(t))) context.push(`[The user chose the skill "${skill.name}". Follow its instructions:]\n\n${clip(fillArguments(await readSkill(skill), args), 40_000)}`)
-    const asked = /^\/([\w-]+):([^\s]+)(?:\s+([\s\S]*))?$/.exec(text.trim()), given = asked && (await this.deps.mcp?.prompt(asked[1]!, asked[2]!, asked[3] ?? '', t.project))
+    if (own && /[$/]\w/.test(text)) for (const { skill, args } of skillsIn(text, await this.skills(t))) context.push(`[The user chose the skill "${skill.name}". Follow its instructions:]\n\n${clip(fillArguments(await readSkill(skill), args), 40_000)}`)
+    const asked = own && /^\/([\w-]+):([^\s]+)(?:\s+([\s\S]*))?$/.exec(text.trim()), given = asked && (await this.deps.mcp?.prompt(asked[1]!, asked[2]!, asked[3] ?? '', t.project))
     if (given) { context.push(`[The user chose the prompt "${asked[2]}" of the MCP server "${asked[1]}". Follow it:]\n\n${clip(given.text, 40_000)}`); if (given.images.length) message.images = [...(message.images ?? []), ...given.images] }
     if (t.planning) context.push(t.planDoc ? PLAN_FEEDBACK : PLAN_CONTEXT)
     await this.refreshPacks(t.project)
-    if (/@\w/.test(text)) context.push(...namedTools(text, this.allTools(t), (await this.room(t)).light, this.serverNames(t)))
+    if (own && /@\w/.test(text)) context.push(...namedTools(text, this.allTools(t), (await this.room(t)).light, this.serverNames(t)))
     if (!t.messages.length) {
       const start = await this.hook(t, 'thread_start', {})
       if (start.text) context.push(start.text)
@@ -938,7 +939,7 @@ export class Engine {
       run.queue.push({ id, createdAt: Date.now(), ...m })
       // Shown as waiting, since the step under way can take minutes.
       this.patch(t, { ...left, ...(!m.synthetic && { coming: [...(t.coming ?? []), { id, text: m.text, images: m.images, files: opts.files }] }) })
-      if (!opts.unattended) run.unattended = false
+      if (!opts.unattended && !m.from) run.unattended = false
       if (!m.synthetic) run.steer.abort()
     } else {
       if (left) this.patch(t, left)
@@ -951,13 +952,13 @@ export class Engine {
     this.emit({ type: 'threads', threads: this.listThreads() })
   }
 
-  /** Puts what was written meanwhile into the thread. Says whether the user wrote any of it. */
+  /** Puts what was written meanwhile into the thread. Says whether any of it wants an answer. */
   private takeIn(t: Thread, run: Run): boolean {
     const all = run.queue.splice(0)
     if (run.steer.signal.aborted) run.steer = new AbortController()
     if (t.coming) this.patch(t, { coming: undefined })
     for (const { id: _, createdAt: __, ...m } of all) this.append(t, m)
-    return all.some((m) => !m.synthetic)
+    return all.some((m) => !m.synthetic || !!m.from)
   }
   /** Ends the step under way, so that waiting messages are read at once. */
   hurry(id: string) {
@@ -1143,7 +1144,8 @@ export class Engine {
     if (!canReview(tool, title, detail)) return { allow: false, risk: 'high', reason: 'this kind of action is always yours to decide' }
     let top = t
     while (top.parentId && this.threads.has(top.parentId)) top = this.threads.get(top.parentId)!
-    const said = top.messages.filter((m) => m.role === 'user' && (!m.synthetic || m.synthetic === 'plan' || (m.synthetic === 'goal' && m.text.startsWith('Goal:'))))
+    const wrote = (x: Thread) => x.messages.filter((m) => m.role === 'user' && (!m.synthetic || m.synthetic === 'plan' || (m.synthetic === 'goal' && m.text.startsWith('Goal:'))))
+    const starter = top.startedBy ? this.threads.get(top.startedBy) : undefined, said = [...(starter ? wrote(starter) : []), ...wrote(top)]
     this.status(t, 'tool', 'Checking whether this is safe')
     try {
       const answer = await this.ask(t.id, REVIEW_SYSTEM, reviewPrompt(said, t.workspace, tool, title, detail, { site, policy: this.settings.reviewer.policy, steps: t.messages.flatMap((m) => m.toolCalls ?? []).slice(-12, -1).map((c) => `- ${c.name} ${JSON.stringify(c.args).slice(0, 200)}`) }), { signal: run.abort.signal, model: this.settings.subagentModel })

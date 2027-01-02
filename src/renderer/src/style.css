@@ -286,6 +286,7 @@ html.clear, html.clear body { background: transparent; }
 .flash { animation: flash 1.6s; } @keyframes flash { 0%, 60% { background: color-mix(in srgb, var(--accent) 30%, transparent); } }
 .lines { white-space: pre-line; }
 
+.from-thread { border-left: 2px solid var(--accent); padding: 2px 0 2px 14px; margin: 10px 0; } .from-thread > header { display: flex; align-items: center; gap: 8px; color: var(--dim); } .from-thread > header svg.lucide { width: 15px; height: 15px; flex: none; } .from-thread > header strong { font-weight: 500; color: var(--text); }
 .note { display: flex; gap: 8px; align-items: center; } .note small { flex: none; }
 .dialog:focus { outline: 0; }
 .imports summary { cursor: pointer; padding: 4px 0; } .imports details .check { padding-left: 22px; } .imports summary input { vertical-align: -2px; }
