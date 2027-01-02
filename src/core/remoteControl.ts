@@ -281,7 +281,7 @@ export class RemoteControl {
     const { may } = this.o.settings().remoteControl
     if (!(ALLOWED as readonly string[]).includes(method) && !may.some((r) => (RIGHTS[r] as string[] | undefined)?.includes(method))) {
       const right = (Object.keys(RIGHTS) as DeviceRight[]).find((r) => (RIGHTS[r] as string[]).includes(method))
-      throw new Error(right ? `${NAMES[right]} are not open to other devices. That can be changed on the computer, in Settings, Connections.` : 'This works only on the computer itself.')
+      throw new Error(right ? `${NAMES[right]} ${right === 'browser' ? 'is' : 'are'} not open to other devices. That can be changed on the computer, in Settings, Connections.` : 'This works only on the computer itself.')
     }
     const full = (t?: ScheduledTask) => t?.approvalMode === 'full'
     if (method === 'testTask' && full(args[0] as ScheduledTask)) throw new Error('Full access can be given only on the computer itself.')
