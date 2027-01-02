@@ -161,3 +161,14 @@ it('attaches a photo from the camera, and keeps it a JPEG', async () => {
   await camera.setFiles({ name: 'photo.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(photo, 'base64') })
   expect(await p.getByRole('img', { name: 'Attachment' }).getAttribute('src')).toMatch(/^data:image\/jpeg;/)
 })
+
+it('offers the commands that work from a phone, and opens what fits on it', async () => {
+  const box = p.getByRole('textbox', { name: 'Message' }), say = async (c: string) => { await box.fill(c); await p.locator('.composer').getByRole('button', { name: /^Send/ }).tap() }
+  await p.reload(); await p.locator('.thread .open').first().tap(); await box.fill('/'); await p.locator('.mentions, .menu-box, [role=listbox]').first().waitFor()
+  const offered = await p.locator('.composer').innerText(); expect(offered).toContain('/usage'); expect(offered).toContain('/context'); for (const c of ['/pet', '/hooks', '/statusline', '/quick', '/export']) expect(offered).not.toContain(c)
+  await say('/usage'); const usage = p.getByRole('dialog', { name: 'Statistics' }); await usage.getByText('Tokens written', { exact: true }).waitFor(); await p.waitForTimeout(300); await p.screenshot({ path: '.artifacts/tour/usage.png' })
+  expect(await usage.evaluate((e) => e.scrollWidth <= e.clientWidth && e.getBoundingClientRect().right <= innerWidth)).toBe(true); expect(await usage.getByText('Card', { exact: true }).count()).toBe(0); await usage.getByRole('button', { name: 'Close' }).tap()
+  await say('/settings'); await p.getByRole('dialog', { name: 'Settings of this device' }).getByRole('button', { name: 'Close' }).tap()
+  await say('/theme light'); await expect.poll(() => p.evaluate(() => document.documentElement.dataset.theme)).toBe('light'); expect(await a.page.evaluate(() => document.documentElement.dataset.theme)).toBe('dark'); await say('/theme system')
+  await say('/hooks'); await p.getByText('/hooks works only on the computer itself.').waitFor(); await say('/memories off'); await p.getByText('neither uses nor makes notes').waitFor()
+})

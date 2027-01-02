@@ -4,7 +4,9 @@ import { Button } from './Button'
 import { type Here, setHere, useHere } from './here'
 import { byTouch, inApp, phoneApp } from './phoneApp'
 import { Pick, Row, Sheet, Switch } from './SettingsParts'
+import { StatisticsPage } from './StatisticsPage'
 import { notifies, switchNotifies } from './webBridge'
+import type { Settings } from '../../shared/types'
 
 const SIZES: [number, string][] = [[80, 'Very small'], [90, 'Small'], [100, 'Normal'], [115, 'Large'], [130, 'Very large']]
 const THEMES: [Here['theme'], string][] = [['computer', 'As on the computer'], ['light', 'Light'], ['dark', 'Dark']]
@@ -23,3 +25,6 @@ export function HereSettings({ onClose, onError }: { onClose(): void; onError(e:
     <Row label="What this device may do" note={`Chosen on the computer, in Settings, Connections. It runs Zeroth ${VERSION}.`} />
   </Sheet>
 }
+
+/** The statistics of the computer, to look at. */
+export const UsageHere = ({ settings, onClose }: { settings: Settings; onClose(): void }) => <Sheet title="Statistics" note="How much your models have worked" onClose={onClose}><StatisticsPage draft={settings} /></Sheet>

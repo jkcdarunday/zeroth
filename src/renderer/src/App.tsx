@@ -11,8 +11,8 @@ import { api, bridge, isRemote } from './api'
 import { Away } from './Away'
 import { ROOMY, closeTop, inApp, phoneApp } from './phoneApp'
 import { useSwipes } from './swipe'
-import { useHere } from './here'
-import { HereSettings } from './HereSettings'
+import { setHere, useHere } from './here'
+import { HereSettings, UsageHere } from './HereSettings'
 import { inEditor } from './editorBridge'
 import { editorFor } from './editorContext'
 import { addressOf } from './address'
@@ -29,7 +29,7 @@ import { Overview } from './Overview'
 import { type Command, type Filter, Palette } from './Palette'
 import { EMPTY, type PaneKind, type Panel, inPane, itemAt, itemOf, lasting, paneKey, reopen, show as showItem, sync } from './panel'
 import { Pulls } from './Pulls'
-import { localCommand } from './commands'
+import { fits, localCommand } from './commands'
 import { FindInThread } from './FindInThread'
 import { FollowUps, Recap, Suggestions, Waiting } from './Suggestions'
 import { contextOf } from '../../shared/context'
@@ -125,7 +125,7 @@ export function App() {
   const [notice, setNotice] = useState<string>()
   const [second, setSecond] = useState<string>()
   /** From afar, the settings of the device. */
-  const [hereOpen, setHereOpen] = useState(false), ownTheme = useHere().theme
+  const [hereOpen, setHereOpen] = useState(false), [usageOpen, setUsageOpen] = useState(false), ownTheme = useHere().theme
   const theme = isRemote && ownTheme !== 'computer' ? ownTheme : state?.settings.theme
   useEffect(() => {
     if (!theme) return
@@ -147,7 +147,11 @@ export function App() {
   const [renaming, setRenaming] = useState<string>()
   const [settingsPage, setSettingsPage] = useState<Page>()
   const [configuring, setConfiguring] = useState<string>()
-  const openSettings = (page?: Page) => { setSettingsPage(page); setSettingsOpen(true) }
+  const openSettings = (page?: Page) => {
+    // Those of the computer are made for its window, and may not be changed from afar.
+    if (isRemote) return page === 'statistics' ? setUsageOpen(true) : setHereOpen(true)
+    setSettingsPage(page); setSettingsOpen(true)
+  }
   const closed = useRef<string[]>([])
   /** What screen readers are told. */
   const [spoken, setSpoken] = useState('')
@@ -425,6 +429,9 @@ export function App() {
   const patch = (p: Parameters<typeof api.updateThread>[1]) => { if (thread) void api.updateThread(thread.id, p).catch(fail) }
   const archive = async () => { if (thread) { await api.setArchived(thread.id, true); closeTab(thread.id) } }
   const carryOut = async (t: Thread, name: string, rest: string) => {
+    // The notes of a thread can be switched from anywhere, unlike the rest of that command.
+    const whole = name === 'memories' ? `/${name} ${rest}`.trim() : `/${name}`
+    if (!fits(whole, isRemote)) throw new Error(`${whole} works only on the computer itself.`)
     switch (name) {
       case 'new': return start(t.loose ? '' : t.project)
       case 'chat': return start('')
@@ -462,7 +469,7 @@ export function App() {
       case 'terminal': return show('terminal', undefined, true)
       case 'browser': if (!rest) return show('browser', undefined, true); { const url = addressOf(rest, state!.settings.browser.search); show('browser', undefined, true); return void setTimeout(() => void api.browserNavigate(t.id, { url }).catch(fail), 300) }
       case 'ps': return setSummary(true)
-      case 'stop': { await api.stop(t.id); for (const x of terminals[t.id] ?? []) if (x.agent && x.exitCode === undefined) await api.terminalClose(x.id); return }
+      case 'stop': { await api.stop(t.id); for (const x of terminals[t.id] ?? []) if (x.agent && x.exitCode === undefined) await api.terminalClose(x.id).catch((e: Error) => setNotice(`The agent was stopped. ${e.message}`)); return }
       case 'clear': return start(t.loose ? '' : t.project, {})
       case 'recap': return aside_(t, 'Sum up this conversation for me in a few lines: what I wanted, what was done, what was decided, and what is still open.')
       case 'persistent': { const on = !(t.persistent ?? state!.settings.persistent); await patch({ persistent: on }); return setNotice(on ? 'This thread goes on by itself until nothing is left to do.' : 'This thread stops after each answer.') }
@@ -472,7 +479,7 @@ export function App() {
         return patch({ approvalMode: mode })
       }
       case 'cd': { const to = rest && recent.find((p) => p === rest || projectName(state!.settings, p).toLowerCase() === rest.toLowerCase()); if (!to) throw new Error(`Write /cd and one of your projects: ${recent.map((p) => projectName(state!.settings, p)).join(', ')}.`); return start(to) }
-      case 'theme': { const to = ['dark', 'light', 'system'].find((x) => x === rest.toLowerCase()) as Settings['theme'] | undefined; if (!to) throw new Error('Write /theme and dark, light or system.'); return saveSettings({ theme: to }) }
+      case 'theme': { const to = ['dark', 'light', 'system'].find((x) => x === rest.toLowerCase()) as Settings['theme'] | undefined; if (!to) throw new Error('Write /theme and dark, light or system.'); if (isRemote) return setHere({ theme: to === 'system' ? 'computer' : to }); return saveSettings({ theme: to }) }
       case 'pet': { const { pet } = state!.settings; if (pet) localStorage.setItem('pet-last', pet); return saveSettings({ pet: pet ? '' : (localStorage.getItem('pet-last') ?? 'kestrel') as Settings['pet'] }) }
       case 'reasoning': {
         const level = (Object.entries(EFFORTS) as [Thread['effort'], string][]).find(([k, name]) => k === rest || name.toLowerCase() === rest.toLowerCase())?.[0]
@@ -499,7 +506,7 @@ export function App() {
     }
   }
   if (inApp) window.zerothApp = {
-    open: (id) => { setHereOpen(false); void openThread(id).catch(fail) },
+    open: (id) => { setHereOpen(false); setUsageOpen(false); void openThread(id).catch(fail) },
     back: () => {
       if (closeTop()) return true
       if (place || pulls || scheduled || shelf) { leave(); return true }
@@ -809,7 +816,7 @@ export function App() {
       {isRemote && <Away />}
       <div className="body-row" inert={settingsOpen}>
       {(sidebar || isRemote) && !setup && <Sidebar dots={dots} noting={state.settings.history.on} hosts={state.hosts} threads={state.threads} statuses={statuses} approvals={approvals} second={second} doings={doings}
-        renaming={renaming} onRenamed={() => setRenaming(undefined)} onSettings={() => (isRemote ? setHereOpen(true) : openSettings())} onSearch={() => setPalette('all')}
+        renaming={renaming} onRenamed={() => setRenaming(undefined)} onSettings={() => openSettings()} onSearch={() => setPalette('all')}
         here={shelf ? 'library' : scheduled ? 'scheduled' : pulls ? 'pulls' : place}
         onGo={(to) => (leave(), { plugins: () => openSettings('plugins'), scheduled: () => setScheduled(true), pulls: () => setPulls(true), help: () => setHelp(true), library: () => setShelf(true), security: () => setPlace('security'), models: () => { setModelsAt(undefined); setPlace('models') }, dots: () => setPlace('dots'), space: () => setPlace('space'), sites: () => setPlace('sites'), keys: () => openSettings('shortcuts'), quick: () => void api.quickChat().catch(fail) })[to]()} />}
       <div className="stage" onPointerDown={narrow}>{!isRemote && places}<div className="stage-row">
@@ -879,6 +886,7 @@ export function App() {
       </div>
       </div>
       {isRemote && places}
+      {usageOpen && <UsageHere settings={state.settings} onClose={() => setUsageOpen(false)} />}
       {hereOpen && <HereSettings onClose={() => setHereOpen(false)} onError={fail} />}
       {settingsOpen && (
         <SettingsPage page={settingsPage} onOpen={(id) => { setSettingsOpen(false); void openThread(id).catch(fail) }} onVisit={thread ? (url) => { setSettingsOpen(false); visit(url) } : undefined} state={state} models={models} threadId={thread?.id} project={configuring ?? thread?.project} onClose={() => { setSettingsOpen(false); setConfiguring(undefined) }}

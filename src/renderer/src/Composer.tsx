@@ -11,7 +11,7 @@ import { officeKind, officeText } from '../../shared/office'
 import { byTouch } from './phoneApp'
 import { api, bridge, isRemote } from './api'
 import { Button } from './Button'
-import { LOCAL_COMMANDS } from './commands'
+import { LOCAL_COMMANDS, fits } from './commands'
 import { RecipeForm } from './Recipes'
 import { LookContext, enterSends } from './look'
 import { type Around, type Offer, mentionsFor, skillOffers } from './mentions'
@@ -29,7 +29,7 @@ import { GoalTime, StatusLine, inLine } from './StatusLine'
 import { pieces, smarten } from './typing'
 
 export { EFFORTS, MODES } from './Pickers'
-const COMMANDS: [string, string][] = [
+const COMMANDS = ([
   ['/plan ', 'Agree on a plan before anything is changed'],
   ['/goal ', 'Keep working until a condition is met'],
   ['/goal edit ', 'Change the goal'],
@@ -45,7 +45,7 @@ const COMMANDS: [string, string][] = [
   ['/context', 'See what fills the context'],
   ['/compact', 'Condense earlier messages to free up context'],
   ...LOCAL_COMMANDS,
-]
+] as [string, string][]).filter(([c]) => fits(c, isRemote))
 
 const linesOf = (s: { from: number; to: number }) => (s.to > s.from ? `${s.to - s.from + 1} lines` : '1 line')
 

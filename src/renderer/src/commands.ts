@@ -47,6 +47,9 @@ export const LOCAL_COMMANDS: [string, string][] = [
   ['/keys', 'See the shortcuts'],
   ['/usage', 'How much was used'],
 ]
+/** What opens windows or settings of the computer, and is no use from a phone. Not offered there. */
+const AT_COMPUTER = ['/memories', '/memories now', '/quick', '/window', '/mcp', '/statusline', '/skills', '/hooks', '/plugins', '/import', '/pet', '/keys', '/export', '/share']
+export const fits = (command: string, remote: boolean) => !remote || !AT_COMPUTER.includes(command.trim())
 const NAMES = new Set(LOCAL_COMMANDS.map(([c]) => c.trim().slice(1).split(' ')[0]))
 export function localCommand(text: string): { name: string; rest: string } | undefined {
   const m = /^\/(\w+)(?:\s+([\s\S]*))?$/.exec(text.trim())

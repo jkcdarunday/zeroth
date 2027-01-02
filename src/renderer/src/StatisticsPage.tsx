@@ -37,7 +37,7 @@ async function card(stats: Statistics, s: Settings): Promise<HTMLCanvasElement> 
   return c
 }
 
-function Card({ stats, draft, set }: { stats: Statistics } & PageProps) {
+function Card({ stats, draft, set }: { stats: Statistics } & Pick<PageProps, 'draft' | 'set'>) {
   const [url, setUrl] = useState<string>(), [said, setSaid] = useState<string>(), p = draft.profile, put = (x: Partial<typeof p>) => set({ profile: { ...p, ...x } })
   useEffect(() => { let on = true; void card(stats, draft).then((c) => on && setUrl(c.toDataURL('image/png'))); return () => { on = false } }, [stats, p.name, p.about, p.picture])
   const pick = () => choosePicture(220, (picture) => put({ picture }))
@@ -49,7 +49,8 @@ function Card({ stats, draft, set }: { stats: Statistics } & PageProps) {
   </Section>
 }
 
-export function StatisticsPage({ draft, set }: PageProps) {
+/** Without `set` it is only to look at. */
+export function StatisticsPage({ draft, set }: Pick<PageProps, 'draft'> & Partial<Pick<PageProps, 'set'>>) {
   const [stats, setStats] = useState<Statistics>()
   const [table, setTable] = useState(false)
   const [over, setOver] = useState<number>()
@@ -93,7 +94,7 @@ export function StatisticsPage({ draft, set }: PageProps) {
         </div>
       )}
       <small>Counted since this page exists, on this computer only. “Read” counts the whole context again for every step, as the model server reports it.</small>
-      <Card stats={stats} draft={draft} set={set} />
+      {set && <Card stats={stats} draft={draft} set={set} />}
     </>
   )
 }
