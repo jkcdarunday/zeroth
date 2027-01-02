@@ -3,7 +3,7 @@ copyright: Copyright © 2026 Jan Keith Darunday
 productName: zeroth
 directories: { output: release, buildResources: build }
 # Lists of a system below need out/** too: with only exclusions, everything in this folder would go in.
-files: [out/**, package.json, '!**/*.map', '!node_modules/node-pty/{src,deps,third_party,scripts}/**', '!node_modules/node-pty/prebuilds/**/*.pdb', extensions/**, '!extensions/**/node_modules/**', '!node_modules/{sodium-native,udx-native}/prebuilds/{android,ios}-*/**', '!node_modules/sodium-native/prebuilds/**/*.bare']
+files: [out/**, package.json, '!**/*.map', '!node_modules/node-pty/{src,deps,third_party,scripts}/**', '!node_modules/node-pty/prebuilds/**/*.pdb', extensions/**, '!extensions/**/node_modules/**', '!node_modules/{sodium-native,udx-native}/prebuilds/{android,ios}-*/**', '!node_modules/{sodium-native,udx-native}/prebuilds/**/*.bare', '!node_modules/bare-*/prebuilds/**']
 # Its native part is loaded from disk, not from inside the archive.
 asarUnpack: [node_modules/node-pty/**, 'node_modules/{sodium-native,udx-native}/prebuilds/**']
 # node-pty's build works with any Node or Electron version (N-API).
