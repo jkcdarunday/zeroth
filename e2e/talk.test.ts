@@ -27,7 +27,7 @@ it('asks a thread named with @, shows who wrote what, and lets the user close a 
   await newThread(page); model.script = ['The login works again.']; await send(page, 'Login fix'); await page.getByText('The login works again.').waitFor(); await waitIdle(page)
   await newThread(page); model.script = Array(8).fill(reply)
   await name('Login fix', 'Ask', 'which port the tests use'); await box().press('Enter')
-  await page.getByText('Waiting for an answer from Login fix').waitFor(); snap('thread-asks')
+  await page.getByText('Waiting for an answer from Login fix').waitFor(); await page.getByText('Wrote to another thread: Which port').waitFor(); snap('thread-asks')
   go()
   await page.locator('.from-thread').filter({ hasText: 'Login fix answered' }).waitFor()
   await page.getByText('The checkout tests now use 4173.').waitFor(); await waitIdle(page); snap('thread-answered')

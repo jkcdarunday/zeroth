@@ -136,6 +136,7 @@ Recipes that ask for what they need before they start · a key that takes select
 
 - **On Linux and macOS** commands run in a sandbox (`bubblewrap`, Seatbelt): they can change the project and nothing else, and have no network, until you allow more.
 - **On Windows** the sandbox is weaker and off until you turn it on. It only holds back writing outside the project, not reading or the network. Let it ask first there, or work in WSL.
+- **Threads can ask each other.** Name one with `@`, and its answer comes back by itself.
 - **Private chats** are never written to disk and have no tools, unless you allow them the web.
 - **Web only** is a kind of chat for research. It has no commands and none of your files or sign-ins, so a page that tries to mislead the model finds nothing to take.
 - **Approve for me** is on at first: what goes beyond the project is judged by your model in a request of its own, which sees only your words and the action. Without a clear yes, the agent looks for a safer way or you are asked. It never decides about `sudo`, `git push`, uploads or anything that names keys or passwords: only you do.

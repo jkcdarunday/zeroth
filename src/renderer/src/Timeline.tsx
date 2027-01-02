@@ -143,7 +143,7 @@ export function Timeline({ thread, run, error, subagents, actions, onError, onOp
             <Fragment key={thread.messages[t.start]!.id}>
               {folded ? show(t.start) : range(t.start, t.stop).map((i) => show(i))}
               {folded && <Worked label={t.label}>{range(t.from, t.end).map((i) => show(i))}</Worked>}
-              {folded && t.cards.filter((c) => CARDS.has(c.name)).map(row)}
+              {folded && t.cards.filter((c) => isCard(c)).map(row)}
               {t.cards.map(view)}
               {folded && range(t.end, t.stop).map((i) => show(i, i === t.end ? sources : []))}
               {made.length > 0 && onShowChanges && <Made files={made} onChanges={onShowChanges} />}
@@ -181,6 +181,7 @@ function sourcesIn(calls: ToolCall[], answer?: Message): Source[] {
 
 interface Turn { start: number; from: number; end: number; stop: number; last: boolean; label: string; /** Steps worth seeing even when the rest is folded. */ cards: ToolCall[] }
 const CARDS = new Set(['present_plan', 'subagent', 'generate_image'])
+const isCard = (c: ToolCall) => CARDS.has(c.name) || (c.name === 'manage_threads' && c.args.action === 'send')
 const range = (a: number, b: number) => Array.from({ length: Math.max(0, b - a) }, (_, i) => a + i)
 
 /** Splits a conversation at what the user wrote. `from` to `end` is the work before the final answer. */
@@ -194,7 +195,7 @@ function turnsOf(messages: Message[]): Turn[] {
     const seconds = end > from ? Math.round((messages[end]!.createdAt - messages[start]!.createdAt) / 1000) : 0
     const time = seconds < 1 ? '' : seconds < 60 ? ` for ${seconds}s` : seconds < 3600 ? ` for ${Math.floor(seconds / 60)}m ${seconds % 60}s` : ` for ${Math.floor(seconds / 3600)}h ${Math.floor((seconds % 3600) / 60)}m`
     // Without any step there is nothing to fold.
-    return { start, from, end: calls.length ? end : from, stop, last, label: `Worked${time}, ${calls.length} step${calls.length === 1 ? '' : 's'}`, cards: messages.slice(from, stop).flatMap((m) => m.toolCalls ?? []).filter((c) => CARDS.has(c.name) || c.name === 'mcp_call') }
+    return { start, from, end: calls.length ? end : from, stop, last, label: `Worked${time}, ${calls.length} step${calls.length === 1 ? '' : 's'}`, cards: messages.slice(from, stop).flatMap((m) => m.toolCalls ?? []).filter((c) => isCard(c) || c.name === 'mcp_call') }
   })
 }
 
